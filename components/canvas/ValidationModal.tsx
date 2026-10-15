@@ -1,0 +1,129 @@
+'use client';
+
+import React from 'react';
+import { SOPProcessExtraction, ValidationIssue } from '@/lib/types/process';
+import { validateBpmnProcess, autoRepairBpmnProcess } from '@/lib/validation/bpmnValidator';
+import { X, CheckCircle2, AlertTriangle, AlertCircle, Wrench, ShieldCheck } from 'lucide-react';
+
+interface ValidationModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  processData: SOPProcessExtraction | null;
+  onApplyRepairedProcess: (repaired: SOPProcessExtraction) => void;
+}
+
+export const ValidationModal: React.FC<ValidationModalProps> = ({
+  isOpen,
+  onClose,
+  processData,
+  onApplyRepairedProcess,
+}) => {
+  if (!isOpen || !processData) return null;
+
+  const issues = validateBpmnProcess(processData);
+  const errors = issues.filter((i) => i.severity === 'error');
+  const warnings = issues.filter((i) => i.severity === 'warning');
+
+  const handleAutoRepair = () => {
+    const repaired = autoRepairBpmnProcess(processData);
+    onApplyRepairedProcess(repaired);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white border border-gray-200 rounded-2xl shadow-2xl w-full max-w-xl flex flex-col max-h-[80vh] overflow-hidden">
+        {/* Header */}
+        <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between bg-gray-50/80">
+          <div className="flex items-center space-x-2">
+            <ShieldCheck size={18} className="text-blue-600" />
+            <span className="font-bold text-gray-900 text-sm">
+              BPMN 2.0 Linter & XSD Schema Validator (Pasca-MVP)
+            </span>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-5 overflow-y-auto space-y-4 text-xs">
+          {/* Status Banner */}
+          {issues.length === 0 ? (
+            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center space-x-3 text-emerald-800">
+              <CheckCircle2 size={24} className="text-emerald-600 flex-shrink-0" />
+              <div>
+                <h5 className="font-bold text-sm">Diagram Sesuai Standar BPMN 2.0</h5>
+                <p className="text-[11px] text-emerald-700 mt-0.5">
+                  Seluruh kaidah sintaksis, alur sekuensial, dan percabangan terverifikasi valid tanpa galat.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start justify-between">
+              <div className="flex items-start space-x-3 text-amber-900">
+                <AlertTriangle size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <h5 className="font-bold text-sm">
+                    Ditemukan {issues.length} Catatan Validasi
+                  </h5>
+                  <p className="text-[11px] text-amber-700 mt-0.5">
+                    {errors.length} Galat Kritis, {warnings.length} Peringatan Logika.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={handleAutoRepair}
+                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-semibold flex items-center space-x-1.5 shadow-sm active:scale-95 transition-all text-xs flex-shrink-0 ml-3"
+              >
+                <Wrench size={13} />
+                <span>Auto-Repair Loop</span>
+              </button>
+            </div>
+          )}
+
+          {/* Issue Items */}
+          <div className="space-y-2">
+            {issues.map((issue) => (
+              <div
+                key={issue.id}
+                className={`p-3 rounded-xl border flex items-start space-x-2.5 ${
+                  issue.severity === 'error'
+                    ? 'bg-rose-50/60 border-rose-200 text-rose-900'
+                    : 'bg-amber-50/60 border-amber-200 text-amber-900'
+                }`}
+              >
+                {issue.severity === 'error' ? (
+                  <AlertCircle size={16} className="text-rose-600 flex-shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
+                )}
+                <div className="flex-1">
+                  <p className="font-medium text-xs leading-relaxed">{issue.message}</p>
+                  {issue.elementId && (
+                    <span className="text-[10px] text-gray-400 font-mono">
+                      Elemen: {issue.elementId}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="p-3.5 border-t border-gray-100 bg-gray-50 flex items-center justify-end">
+          <button
+            onClick={onClose}
+            className="px-4 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg text-xs font-semibold"
+          >
+            Tutup
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
