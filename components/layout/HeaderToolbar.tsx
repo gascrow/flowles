@@ -126,16 +126,6 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                     <span>Lihat JSON Skema (PRD 6.1)</span>
                   </button>
                 )}
-                <button
-                  onClick={() => {
-                    setIsMoreMenuOpen(false);
-                    onToggleSwimlane();
-                  }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-gray-50 flex items-center space-x-2"
-                >
-                  <Layers size={15} className="text-blue-500" />
-                  <span>Mode: {isSwimlane ? 'Single Flow' : 'Multi-Lane Swimlane'}</span>
-                </button>
               </div>
             )}
           </div>
@@ -147,7 +137,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         <div className="flex items-center bg-[#f3f4f6] p-0.5 rounded-xl border border-[#e5e7eb]">
           <button
             onClick={() => onViewModeChange('document')}
-            className={`px-4 py-1 text-xs rounded-lg transition-all ${
+            className={`px-4 py-2 text-xs rounded-xl transition-all ${
               viewMode === 'document'
                 ? 'bg-white text-gray-900 shadow-sm font-semibold'
                 : 'text-gray-500 hover:text-gray-900 font-medium'
@@ -157,7 +147,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           </button>
           <button
             onClick={() => onViewModeChange('both')}
-            className={`px-4 py-1 text-xs rounded-lg transition-all ${
+            className={`px-4 py-1 text-xs rounded-xl transition-all ${
               viewMode === 'both'
                 ? 'bg-white text-gray-900 shadow-sm font-semibold'
                 : 'text-gray-500 hover:text-gray-900 font-medium'
@@ -167,7 +157,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           </button>
           <button
             onClick={() => onViewModeChange('canvas')}
-            className={`px-4 py-1 text-xs rounded-lg transition-all ${
+            className={`px-4 py-1 text-xs rounded-xl transition-all ${
               viewMode === 'canvas'
                 ? 'bg-white text-gray-900 shadow-sm font-semibold'
                 : 'text-gray-500 hover:text-gray-900 font-medium'
@@ -183,7 +173,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         {/* Pasca-MVP: Swimlane toggle */}
         <button
           onClick={onToggleSwimlane}
-          className={`px-2.5 py-1 rounded-lg border font-medium flex items-center space-x-1.5 transition-colors ${
+          className={`px-2.5 py-2 rounded-xl border font-medium flex items-center space-x-1.5 transition-colors ${
             isSwimlane
               ? 'bg-blue-50 border-blue-300 text-blue-700'
               : 'border-gray-200 text-gray-600 hover:bg-gray-50'
@@ -198,7 +188,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         {onOpenSimulationModal && (
           <button
             onClick={onOpenSimulationModal}
-            className="px-2.5 py-1 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 font-medium flex items-center space-x-1 transition-colors"
+            className="px-2.5 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 font-medium flex items-center space-x-1 transition-colors"
             title="Simulasi Token & Deployment Camunda"
           >
             <Play size={12} className="text-emerald-600" />
@@ -210,7 +200,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         {onOpenValidationModal && (
           <button
             onClick={onOpenValidationModal}
-            className="px-2.5 py-1 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 font-medium flex items-center space-x-1 transition-colors"
+            className="px-2.5 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 font-medium flex items-center space-x-1 transition-colors"
             title="Validasi Skema XSD BPMN 2.0"
           >
             <ShieldCheck size={13} className="text-blue-600" />
@@ -223,7 +213,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           <button
             onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
             disabled={!hasDiagram}
-            className={`px-3 py-1 rounded-lg font-medium flex items-center space-x-1 transition-all ${
+            className={`px-3 py-2 rounded-xl font-medium flex items-center space-x-1 transition-all ${
               hasDiagram
                 ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-sm'
                 : 'bg-gray-100 text-gray-400 cursor-not-allowed'
@@ -267,12 +257,12 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         {/* Close Esc Button matching screenshot */}
         <button
           onClick={onToggleChat}
-          className="px-2.5 py-1 border border-gray-200 hover:bg-gray-50 rounded-lg text-gray-700 font-medium flex items-center space-x-1"
+          className="px-2.5 py-2 border border-gray-200 bg-blue-700 rounded-xl text-white font-medium flex items-center space-x-1"
           title="Toggle Panel Chat"
         >
-          <Sparkles size={12} className="text-gray-500" />
+          <Sparkles size={12} className="text-white" />
           <span>{isChatOpen ? 'Close' : 'Chat'}</span>
-          <span className="text-[10px] text-gray-400">Esc</span>
+          <span className="text-[10px] text-white">Esc</span>
         </button>
       </div>
     </header>

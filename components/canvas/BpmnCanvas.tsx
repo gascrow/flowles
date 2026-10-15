@@ -145,8 +145,8 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
 
         // Intercept element.mousedown at priority 1200:
         // When left-clicking (button 0) on canvas background (root element) in pointer/select mode:
-        // - If user simply clicks (no drag / dist <= 3px): IMMEDIATELY deselects all elements (reset selection) (#1)!
-        // - If user holds and drags (dist > 3px): activates lasso multi-selection box immediately!
+        // - Single click (dist <= 8px): IMMEDIATELY deselects all elements (reset selection) (#1)!
+        // - Click and drag (dist > 8px): activates lasso multi-selection box!
         modeler.on('element.mousedown', 1200, (event: any) => {
           const originalEvent = event.originalEvent;
           if (!originalEvent) return;
@@ -163,8 +163,8 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
               const handleMouseMove = (moveEvent: MouseEvent) => {
                 if (hasTriggeredLasso) return;
                 const dist = Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY);
-                if (dist > 3) {
-                  // User is holding & dragging on empty canvas -> ACTIVATE LASSO SELECTION!
+                if (dist > 8) {
+                  // User is intentionally dragging on empty canvas -> ACTIVATE LASSO SELECTION!
                   hasTriggeredLasso = true;
                   cleanupListeners();
                   const lassoTool = modeler.get('lassoTool');
@@ -174,11 +174,17 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
                 }
               };
 
-              const handleMouseUp = () => {
+              const handleMouseUp = (upEvent: MouseEvent) => {
                 cleanupListeners();
-                if (!hasTriggeredLasso) {
-                  // User simply clicked on empty canvas without dragging -> DESELECT ALL ELEMENTS!
+                const dist = Math.hypot(upEvent.clientX - startX, upEvent.clientY - startY);
+
+                if (!hasTriggeredLasso || dist <= 8) {
+                  // User clicked on empty canvas without dragging -> ALWAYS DESELECT ALL ELEMENTS (#1)!
                   try {
+                    const dragging = modeler.get('dragging');
+                    if (dragging?.isActive?.()) {
+                      dragging.cancel();
+                    }
                     const selection = modeler.get('selection');
                     if (selection) {
                       selection.select(null);

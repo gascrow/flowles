@@ -37,7 +37,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
   };
 
   return (
-    <div className="w-full h-full flex flex-col bg-white select-text relative border-r border-[#e5e7eb]">
+    <div className="w-full h-full flex flex-col bg-white select-text relative">
       {/* Document Content Area */}
       <div className="flex-1 overflow-y-auto px-8 py-8 space-y-4">
         {/* Document Title (Editable matching screenshot "Untitled File") */}
@@ -67,7 +67,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
       </div>
 
       {/* Bottom Formatting Toolbar matching screenshot: +, T▾, lists, code, quote, link, sparkle */}
-      <div className="h-11 border-t border-gray-100 px-4 flex items-center justify-between bg-white text-gray-500 text-xs">
+      <div className="h-12 border-t border-gray-100 px-4 flex items-center justify-between bg-white text-gray-500 text-xs">
         <div className="flex items-center space-x-2">
           {/* Add block */}
           <button
@@ -75,7 +75,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
             className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
             title="Tambah Blok"
           >
-            <Plus size={15} />
+            <Plus size={20} />
           </button>
 
           {/* Typography dropdown */}
@@ -85,7 +85,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
               className="flex items-center space-x-0.5 p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
               title="Gaya Teks"
             >
-              <Type size={14} />
+              <Type size={19} />
               <ChevronDown size={11} className="opacity-70" />
             </button>
 
@@ -133,7 +133,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
             className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
             title="Bullet List"
           >
-            <List size={14} />
+            <List size={19} />
           </button>
 
           {/* Numbered List */}
@@ -142,7 +142,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
             className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
             title="Numbered List"
           >
-            <ListOrdered size={14} />
+            <ListOrdered size={19} />
           </button>
 
           {/* Checklist */}
@@ -151,7 +151,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
             className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
             title="Checklist"
           >
-            <CheckSquare size={14} />
+            <CheckSquare size={19} />
           </button>
 
           {/* Code block */}
@@ -160,7 +160,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
             className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
             title="Code Block"
           >
-            <Code2 size={14} />
+            <Code2 size={19} />
           </button>
 
           {/* Quote / Indent */}
@@ -169,7 +169,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
             className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
             title="Quote"
           >
-            <Quote size={13} />
+            <Quote size={18} />
           </button>
 
           <button
@@ -177,7 +177,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
             className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
             title="Indent"
           >
-            <AlignLeft size={13} />
+            <AlignLeft size={18} />
           </button>
 
           {/* Link */}
@@ -186,7 +186,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
             className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
             title="Link"
           >
-            <Link2 size={14} />
+            <Link2 size={19} />
           </button>
 
           <div className="w-[1px] h-3.5 bg-gray-200 mx-0.5" />
@@ -197,7 +197,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
             className="p-1 rounded hover:bg-blue-50 text-blue-600 transition-colors"
             title="Generate BPMN Diagram dari Naskah SOP Ini"
           >
-            <Sparkles size={14} />
+            <Sparkles size={19} />
           </button>
         </div>
       </div>
