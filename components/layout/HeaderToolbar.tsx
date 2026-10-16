@@ -123,7 +123,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                     className="w-full text-left px-3.5 py-2 hover:bg-gray-50 flex items-center space-x-2"
                   >
                     <FileCode2 size={15} className="text-gray-500" />
-                    <span>Lihat JSON Skema (PRD 6.1)</span>
+                    <span>Lihat JSON Skema</span>
                   </button>
                 )}
               </div>
@@ -147,7 +147,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           </button>
           <button
             onClick={() => onViewModeChange('both')}
-            className={`px-4 py-1 text-xs rounded-xl transition-all ${
+            className={`px-4 py-2 text-xs rounded-xl transition-all ${
               viewMode === 'both'
                 ? 'bg-white text-gray-900 shadow-sm font-semibold'
                 : 'text-gray-500 hover:text-gray-900 font-medium'
@@ -157,7 +157,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           </button>
           <button
             onClick={() => onViewModeChange('canvas')}
-            className={`px-4 py-1 text-xs rounded-xl transition-all ${
+            className={`px-4 py-2 text-xs rounded-xl transition-all ${
               viewMode === 'canvas'
                 ? 'bg-white text-gray-900 shadow-sm font-semibold'
                 : 'text-gray-500 hover:text-gray-900 font-medium'
@@ -261,8 +261,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           title="Toggle Panel Chat"
         >
           <Sparkles size={12} className="text-white" />
-          <span>{isChatOpen ? 'Close' : 'Chat'}</span>
-          <span className="text-[10px] text-white">Esc</span>
+          <span>{isChatOpen ? 'Close' : 'SOP AI'}</span>
         </button>
       </div>
     </header>

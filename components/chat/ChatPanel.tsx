@@ -136,12 +136,12 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             className={`flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors ${
               geminiApiKey.trim()
                 ? 'bg-purple-50 border-purple-200 text-purple-700'
-                : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                : 'bg-white border-gray-200 text-gray-700'
             }`}
             title="Pengaturan AI Engine (Klik untuk konfigurasi)"
           >
-            <Cpu size={11} />
-            <span>{geminiApiKey.trim() ? 'Gemini AI' : 'Dynamic NLU'}</span>
+            <Cpu size={16} />
+            <span>{geminiApiKey.trim() ? 'Gemini AI' : 'NLU'}</span>
           </button>
         </div>
 
@@ -355,8 +355,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               disabled={!inputText.trim() || isProcessing}
               className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all ${
                 inputText.trim() && !isProcessing
-                  ? 'bg-blue-600 text-white shadow hover:bg-blue-700 active:scale-95'
-                  : 'bg-blue-600 text-white opacity-85 hover:opacity-100'
+                  ? 'bg-blue-700 text-white shadow hover:bg-blue-500 active:scale-95'
+                  : 'bg-blue-700 text-white opacity-45 hover:opacity-100'
               }`}
               title="Kirim ke AI"
             >
