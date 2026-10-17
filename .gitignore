@@ -4,6 +4,8 @@ out/
 
 # Dependencies
 node_modules/
+.venv/
+venv/
 
 # Environment files
 .env
