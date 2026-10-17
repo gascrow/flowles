@@ -58,7 +58,7 @@ Buka dua terminal di root repositori.
 
 ```bash
 cd backend
-uvicorn flowless.main:app --host 127.0.0.1 --port 8080 --reload
+uvicorn flowles.main:app --host 127.0.0.1 --port 8080 --reload
 ```
 
 **Terminal 2, frontend** (port 3000):
