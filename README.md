@@ -50,22 +50,95 @@ Aplikasi MVP berbasis web untuk mentransformasikan narasi Standar Operasional Pr
 
 ---
 
-## Menjalankan Proyek Secara Lokal
+## Menjalankan server pengembangan
 
-1. **Jalankan Development Server:**
-   ```bash
-   npm run dev
-   ```
-   Buka peramban di [http://localhost:3000](http://localhost:3000).
+Buka dua terminal di root repositori.
 
-2. **Build Produksi:**
-   ```bash
-   npm run build
-   npm run start
-   ```
+**Terminal 1, backend** (port 8080). Perintah ini sama dengan `backend/dev.sh`, plus `--reload`.
 
-3. **Cara Penggunaan:**
-   - Buka aplikasi pada browser.
-   - Klik tombol preset **"Muat Contoh SOP Reimbursement"** pada kartu kanvas tengah atau pada panel kanan.
-   - Dalam hitungan detik, alur proses akan diekstraksi dan diagram visual BPMN 2.0 langsung muncul di kanvas interaktif.
-   - Klik tombol **"Export"** di bilah atas untuk mengunduh berkas `.bpmn` (dapat langsung dibuka di Camunda Modeler).
+```bash
+cd backend
+uvicorn flowless.main:app --host 127.0.0.1 --port 8080 --reload
+```
+
+**Terminal 2, frontend** (port 3000):
+
+```bash
+npm run dev
+```
+
+Buka [http://localhost:3000](http://localhost:3000).
+
+Build produksi frontend:
+
+```bash
+npm run build
+npm run start
+```
+
+## Memasukkan API key
+
+Kunci Gemini, OpenAI, dan Anthropic disimpan di backend, satu baris per penyedia. Urutan kunci harus sama dengan urutan URL. Indeks yang sama memilih kunci saat frontend mengirim id model.
+
+Kotak **Google Gemini API Key** di panel chat hanya menyimpan teks di browser. Server tidak membaca kotak itu. Jangan menaruh kunci penyedia di sana, dan jangan menaruhnya di `FLOWLESS_API_TOKEN`.
+
+### 1. Kunci penyedia di backend
+
+Set variabel ini di environment proses backend **sebelum menjalankan pertama kali**. Nilai awal masuk ke database lewat `DEFAULT_CONFIG`. Perubahan environment berikutnya tidak menimpa baris yang sudah tersimpan.
+
+```bash
+ENABLE_OPENAI_API=True
+OPENAI_API_BASE_URLS=https://generativelanguage.googleapis.com/v1beta/openai;https://api.openai.com/v1;https://api.anthropic.com/v1
+OPENAI_API_KEYS=KUNCI_GEMINI;KUNCI_OPENAI;KUNCI_ANTHROPIC
+```
+
+Hapus penyedia yang tidak dipakai, bersama kuncinya. Contoh hanya Gemini:
+
+```bash
+OPENAI_API_BASE_URLS=https://generativelanguage.googleapis.com/v1beta/openai
+OPENAI_API_KEYS=KUNCI_GEMINI
+```
+
+URL Gemini dan OpenAI di atas harus melayani `POST {url}/chat/completions`. URL `api.anthropic.com` dikenali backend untuk daftar model dan permintaan Anthropic native (`x-api-key`). Rute ekstraksi SOP memanggil `/openai/chat/completions`, yang meneruskan ke `{url}/chat/completions`. Untuk Anthropic pada rute itu, isi URL yang kompatibel dengan chat completions, bukan host native Anthropic.
+
+Kalau database backend sudah pernah dibuat, ganti kunci lewat admin:
+
+```bash
+curl -X POST http://127.0.0.1:8080/openai/config/update \
+  -H "Authorization: Bearer TOKEN_ADMIN" \
+  -H "Content-Type: application/json" \
+  -d "{\"ENABLE_OPENAI_API\":true,\"OPENAI_API_BASE_URLS\":[\"https://generativelanguage.googleapis.com/v1beta/openai\"],\"OPENAI_API_KEYS\":[\"KUNCI_GEMINI\"],\"OPENAI_API_CONFIGS\":{}}"
+```
+
+### 2. Token pengguna dan id model di frontend
+
+Salin `.env.example` menjadi `.env` di root repositori.
+
+Daftarkan pengguna pertama (pengguna pertama menjadi admin), lalu ambil field `token` dari respons:
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/v1/auths/signup \
+  -H "Content-Type: application/json" \
+  -d "{\"name\":\"Admin\",\"email\":\"admin@example.com\",\"password\":\"ganti-sandi-ini\"}"
+```
+
+Login ulang memakai `POST /api/v1/auths/signin` dengan `email` dan `password` yang sama. Isi `FLOWLESS_API_TOKEN` dengan field `token`.
+
+Ambil id model dari koneksi yang baru diisi:
+
+```bash
+curl http://127.0.0.1:8080/openai/models \
+  -H "Authorization: Bearer TOKEN_DARI_SIGNIN"
+```
+
+Salin salah satu field `id` di dalam `data` ke `FLOWLESS_MODEL_ID`.
+
+```bash
+FLOWLESS_BASE_URL=http://127.0.0.1:8080
+FLOWLESS_API_TOKEN=token_dari_signin
+FLOWLESS_MODEL_ID=id_model_dari_daftar
+```
+
+Simpan `.env`, lalu jalankan ulang `npm run dev`.
+
+Di [http://localhost:3000](http://localhost:3000), ketik narasi SOP di panel chat dan kirim. Diagram memakai model pada `FLOWLESS_MODEL_ID`. Backend yang menempelkan kunci penyedia. Jika base URL, token, atau id model kosong, aplikasi memakai parser lokal.
