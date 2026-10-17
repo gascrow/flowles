@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ---------------------------------------------------------------------------
-# Container entry point for Open WebUI.
+# Container entry point for Flowles.
 # Handles secret key generation, optional Ollama/CUDA/Playwright setup,
 # HuggingFace Space deployment, and launches the uvicorn server.
 # ---------------------------------------------------------------------------
@@ -28,25 +28,25 @@ fi
 
 # ── Secret key setup ─────────────────────────────────────────────────────────
 
-KEY_FILE="${WEBUI_SECRET_KEY_FILE:-.webui_secret_key}"
-WEBUI_SECRET_KEY_LENGTH="${WEBUI_SECRET_KEY_LENGTH:-24}"
+KEY_FILE="${FLOWLES_SECRET_KEY_FILE:-.webui_secret_key}"
+FLOWLES_SECRET_KEY_LENGTH="${FLOWLES_SECRET_KEY_LENGTH:-24}"
 PORT="${PORT:-8080}"
 HOST="${HOST:-0.0.0.0}"
 
-if [[ -z "${WEBUI_SECRET_KEY:-}" && -z "${WEBUI_JWT_SECRET_KEY:-}" ]]; then
-  echo "No WEBUI_SECRET_KEY environment variable set, loading from file."
+if [[ -z "${FLOWLES_SECRET_KEY:-}" && -z "${FLOWLES_JWT_SECRET_KEY:-}" ]]; then
+  echo "No FLOWLES_SECRET_KEY environment variable set, loading from file."
 
   if [[ ! -f "$KEY_FILE" ]]; then
-    echo "Generating new WEBUI_SECRET_KEY..."
-    if ! [[ "$WEBUI_SECRET_KEY_LENGTH" =~ ^[1-9][0-9]*$ ]]; then
-      echo "WEBUI_SECRET_KEY_LENGTH must be a positive integer." >&2
+    echo "Generating new FLOWLES_SECRET_KEY..."
+    if ! [[ "$FLOWLES_SECRET_KEY_LENGTH" =~ ^[1-9][0-9]*$ ]]; then
+      echo "FLOWLES_SECRET_KEY_LENGTH must be a positive integer." >&2
       exit 1
     fi
-    head -c "$WEBUI_SECRET_KEY_LENGTH" /dev/random | base64 > "$KEY_FILE"
+    head -c "$FLOWLES_SECRET_KEY_LENGTH" /dev/random | base64 > "$KEY_FILE"
   fi
 
-  echo "Loading WEBUI_SECRET_KEY from ${KEY_FILE}"
-  WEBUI_SECRET_KEY=$(cat "$KEY_FILE")
+  echo "Loading FLOWLES_SECRET_KEY from ${KEY_FILE}"
+  FLOWLES_SECRET_KEY=$(cat "$KEY_FILE")
 fi
 
 # ── Ollama (bundled Docker image) ────────────────────────────────────────────
@@ -70,9 +70,9 @@ if [[ -n "${SPACE_ID:-}" ]]; then
 
   if [[ -n "${ADMIN_USER_EMAIL:-}" && -n "${ADMIN_USER_PASSWORD:-}" ]]; then
     echo "Creating admin user for Space..."
-    WEBUI_SECRET_KEY="${WEBUI_SECRET_KEY:-}" \
-      uvicorn flowless.main:app --host "$HOST" --port "$PORT" --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-*}" --ws-per-message-deflate "${UVICORN_WS_PER_MESSAGE_DEFLATE:-true}" &
-    webui_pid=$!
+    FLOWLES_SECRET_KEY="${FLOWLES_SECRET_KEY:-}" \
+      uvicorn flowles.main:app --host "$HOST" --port "$PORT" --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-*}" --ws-per-message-deflate "${UVICORN_WS_PER_MESSAGE_DEFLATE:-true}" &
+    flowles_pid=$!
 
     echo "Waiting for server to become healthy..."
     until curl -sf "http://localhost:${PORT}/health" > /dev/null 2>&1; do
@@ -86,11 +86,11 @@ if [[ -n "${SPACE_ID:-}" ]]; then
       -d "{\"email\": \"${ADMIN_USER_EMAIL}\", \"password\": \"${ADMIN_USER_PASSWORD}\", \"name\": \"Admin\"}"
 
     echo "Restarting server..."
-    kill "$webui_pid"
-    wait "$webui_pid" 2>/dev/null || true
+    kill "$flowles_pid"
+    wait "$flowles_pid" 2>/dev/null || true
   fi
 
-  export WEBUI_URL="${SPACE_HOST}"
+  export FLOWLES_URL="${SPACE_HOST}"
 fi
 
 # ── Launch uvicorn ───────────────────────────────────────────────────────────
@@ -104,8 +104,8 @@ else
   ARGS=(--workers "$UVICORN_WORKERS" --ws-per-message-deflate "${UVICORN_WS_PER_MESSAGE_DEFLATE:-true}")
 fi
 
-exec env WEBUI_SECRET_KEY="${WEBUI_SECRET_KEY:-}" \
-  "$PYTHON_CMD" -m uvicorn flowless.main:app \
+exec env FLOWLES_SECRET_KEY="${FLOWLES_SECRET_KEY:-}" \
+  "$PYTHON_CMD" -m uvicorn flowles.main:app \
     --host "$HOST" \
     --port "$PORT" \
     --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-*}" \
