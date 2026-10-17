@@ -42,6 +42,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [isAiSettingsOpen, setIsAiSettingsOpen] = useState(false);
   const [geminiApiKey, setGeminiApiKey] = useState('');
   const [savedKeyFeedback, setSavedKeyFeedback] = useState(false);
+  const [uploadError, setUploadError] = useState('');
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -102,17 +103,32 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      if (content) {
-        onSendMessage(content, geminiApiKey.trim() || undefined);
+    setUploadError('');
+    const base = process.env.NEXT_PUBLIC_OPEN_WEBUI_URL || 'http://localhost:8080';
+    const form = new FormData();
+    form.append('file', file);
+    fetch(`${base}/api/v1/files/?process=false&process_in_background=false`, {
+      method: 'POST',
+      body: form,
+      credentials: 'include',
+    }).then(async (res) => {
+      if (res.ok) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const content = event.target?.result as string;
+          if (content) {
+            onSendMessage(content, geminiApiKey.trim() || undefined);
+          }
+        };
+        reader.readAsText(file);
+        setIsAttachMenuOpen(false);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      } else {
+        setUploadError('Upload failed (' + res.status + ')');
       }
-    };
-    reader.readAsText(file);
-    setIsAttachMenuOpen(false);
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    }).catch(() => {
+      setUploadError('Upload failed');
+    });
   };
 
   return (
@@ -345,6 +361,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     <span>Unggah File Dokumen (.txt/.md)</span>
                   </button>
                 </div>
+              )}
+              {uploadError && (
+                <div className="text-red-600 text-xs mt-1">{uploadError}</div>
               )}
             </div>
 
