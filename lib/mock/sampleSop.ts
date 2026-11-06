@@ -16,8 +16,7 @@ export const SAMPLE_SOPS: SampleSOP[] = [];
  * NO HARDCODED KEYWORD MAPPINGS!
  */
 export async function parseSopNarrativeToProcess(
-  text: string,
-  apiKey?: string
+  text: string
 ): Promise<{ processData: SOPProcessExtraction; engine: string }> {
   try {
     // Attempt to invoke Next.js API route
@@ -25,7 +24,7 @@ export async function parseSopNarrativeToProcess(
       const res = await fetch('/api/generate-bpmn', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ narrative: text, apiKey }),
+        body: JSON.stringify({ narrative: text }),
       });
 
       if (res.ok) {

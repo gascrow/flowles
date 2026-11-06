@@ -80,7 +80,9 @@ npm run start
 
 Kunci Gemini, OpenAI, dan Anthropic disimpan di backend, satu baris per penyedia. Urutan kunci harus sama dengan urutan URL. Indeks yang sama memilih kunci saat frontend mengirim id model.
 
-Kotak **Google Gemini API Key** di panel chat hanya menyimpan teks di browser. Server tidak membaca kotak itu. Jangan menaruh kunci penyedia di sana, dan jangan menaruhnya di `FLOWLESS_API_TOKEN`.
+Panel chat **tidak** menyimpan kunci penyedia di browser. Admin mengisi `FLOWLESS_API_TOKEN` dan `FLOWLESS_MODEL_ID` lewat **badge Server/NLU** di chat (verifikasi admin backend, disimpan server-side di `.data/flowless-runtime.json`) **atau** root `.env` (lihat bagian 2). Root `.env` mengalahkan file runtime. Unggah SOP memakai `POST /api/upload-sop` (same-origin Next), bukan Open WebUI `/api/v1/files`.
+
+Untuk panggilan browser ke backend (jika ada), set `CORS_ALLOW_ORIGIN` agar mencakup `http://localhost:3000` dan `http://127.0.0.1:3000` (default `backend/dev.sh` dan `backend/.env.example` sudah menyertakannya).
 
 ### 1. Kunci penyedia di backend
 
@@ -110,9 +112,12 @@ curl -X POST http://127.0.0.1:8080/openai/config/update \
   -d "{\"ENABLE_OPENAI_API\":true,\"OPENAI_API_BASE_URLS\":[\"https://generativelanguage.googleapis.com/v1beta/openai\"],\"OPENAI_API_KEYS\":[\"KUNCI_GEMINI\"],\"OPENAI_API_CONFIGS\":{}}"
 ```
 
-### 2. Token pengguna dan id model di frontend
+### 2. Token pengguna dan id model (admin)
 
-Salin `.env.example` menjadi `.env` di root repositori.
+Dua cara (env menang jika keduanya terisi):
+
+1. **UI chat:** klik badge Server/NLU → tempel token admin + model id → Simpan. Next memverifikasi lewat `GET /openai/config`, menulis `.data/flowless-runtime.json` (gitignored). Token tidak masuk `localStorage`.
+2. **Root `.env`:** salin `.env.example` → `.env`, isi `FLOWLESS_*`, restart `npm run dev`.
 
 Daftarkan pengguna pertama (pengguna pertama menjadi admin), lalu ambil field `token` dari respons:
 
