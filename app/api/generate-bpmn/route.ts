@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseDynamicSopNarrative } from '@/lib/ai/dynamicParser';
 import { SOPProcessExtraction } from '@/lib/types/process';
+import { readFlowlessConfig } from '@/lib/server/flowlessConfig';
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,10 +15,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const baseUrl = process.env.FLOWLESS_BASE_URL;
-
-    const token = process.env.FLOWLESS_API_TOKEN;
-    const modelId = process.env.FLOWLESS_MODEL_ID;
+    const { baseUrl, apiToken: token, modelId } = await readFlowlessConfig();
     const prompt = `Anda adalah Process Automation Architect & BPMN 2.0 Expert.
 Analisis narasi SOP berikut dan ekstrak menjadi representasi JSON BPMN 2.0 yang valid sesuai skema.
 PENTING: Hanya kembalikan output dalam format JSON murni tanpa markdown triple backticks.

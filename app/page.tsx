@@ -82,14 +82,13 @@ export default function WorkspacePage() {
   const processSopNarrative = async (
     narrativeText: string,
     customTitle?: string,
-    swimlaneSetting?: boolean,
-    apiKey?: string
+    swimlaneSetting?: boolean
   ) => {
     setIsProcessing(true);
     setSopDocumentText(narrativeText);
 
     try {
-      const { processData: extracted, engine } = await parseSopNarrativeToProcess(narrativeText, apiKey);
+      const { processData: extracted, engine } = await parseSopNarrativeToProcess(narrativeText);
       const useSwimlane = swimlaneSetting !== undefined ? swimlaneSetting : isSwimlane;
       const xml = generateBpmnXml(extracted, { isSwimlane: useSwimlane });
 
@@ -127,7 +126,7 @@ export default function WorkspacePage() {
     }
   };
 
-  const handleSendMessage = (text: string, apiKey?: string) => {
+  const handleSendMessage = (text: string) => {
     const userMsg: ChatMessage = {
       id: `msg_${Date.now()}_user`,
       sender: 'user',
@@ -135,7 +134,7 @@ export default function WorkspacePage() {
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
     setMessages((prev) => [...prev, userMsg]);
-    processSopNarrative(text, undefined, undefined, apiKey);
+    processSopNarrative(text);
   };
 
   const handleSelectPreset = (preset: SampleSOP) => {

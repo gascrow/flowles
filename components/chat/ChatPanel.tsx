@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { ChatMessage, SOPProcessExtraction } from '@/lib/types/process';
 import { SampleSOP } from '@/lib/mock/sampleSop';
 import {
@@ -8,20 +8,16 @@ import {
   Plus,
   History,
   Sparkles,
-  User,
-  Bot,
   CheckCircle2,
   RefreshCw,
   Upload,
   Cpu,
-  Key,
-  X,
-  Check,
 } from 'lucide-react';
+import { AdminFlowlessSettings } from '@/components/chat/AdminFlowlessSettings';
 
 interface ChatPanelProps {
   messages: ChatMessage[];
-  onSendMessage: (text: string, apiKey?: string) => void;
+  onSendMessage: (text: string) => void;
   onSelectPreset: (preset: SampleSOP) => void;
   onNewChat: () => void;
   isProcessing: boolean;
@@ -31,24 +27,33 @@ interface ChatPanelProps {
 export const ChatPanel: React.FC<ChatPanelProps> = ({
   messages,
   onSendMessage,
-  onSelectPreset,
   onNewChat,
   isProcessing,
-  activeProcess,
 }) => {
   const [inputText, setInputText] = useState('');
   const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [isAiSettingsOpen, setIsAiSettingsOpen] = useState(false);
-  const [geminiApiKey, setGeminiApiKey] = useState('');
-  const [savedKeyFeedback, setSavedKeyFeedback] = useState(false);
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [serverConfigured, setServerConfigured] = useState(false);
   const [uploadError, setUploadError] = useState('');
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Auto-expand textarea dynamically based on content, bounded between 56px and 200px
+  const handleConfiguredChange = useCallback((configured: boolean) => {
+    setServerConfigured(configured);
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/admin/flowless-config')
+      .then(async (res) => {
+        const json = await res.json();
+        setServerConfigured(Boolean(json.configured));
+      })
+      .catch(() => setServerConfigured(false));
+  }, []);
+
   useEffect(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -59,29 +64,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     textarea.style.height = `${targetHeight}px`;
   }, [inputText]);
 
-  // Load API key from localStorage if present
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('sop2flow_gemini_api_key');
-      if (saved) setGeminiApiKey(saved);
-    } catch (e) {
-      // ignore
-    }
-  }, []);
-
-  const handleSaveApiKey = () => {
-    try {
-      localStorage.setItem('sop2flow_gemini_api_key', geminiApiKey.trim());
-      setSavedKeyFeedback(true);
-      setTimeout(() => {
-        setSavedKeyFeedback(false);
-        setIsAiSettingsOpen(false);
-      }, 1200);
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isProcessing]);
@@ -89,7 +71,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!inputText.trim() || isProcessing) return;
-    onSendMessage(inputText, geminiApiKey.trim() || undefined);
+    onSendMessage(inputText);
     setInputText('');
   };
 
@@ -104,31 +86,31 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadError('');
-    const base = process.env.NEXT_PUBLIC_OPEN_WEBUI_URL || 'http://localhost:8080';
     const form = new FormData();
     form.append('file', file);
-    fetch(`${base}/api/v1/files/?process=false&process_in_background=false`, {
+    fetch('/api/upload-sop', {
       method: 'POST',
       body: form,
-      credentials: 'include',
-    }).then(async (res) => {
-      if (res.ok) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          const content = event.target?.result as string;
-          if (content) {
-            onSendMessage(content, geminiApiKey.trim() || undefined);
-          }
-        };
-        reader.readAsText(file);
-        setIsAttachMenuOpen(false);
+    })
+      .then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setUploadError(
+            typeof json.error === 'string' ? json.error : `Upload failed (${res.status})`
+          );
+          return;
+        }
+        if (typeof json.content === 'string' && json.content) {
+          onSendMessage(json.content);
+          setIsAttachMenuOpen(false);
+        } else {
+          setUploadError('Upload failed (empty content)');
+        }
         if (fileInputRef.current) fileInputRef.current.value = '';
-      } else {
-        setUploadError('Upload failed (' + res.status + ')');
-      }
-    }).catch(() => {
-      setUploadError('Upload failed');
-    });
+      })
+      .catch(() => {
+        setUploadError('Upload failed');
+      });
   };
 
   return (
@@ -141,23 +123,21 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         className="hidden"
       />
 
-      {/* Header: New Chat, AI Engine indicator, +, History */}
       <div className="h-[56px] px-5 border-b border-gray-100 flex items-center justify-between">
         <div className="flex items-center space-x-2">
           <h2 className="text-base font-bold text-gray-900 tracking-tight">New Chat</h2>
-
-          {/* AI Engine badge toggle */}
           <button
-            onClick={() => setIsAiSettingsOpen(!isAiSettingsOpen)}
+            type="button"
+            onClick={() => setIsAdminOpen(!isAdminOpen)}
             className={`flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors ${
-              geminiApiKey.trim()
-                ? 'bg-purple-50 border-purple-200 text-purple-700'
+              serverConfigured
+                ? 'bg-blue-50 border-blue-200 text-blue-700'
                 : 'bg-white border-gray-200 text-gray-700'
             }`}
-            title="Pengaturan AI Engine (Klik untuk konfigurasi)"
+            title="Pengaturan FLOWLESS admin (server-side)"
           >
             <Cpu size={16} />
-            <span>{geminiApiKey.trim() ? 'Gemini AI' : 'NLU'}</span>
+            <span>{serverConfigured ? 'Server' : 'NLU'}</span>
           </button>
         </div>
 
@@ -194,74 +174,22 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         </div>
       </div>
 
-      {/* AI Engine Settings Modal/Popover */}
-      {isAiSettingsOpen && (
-        <div className="p-4 bg-slate-50 border-b border-slate-200 text-xs space-y-3 animate-in fade-in slide-in-from-top-1">
-          <div className="flex items-center justify-between">
-            <div className="font-bold text-slate-800 flex items-center space-x-1.5">
-              <Key size={13} className="text-blue-600" />
-              <span>Pengaturan AI Generator</span>
-            </div>
-            <button
-              onClick={() => setIsAiSettingsOpen(false)}
-              className="p-1 text-slate-400 hover:text-slate-700"
-            >
-              <X size={14} />
-            </button>
-          </div>
+      <AdminFlowlessSettings
+        open={isAdminOpen}
+        onClose={() => setIsAdminOpen(false)}
+        onConfiguredChange={handleConfiguredChange}
+      />
 
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            Sistem saat ini menggunakan <strong>Dynamic NLU Engine</strong> (100% dinamis tanpa hardcode). Anda juga dapat memasukkan Google Gemini API Key jika ingin menggunakan model cloud LLM.
-          </p>
-
-          <div className="space-y-1.5">
-            <label className="text-[10px] font-bold text-slate-400 uppercase">
-              Google Gemini API Key (Opsional)
-            </label>
-            <input
-              type="password"
-              value={geminiApiKey}
-              onChange={(e) => setGeminiApiKey(e.target.value)}
-              placeholder="AIzaSy..."
-              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-800 font-mono text-xs outline-none focus:border-blue-500"
-            />
-          </div>
-
-          <div className="flex items-center justify-between pt-1">
-            <button
-              onClick={() => {
-                setGeminiApiKey('');
-                localStorage.removeItem('sop2flow_gemini_api_key');
-                setIsAiSettingsOpen(false);
-              }}
-              className="text-[11px] text-slate-500 hover:underline"
-            >
-              Gunakan Default (Dynamic NLU)
-            </button>
-
-            <button
-              onClick={handleSaveApiKey}
-              className="px-3 py-1 bg-black hover:bg-gray-800 text-white rounded-lg font-semibold flex items-center space-x-1"
-            >
-              {savedKeyFeedback ? <Check size={12} className="text-emerald-400" /> : null}
-              <span>{savedKeyFeedback ? 'Tersimpan' : 'Simpan Kunci'}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Center Body: Messages or BPMN Diagram Examples */}
       <div className="flex-1 overflow-y-auto p-5 space-y-4">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-4">
             <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3">
               <Sparkles size={24} />
             </div>
-            <h3 className="text-sm font-bold text-gray-800">
-              AI Process Assistant
-            </h3>
+            <h3 className="text-sm font-bold text-gray-800">AI Process Assistant</h3>
             <p className="text-xs text-gray-400 mt-1 max-w-[280px] leading-relaxed">
-              Ketikkan narasi SOP atau instruksi alur proses di bawah ini untuk mengenerate diagram BPMN 2.0 secara dinamis.
+              Ketikkan narasi SOP atau instruksi alur proses di bawah ini untuk mengenerate
+              diagram BPMN 2.0 secara dinamis.
             </p>
           </div>
         ) : (
@@ -306,9 +234,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   )}
                 </div>
               </div>
-              <span className="text-[10px] text-gray-400 mt-1 px-1">
-                {msg.timestamp}
-              </span>
+              <span className="text-[10px] text-gray-400 mt-1 px-1">{msg.timestamp}</span>
             </div>
           ))
         )}
@@ -323,7 +249,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input Box Card */}
       <div className="p-5 pt-2">
         <div className="border border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 rounded-2xl p-3 bg-white transition-all shadow-sm flex flex-col">
           <textarea
@@ -337,7 +262,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           />
 
           <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100">
-            {/* Attachment Button (+) */}
             <div className="relative">
               <button
                 type="button"
@@ -367,7 +291,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               )}
             </div>
 
-            {/* Blue Round Button with Upward Arrow (↑) */}
             <button
               type="button"
               onClick={() => handleSubmit()}
