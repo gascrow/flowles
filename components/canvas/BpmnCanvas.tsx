@@ -11,6 +11,9 @@ import {
   ChevronDown,
   Settings,
   X,
+  Sparkles,
+  Workflow,
+  ArrowRight,
 } from 'lucide-react';
 
 interface BpmnCanvasProps {
@@ -616,6 +619,47 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
           <Maximize2 size={13} />
         </button>
       </div>
+
+      {/* Empty State: Refined Minimalist Product Card */}
+      {!xml && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 p-6">
+          <div
+            onClick={onTriggerAi}
+            className="pointer-events-auto cursor-pointer w-full max-w-[500px] rounded-3xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-8 sm:p-9 flex flex-col justify-between hover:border-neutral-400 dark:hover:border-neutral-700 transition-all group"
+          >
+            <div className="flex items-center justify-between mb-6">
+              <span className="text-xs font-semibold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider">
+                BPMN 2.0 Canvas
+              </span>
+              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border border-neutral-200 dark:border-neutral-700">
+                Ready
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center justify-center text-center space-y-4 my-2">
+              <div className="w-14 h-14 rounded-2xl bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 flex items-center justify-center group-hover:scale-105 transition-all">
+                <Workflow size={28} strokeWidth={1.8} />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-semibold text-neutral-900 dark:text-white">
+                  Belum ada diagram alur proses
+                </h3>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 max-w-sm leading-relaxed">
+                  Tulis prosedur SOP Anda di panel kiri atau minta asisten SOP AI untuk mengekstrak alur proses secara otomatis.
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-6 mt-4 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-xs">
+              <span className="text-neutral-400 dark:text-neutral-500">Klik untuk mulai generate</span>
+              <span className="inline-flex items-center space-x-1 font-medium text-neutral-900 dark:text-white group-hover:translate-x-0.5 transition-transform">
+                <span>Buka SOP AI</span>
+                <ArrowRight size={13} />
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 5. Canvas container DOM element:
              - Full, uncluttered visual diagram generation space

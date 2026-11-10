@@ -1,20 +1,28 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ViewMode } from '@/lib/types/process';
+import { FlowlesLogo } from './FlowlesLogo';
 import {
   Download,
-  Command,
-  X,
-  MessageSquare,
-  Columns,
+  FileCode2,
   Play,
   ShieldCheck,
-  FileCode2,
-  ChevronDown,
-  Sparkles,
   Layers,
+  Sparkles,
+  Save as SaveIcon,
+  Check,
+  Shield,
+  LogOut,
+  ChevronDown,
+  User,
+  Sun,
+  Moon,
 } from 'lucide-react';
+import { AuthUser } from '@/lib/auth/session';
+import { useTheme } from '@/lib/theme/ThemeContext';
 
 interface HeaderToolbarProps {
   viewMode: ViewMode;
@@ -31,6 +39,7 @@ interface HeaderToolbarProps {
   onOpenValidationModal?: () => void;
   isSwimlane: boolean;
   onToggleSwimlane: () => void;
+  onSave?: () => void;
 }
 
 export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
@@ -48,11 +57,27 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
   onOpenValidationModal,
   isSwimlane,
   onToggleSwimlane,
+  onSave,
 }) => {
+  const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [tempTitle, setTempTitle] = useState(fileName);
-  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+
+  useEffect(() => {
+    fetch('/api/auth/me')
+      .then(async (res) => {
+        if (res.ok) {
+          const data = await res.json();
+          setUser(data.user);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleTitleSubmit = () => {
     setIsEditingTitle(false);
@@ -63,17 +88,33 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
     }
   };
 
-  return (
-    <header className="h-[56px] border-b border-[#e5e7eb] bg-white flex items-center justify-between px-5 select-none relative z-30">
-      {/* Left: Logo (Red & Cyan ribbon) + Title + More */}
-      <div className="flex items-center space-x-3 min-w-[240px]">
-        {/* Previous S Logo */}
-        <div className="w-7 h-7 rounded-lg bg-black flex items-center justify-center text-white font-bold text-sm shadow-sm tracking-tighter">
-          <span className="translate-y-[-1px]">S</span>
-        </div>
+  const handleSaveClick = () => {
+    if (onSave) {
+      onSave();
+    }
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 2000);
+  };
 
-        {/* Title */}
-        <div className="flex items-center space-x-1.5">
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+    router.push('/login');
+    router.refresh();
+  };
+
+  return (
+    <header className="h-[64px] border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between px-3 sm:px-6 select-none relative z-30 transition-colors">
+      {/* Left: Brand Logo + File Title + Options */}
+      <div className="flex items-center space-x-4 min-w-[280px]">
+        <Link href="/" title="Flowles" className="inline-flex items-center shrink-0">
+          <FlowlesLogo className="h-8 w-auto shrink-0" />
+        </Link>
+
+        <div className="flex items-center space-x-2">
           {isEditingTitle ? (
             <input
               type="text"
@@ -88,42 +129,113 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                   setIsEditingTitle(false);
                 }
               }}
-              className="text-sm font-semibold text-gray-900 border border-blue-400 rounded px-1.5 py-0.5 outline-none bg-blue-50/40"
+              className="text-base font-medium text-black border border-black rounded-lg px-3 py-1 outline-none bg-neutral-50"
             />
           ) : (
             <h1
               onClick={() => setIsEditingTitle(true)}
-              className="text-sm font-semibold text-gray-900 cursor-pointer hover:bg-gray-100 px-1.5 py-1 rounded transition-colors"
+              className="text-base font-medium text-black cursor-pointer hover:bg-neutral-100 px-3 py-1 rounded-lg transition-colors"
               title="Klik untuk mengubah nama dokumen"
             >
               {fileName}
             </h1>
           )}
 
+          {/* More Menu Dropdown (•••) */}
           <div className="relative">
             <button
               onClick={() => setIsMoreMenuOpen(!isMoreMenuOpen)}
-              className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors text-xs font-bold"
-              title="Opsi Lanjutan"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-black hover:bg-neutral-100 transition-colors text-xs font-bold"
+              title="Opsi Lanjutan Dokumen & Ekspor"
             >
               •••
             </button>
 
             {isMoreMenuOpen && (
               <div
-                className="absolute top-full left-0 mt-1 w-52 bg-white border border-gray-200 rounded-xl shadow-xl py-1.5 z-50 text-xs text-gray-700"
+                className="absolute top-full left-0 mt-2 w-56 bg-white border border-gray-200 rounded-2xl shadow-xl py-2 z-50 text-xs text-gray-800 animate-in fade-in zoom-in-95"
                 onMouseLeave={() => setIsMoreMenuOpen(false)}
               >
+                <div className="px-3 py-1 text-[10px] uppercase font-bold text-gray-400">
+                  Ekspor & Unduhan
+                </div>
+                <button
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    onExportBpmn();
+                  }}
+                  disabled={!hasDiagram}
+                  className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 flex items-center space-x-2 disabled:opacity-40"
+                >
+                  <Download size={14} className="text-gray-500" />
+                  <span>Unduh .bpmn (XML)</span>
+                </button>
+                {onExportSvg && (
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      onExportSvg();
+                    }}
+                    disabled={!hasDiagram}
+                    className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 flex items-center space-x-2 disabled:opacity-40"
+                  >
+                    <Download size={14} className="text-gray-500" />
+                    <span>Unduh .svg (Gambar)</span>
+                  </button>
+                )}
+
+                <div className="border-t border-gray-100 my-1" />
+                <div className="px-3 py-1 text-[10px] uppercase font-bold text-gray-400">
+                  Fitur Pemodelan
+                </div>
+
+                <button
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    onToggleSwimlane();
+                  }}
+                  className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 flex items-center space-x-2"
+                >
+                  <Layers size={14} className="text-blue-600" />
+                  <span>{isSwimlane ? 'Matikan Swimlane' : 'Aktifkan Multi-Lane Swimlane'}</span>
+                </button>
+
+                {onOpenSimulationModal && (
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      onOpenSimulationModal();
+                    }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 flex items-center space-x-2"
+                  >
+                    <Play size={14} className="text-emerald-600" />
+                    <span>Simulasi Token Camunda</span>
+                  </button>
+                )}
+
+                {onOpenValidationModal && (
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      onOpenValidationModal();
+                    }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 flex items-center space-x-2"
+                  >
+                    <ShieldCheck size={14} className="text-blue-600" />
+                    <span>Validasi Skema XSD BPMN</span>
+                  </button>
+                )}
+
                 {onOpenRawJsonModal && (
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
                       onOpenRawJsonModal();
                     }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-gray-50 flex items-center space-x-2"
+                    className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 flex items-center space-x-2"
                   >
-                    <FileCode2 size={15} className="text-gray-500" />
-                    <span>Lihat JSON Skema</span>
+                    <FileCode2 size={14} className="text-gray-500" />
+                    <span>Lihat JSON Schema</span>
                   </button>
                 )}
               </div>
@@ -132,35 +244,35 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         </div>
       </div>
 
-      {/* Center: Document | Both | Canvas (matching user screenshot) */}
+      {/* Center: Segmented Switcher Docs | Split | Canvas (matching Figma) */}
       <div className="flex items-center">
-        <div className="flex items-center bg-[#f3f4f6] p-0.5 rounded-xl border border-[#e5e7eb]">
+        <div className="flex items-center bg-white border border-[#acacac] p-1 rounded-full shadow-2xs">
           <button
             onClick={() => onViewModeChange('document')}
-            className={`px-4 py-2 text-xs rounded-xl transition-all ${
+            className={`px-5 py-1.5 text-sm rounded-full transition-all ${
               viewMode === 'document'
-                ? 'bg-white text-gray-900 shadow-sm font-semibold'
-                : 'text-gray-500 hover:text-gray-900 font-medium'
+                ? 'bg-black text-white font-medium shadow-sm'
+                : 'text-black hover:bg-neutral-100 font-normal'
             }`}
           >
-            Document
+            Docs
           </button>
           <button
             onClick={() => onViewModeChange('both')}
-            className={`px-4 py-2 text-xs rounded-xl transition-all ${
+            className={`px-5 py-1.5 text-sm rounded-full transition-all ${
               viewMode === 'both'
-                ? 'bg-white text-gray-900 shadow-sm font-semibold'
-                : 'text-gray-500 hover:text-gray-900 font-medium'
+                ? 'bg-black text-white font-medium shadow-sm'
+                : 'text-black hover:bg-neutral-100 font-normal'
             }`}
           >
-            Both
+            Split
           </button>
           <button
             onClick={() => onViewModeChange('canvas')}
-            className={`px-4 py-2 text-xs rounded-xl transition-all ${
+            className={`px-5 py-1.5 text-sm rounded-full transition-all ${
               viewMode === 'canvas'
-                ? 'bg-white text-gray-900 shadow-sm font-semibold'
-                : 'text-gray-500 hover:text-gray-900 font-medium'
+                ? 'bg-black text-white font-medium shadow-sm'
+                : 'text-black hover:bg-neutral-100 font-normal'
             }`}
           >
             Canvas
@@ -168,103 +280,96 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         </div>
       </div>
 
-      {/* Right Actions matching screenshot: ⌘K, Share, Close, message icon, plus Pasca-MVP tools */}
-      <div className="flex items-center space-x-2 min-w-[240px] justify-end text-xs">
-        {/* Pasca-MVP: Swimlane toggle */}
+      {/* Right: Save Button, Theme Toggle, AI Button & User Avatar */}
+      <div className="flex items-center space-x-2 sm:space-x-3 min-w-[280px] justify-end">
+        {/* Save Button from Figma: outline pill border-[#acacac] rounded-[20px] */}
         <button
-          onClick={onToggleSwimlane}
-          className={`px-2.5 py-2 rounded-xl border font-medium flex items-center space-x-1.5 transition-colors ${
-            isSwimlane
-              ? 'bg-blue-50 border-blue-300 text-blue-700'
-              : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-          }`}
-          title="Beralih ke layout Multi-Lane Swimlane"
+          onClick={handleSaveClick}
+          className="h-9 sm:h-10 px-3.5 sm:px-5 rounded-[20px] border border-[#acacac] dark:border-neutral-700 hover:border-black dark:hover:border-white text-black dark:text-white text-xs sm:text-sm font-medium flex items-center space-x-1.5 sm:space-x-2 transition-colors"
+          title="Simpan dokumen secara lokal"
         >
-          <Layers size={13} />
-          <span>{isSwimlane ? 'Swimlane ON' : 'Swimlane'}</span>
+          {savedNotice ? (
+            <>
+              <Check size={15} className="text-emerald-600 dark:text-emerald-400" />
+              <span className="text-emerald-700 dark:text-emerald-400 font-semibold hidden sm:inline">Saved</span>
+            </>
+          ) : (
+            <>
+              <SaveIcon size={15} />
+              <span className="hidden sm:inline">Save</span>
+            </>
+          )}
         </button>
 
-        {/* Pasca-MVP: Simulation Runner */}
-        {onOpenSimulationModal && (
-          <button
-            onClick={onOpenSimulationModal}
-            className="px-2.5 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 font-medium flex items-center space-x-1 transition-colors"
-            title="Simulasi Token & Deployment Camunda"
-          >
-            <Play size={12} className="text-emerald-600" />
-            <span>Simulasi</span>
-          </button>
-        )}
+        {/* Theme Toggle Button */}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 flex items-center justify-center text-neutral-700 dark:text-neutral-300 transition-colors"
+          title={theme === 'dark' ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Gelap'}
+        >
+          {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
 
-        {/* Pasca-MVP: Linter & Validator */}
-        {onOpenValidationModal && (
-          <button
-            onClick={onOpenValidationModal}
-            className="px-2.5 py-2 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 font-medium flex items-center space-x-1 transition-colors"
-            title="Validasi Skema XSD BPMN 2.0"
-          >
-            <ShieldCheck size={13} className="text-blue-600" />
-            <span>Validasi</span>
-          </button>
-        )}
+        {/* Close Button from Figma: black pill rounded-[20px] with Sparkle */}
+        <button
+          onClick={onToggleChat}
+          className={`h-9 sm:h-10 px-3.5 sm:px-5 rounded-[20px] text-xs sm:text-sm font-medium flex items-center space-x-1.5 sm:space-x-2 transition-all ${
+            isChatOpen
+              ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 shadow-xs'
+              : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-neutral-700'
+          }`}
+          title="Toggle Panel SOP AI"
+        >
+          <Sparkles size={15} />
+          <span>{isChatOpen ? 'Close' : 'SOP AI'}</span>
+        </button>
 
-        {/* Export Button */}
-        <div className="relative">
+        {/* User Profile Avatar with Role & Menu */}
+        <div className="relative pl-1">
           <button
-            onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
-            disabled={!hasDiagram}
-            className={`px-3 py-2 rounded-xl font-medium flex items-center space-x-1 transition-all ${
-              hasDiagram
-                ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-sm'
-                : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-            }`}
-            title="Unduh file BPMN 2.0 XML"
+            onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
+            className="w-10 h-10 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold text-sm shadow-sm hover:ring-2 hover:ring-neutral-200 transition-all overflow-hidden"
+            title="Menu Akun"
           >
-            <Download size={13} />
-            <span>Export</span>
-            <ChevronDown size={11} />
+            {user?.name ? user.name.slice(0, 2).toUpperCase() : <User size={18} />}
           </button>
 
-          {isExportMenuOpen && hasDiagram && (
+          {isProfileMenuOpen && (
             <div
-              className="absolute right-0 top-full mt-1.5 w-44 bg-white border border-gray-200 rounded-xl shadow-xl py-1 z-50 text-xs"
-              onMouseLeave={() => setIsExportMenuOpen(false)}
+              className="absolute right-0 top-full mt-2 w-52 bg-white border border-gray-200 rounded-2xl shadow-xl py-2 z-50 text-xs animate-in fade-in zoom-in-95"
+              onMouseLeave={() => setIsProfileMenuOpen(false)}
             >
-              <button
-                onClick={() => {
-                  setIsExportMenuOpen(false);
-                  onExportBpmn();
-                }}
-                className="w-full text-left px-3 py-1.5 hover:bg-blue-50 text-gray-700 hover:text-blue-700 font-medium flex items-center justify-between"
-              >
-                <span>Unduh .bpmn (XML)</span>
-              </button>
-              {onExportSvg && (
-                <button
-                  onClick={() => {
-                    setIsExportMenuOpen(false);
-                    onExportSvg();
-                  }}
-                  className="w-full text-left px-3 py-1.5 hover:bg-blue-50 text-gray-700 hover:text-blue-700 font-medium flex items-center justify-between"
+              <div className="px-3.5 py-2 border-b border-gray-100">
+                <p className="font-bold text-gray-900 truncate">{user?.name || 'Pengguna'}</p>
+                <p className="text-[11px] text-gray-400 truncate">{user?.email}</p>
+                {/* <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 uppercase">
+                  {user?.role || 'user'}
+                </span> */}
+              </div>
+
+              {user?.role === 'admin' && (
+                <Link
+                  href="/admin"
+                  className="flex items-center space-x-2 px-3.5 py-2.5 hover:bg-neutral-50 text-gray-800 transition"
+                  onClick={() => setIsProfileMenuOpen(false)}
                 >
-                  <span>Unduh .svg (Gambar)</span>
-                </button>
+                  <Shield size={14} className="text-black" />
+                  <span className="font-medium">Dashboard Admin</span>
+                </Link>
               )}
+
+              <button
+                onClick={handleLogout}
+                className="w-full flex items-center space-x-2 px-3.5 py-2.5  hover:bg-rose-50 text-rose-600 text-left transition font-medium"
+              >
+                <LogOut size={14} />
+                <span>Keluar (Logout)</span>
+              </button>
             </div>
           )}
         </div>
-
-        {/* Close Esc Button matching screenshot */}
-        <button
-          onClick={onToggleChat}
-          className="px-2.5 py-2 border border-gray-200 bg-blue-700 rounded-xl text-white font-medium flex items-center space-x-1"
-          title="Toggle Panel Chat"
-        >
-          <Sparkles size={12} className="text-white" />
-          <span>{isChatOpen ? 'Close' : 'SOP AI'}</span>
-        </button>
       </div>
     </header>
   );
 };
-

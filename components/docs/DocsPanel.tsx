@@ -37,22 +37,22 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
   };
 
   return (
-    <div className="w-full h-full flex flex-col bg-white select-text relative">
+    <div className="w-full h-full flex flex-col bg-white dark:bg-neutral-900 select-text relative transition-colors">
       {/* Document Content Area */}
-      <div className="flex-1 overflow-y-auto px-8 py-8 space-y-4">
-        {/* Document Title (Editable matching screenshot "Untitled File") */}
+      <div className="flex-1 overflow-y-auto px-6 sm:px-8 py-6 sm:py-8 space-y-4">
+        {/* Document Title */}
         <input
           type="text"
           value={title}
           onChange={(e) => onTitleChange(e.target.value)}
           placeholder="Untitled File"
-          className="w-full text-3xl font-bold text-gray-800 placeholder-gray-300 outline-none bg-transparent"
+          className="w-full text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white placeholder-neutral-300 dark:placeholder-neutral-600 outline-none bg-transparent"
         />
 
-        {/* Subtitle / Shortcut Hint matching screenshot */}
-        <p className="text-xs text-gray-400 font-normal">
+        {/* Subtitle / Shortcut Hint */}
+        <p className="text-xs text-neutral-400 dark:text-neutral-500 font-normal">
           Type your notes or document here — style with markdown or{' '}
-          <span className="text-blue-600 cursor-pointer hover:underline font-medium">
+          <span className="text-neutral-700 dark:text-neutral-300 cursor-pointer hover:underline font-medium">
             shortcuts (⌘/)
           </span>
         </p>
@@ -62,12 +62,12 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
           value={currentText}
           onChange={(e) => onUpdateText(e.target.value)}
           placeholder={`1. Tujuan Prosedur:\n...\n2. Pihak Terkait:\n- Karyawan\n- Manajer\n\n3. Langkah-langkah:\na. Karyawan mengajukan berkas\nb. Manajer memeriksa kelengkapan...`}
-          className="w-full h-[calc(100%-120px)] text-sm text-gray-800 placeholder-gray-300 outline-none resize-none font-sans leading-relaxed pt-2"
+          className="w-full h-[calc(100%-120px)] text-xs sm:text-sm text-neutral-900 dark:text-neutral-100 placeholder-neutral-300 dark:placeholder-neutral-600 outline-none resize-none font-sans leading-relaxed pt-2 bg-transparent"
         />
       </div>
 
-      {/* Bottom Formatting Toolbar matching screenshot: +, T▾, lists, code, quote, link, sparkle */}
-      <div className="h-12 border-t border-gray-100 px-4 flex items-center justify-between bg-white text-gray-500 text-xs">
+      {/* Bottom Formatting Toolbar */}
+      <div className="h-12 border-t border-neutral-100 dark:border-neutral-800 px-4 flex items-center justify-between bg-white dark:bg-neutral-900 text-neutral-500 dark:text-neutral-400 text-xs">
         <div className="flex items-center space-x-2">
           {/* Add block */}
           <button

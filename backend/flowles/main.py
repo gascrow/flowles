@@ -173,6 +173,7 @@ from flowles.routers import (
     notifications,
     ollama,
     openai,
+    password_reset,
     pipelines,
     prompts,
     retrieval,
@@ -888,6 +889,7 @@ app.include_router(configs.router, prefix='/api/v1/configs', tags=['configs'])
 
 app.include_router(auths.router, prefix='/api/v1/auths', tags=['auths'])
 app.include_router(mfa.router, prefix='/api/v1/auths/mfa', tags=['auths'])
+app.include_router(password_reset.router, prefix='/api/v1/auths/password', tags=['auths'])
 app.include_router(users.router, prefix='/api/v1/users', tags=['users'])
 
 
