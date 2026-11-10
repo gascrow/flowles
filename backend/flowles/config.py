@@ -101,27 +101,28 @@ STATIC_SOURCE_DIR = FRONTEND_BUILD_DIR / 'static'
 if not STATIC_SOURCE_DIR.is_dir():
     STATIC_SOURCE_DIR = BASE_DIR / 'static' / 'static'
 if not STATIC_SOURCE_DIR.is_dir():
-    raise RuntimeError(f'Static asset source directory not found: {STATIC_SOURCE_DIR}')
+    STATIC_SOURCE_DIR = STATIC_DIR
 
-try:
-    if STATIC_DIR.exists():
-        for item in STATIC_DIR.iterdir():
-            if item.is_file() or item.is_symlink():
-                try:
-                    item.unlink()
-                except Exception as e:
-                    pass
-except Exception as e:
-    pass
+if STATIC_SOURCE_DIR != STATIC_DIR:
+    try:
+        if STATIC_DIR.exists():
+            for item in STATIC_DIR.iterdir():
+                if item.is_file() or item.is_symlink():
+                    try:
+                        item.unlink()
+                    except Exception as e:
+                        pass
+    except Exception as e:
+        pass
 
-for file_path in STATIC_SOURCE_DIR.glob('**/*'):
-    if file_path.is_file():
-        target_path = STATIC_DIR / file_path.relative_to(STATIC_SOURCE_DIR)
-        target_path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            shutil.copyfile(file_path, target_path)
-        except Exception as e:
-            logging.error(f'An error occurred: {e}')
+    for file_path in STATIC_SOURCE_DIR.glob('**/*'):
+        if file_path.is_file():
+            target_path = STATIC_DIR / file_path.relative_to(STATIC_SOURCE_DIR)
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.copyfile(file_path, target_path)
+            except Exception as e:
+                logging.error(f'An error occurred: {e}')
 
 # LICENSE covers copied Flowles logo/favicon assets.
 # Do not alter, remove, obscure, or replace them except as LICENSE permits:
