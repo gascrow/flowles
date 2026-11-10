@@ -12,6 +12,9 @@ node_modules/
 .env.production
 .env.development
 
+# Local FLOWLESS runtime secrets (admin UI / Plan B+C)
+.data/
+
 # Vercel
 .vercel
 
@@ -23,3 +26,23 @@ yarn-error.log*
 # OS Files
 .DS_Store
 *.pem
+.ruff_cache
+
+# version-manager
+.nvmrc
+.python-version
+
+# docs
+.docs
+
+# graphfiy
+graphify-out
+
+# agents
+skills-lock.json
+.claude
+.agents
+.cursor
+.antigravity
+CLAUDE.md
+AGENTS.md

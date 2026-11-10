@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseDynamicSopNarrative } from '@/lib/ai/dynamicParser';
 import { SOPProcessExtraction } from '@/lib/types/process';
+import { readFlowlessConfig } from '@/lib/server/flowlessConfig';
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { narrative, apiKey } = body;
+    const { narrative } = body;
 
     if (!narrative || typeof narrative !== 'string') {
       return NextResponse.json(
@@ -14,12 +15,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const effectiveApiKey = apiKey || process.env.GEMINI_API_KEY;
-
-    // 1. If Gemini API Key is available, invoke Google Gemini LLM
-    if (effectiveApiKey) {
-      try {
-        const prompt = `Anda adalah Process Automation Architect & BPMN 2.0 Expert.
+    const { baseUrl, apiToken: token, modelId } = await readFlowlessConfig();
+    const prompt = `Anda adalah Process Automation Architect & BPMN 2.0 Expert.
 Analisis narasi SOP berikut dan ekstrak menjadi representasi JSON BPMN 2.0 yang valid sesuai skema.
 PENTING: Hanya kembalikan output dalam format JSON murni tanpa markdown triple backticks.
 
@@ -50,36 +47,40 @@ Narasi SOP:
 ${narrative}
 """`;
 
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${effectiveApiKey}`,
+    if (baseUrl && token && modelId) {
+      try {
+        const upstream = await fetch(
+          `${baseUrl.replace(/\/$/, '')}/openai/chat/completions`,
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
             body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: {
-                responseMimeType: 'application/json',
-                temperature: 0.2,
-              },
+              model: modelId,
+              stream: false,
+              temperature: 0.2,
+              messages: [{ role: 'user', content: prompt }],
             }),
+            signal: AbortSignal.timeout(15000),
           }
         );
-
-        if (geminiRes.ok) {
-          const geminiData = await geminiRes.json();
-          const rawOutput = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (rawOutput) {
+        if (upstream.ok) {
+          const upstreamData = await upstream.json();
+          const rawOutput = upstreamData.choices?.[0]?.message?.content;
+          if (typeof rawOutput === 'string') {
             const parsed = JSON.parse(rawOutput) as SOPProcessExtraction;
             parsed.sopNarrative = narrative;
             return NextResponse.json({
               success: true,
-              engine: 'Google Gemini 1.5 Flash (Cloud LLM)',
+              engine: modelId,
               processData: parsed,
             });
           }
         }
-      } catch (geminiErr) {
-        console.warn('Gemini API call failed, falling back to Dynamic NLU engine:', geminiErr);
+      } catch (upErr: any) {
+        console.warn('Backend /openai/chat/completions failed, falling back:', upErr);
       }
     }
 

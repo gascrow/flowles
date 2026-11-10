@@ -2,8 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  Plus,
-  Sparkles,
   MousePointer2,
   Split,
   Square,
@@ -13,6 +11,11 @@ import {
   Undo2,
   Redo2,
   Diamond,
+  Database,
+  Layers,
+  Sparkles,
+  Lasso,
+  Disc,
 } from 'lucide-react';
 
 interface BpmnPaletteProps {
@@ -37,8 +40,6 @@ export const BpmnPalette: React.FC<BpmnPaletteProps> = ({
   isAiLoading = false,
 }) => {
   const [internalTool, setInternalTool] = useState<'space' | 'connect' | 'pointer'>('pointer');
-  const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
-
   const activeTool = currentActiveTool || internalTool;
 
   const handleToolClick = (tool: 'space' | 'connect' | 'pointer') => {
@@ -47,181 +48,148 @@ export const BpmnPalette: React.FC<BpmnPaletteProps> = ({
   };
 
   return (
-    <div className="absolute left-4 top-4 z-30 flex flex-col items-center bg-white border border-[#e2e8f0] rounded-2xl shadow-lg p-2 space-y-1.5 select-none text-gray-700 w-12">
-      {/* 1. Add Quick Menu (+ /) */}
-      <div className="relative">
+    <div className="absolute left-4 sm:left-6 top-4 sm:top-6 z-30 flex flex-col bg-white dark:bg-neutral-900 border border-[#acacac] dark:border-neutral-700 rounded-2xl shadow-md p-1.5 select-none text-gray-700 dark:text-neutral-200 w-[84px] divide-y divide-gray-100 dark:divide-neutral-800 transition-colors">
+      {/* 2-Column Grid matching Figma SOP3 palette */}
+      <div className="grid grid-cols-2 gap-1 pb-1">
+        {/* Row 1: Select / Lasso */}
         <button
-          onClick={() => setIsAddMenuOpen(!isAddMenuOpen)}
-          className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-gray-100 transition-colors text-gray-800"
-          title="Tambah Elemen BPMN (+ /)"
+          onClick={() => handleToolClick('pointer')}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+            activeTool === 'pointer'
+              ? 'bg-black text-white'
+              : 'hover:bg-neutral-100 text-gray-700'
+          }`}
+          title="Pointer / Selection Tool (V)"
         >
-          <div className="flex items-center space-x-0.5">
-            <Plus size={18} strokeWidth={2.2} />
-          </div>
+          <MousePointer2 size={16} strokeWidth={activeTool === 'pointer' ? 2.5 : 1.8} />
         </button>
 
-        {isAddMenuOpen && (
-          <div
-            className="absolute left-full top-0 ml-2 w-52 bg-white border border-gray-200 rounded-xl shadow-xl py-2 z-50 text-xs font-medium text-gray-700 animate-in fade-in zoom-in-95"
-            onMouseLeave={() => setIsAddMenuOpen(false)}
-          >
-            <div className="px-3 py-1 text-[10px] uppercase font-bold text-gray-400">
-              Tambah Elemen BPMN
-            </div>
-            <button
-              onClick={() => {
-                onAddElement('startEvent');
-                setIsAddMenuOpen(false);
-              }}
-              className="w-full text-left px-3 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center space-x-2.5 transition-colors"
-            >
-              <Circle size={16} className="text-emerald-500" strokeWidth={2.2} />
-              <span>Start Event (Mulai)</span>
-            </button>
-            <button
-              onClick={() => {
-                onAddElement('userTask');
-                setIsAddMenuOpen(false);
-              }}
-              className="w-full text-left px-3 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center space-x-2.5 transition-colors"
-            >
-              <Square size={16} className="text-blue-500" strokeWidth={2.2} />
-              <span>User Task (Aktivitas)</span>
-            </button>
-            <button
-              onClick={() => {
-                onAddElement('exclusiveGateway');
-                setIsAddMenuOpen(false);
-              }}
-              className="w-full text-left px-3 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center space-x-2.5 transition-colors"
-            >
-              <Diamond size={16} className="text-amber-500" strokeWidth={2.2} />
-              <span>Gateway (Keputusan/XOR)</span>
-            </button>
-            <button
-              onClick={() => {
-                onAddElement('endEvent');
-                setIsAddMenuOpen(false);
-              }}
-              className="w-full text-left px-3 py-2 hover:bg-blue-50 hover:text-blue-600 flex items-center space-x-2.5 transition-colors"
-            >
-              <Circle size={16} className="text-rose-600 stroke-[3]" />
-              <span>End Event (Selesai)</span>
-            </button>
-          </div>
-        )}
+        <button
+          onClick={() => handleToolClick('pointer')}
+          className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-neutral-100 text-gray-700 transition-colors"
+          title="Lasso Selection (Drag di area kanvas)"
+        >
+          <Lasso size={16} strokeWidth={1.8} />
+        </button>
+
+        {/* Row 2: Space / Connect */}
+        <button
+          onClick={() => handleToolClick('space')}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+            activeTool === 'space'
+              ? 'bg-black text-white'
+              : 'hover:bg-neutral-100 text-gray-700'
+          }`}
+          title="Space Tool (S)"
+        >
+          <Split size={16} className="rotate-90" strokeWidth={activeTool === 'space' ? 2.5 : 1.8} />
+        </button>
+
+        <button
+          onClick={() => handleToolClick('connect')}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+            activeTool === 'connect'
+              ? 'bg-black text-white'
+              : 'hover:bg-neutral-100 text-gray-700'
+          }`}
+          title="Sequence Flow Connector (C)"
+        >
+          <ArrowRight size={16} strokeWidth={activeTool === 'connect' ? 2.5 : 1.8} />
+        </button>
       </div>
 
-      {/* 2. AI Sparkle Button: Toggles right-side AI Chat Panel */}
-      <button
-        onClick={onTriggerAi}
-        disabled={isAiLoading}
-        className="w-9 h-9 rounded-xl flex items-center justify-center text-blue-600 hover:bg-blue-50 transition-colors"
-        title="Buka / Tutup Panel AI Chat"
-      >
-        <Sparkles size={18} className={isAiLoading ? 'animate-spin' : ''} strokeWidth={2} />
-      </button>
-
-      <div className="w-6 h-[1px] bg-gray-200 my-0.5" />
-
-      {/* 3. Pointer / Select Tool (V) */}
-      <button
-        onClick={() => handleToolClick('pointer')}
-        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
-          activeTool === 'pointer'
-            ? 'bg-blue-600 text-white shadow-sm'
-            : 'hover:bg-gray-100 text-gray-700'
-        }`}
-        title="Select / Pointer Mode (Klik elemen, drag objek, atau ubah konfigurasi)"
-      >
-        <MousePointer2 size={18} strokeWidth={activeTool === 'pointer' ? 2.4 : 1.8} />
-      </button>
-
-      {/* 4. Connect Arrow Tool */}
-      <button
-        onClick={() => handleToolClick('connect')}
-        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
-          activeTool === 'connect'
-            ? 'bg-blue-600 text-white shadow-sm'
-            : 'hover:bg-gray-100 text-gray-700'
-        }`}
-        title="Sequence Flow Connector (Tarik panah penghubung alur)"
-      >
-        <ArrowRight size={18} strokeWidth={activeTool === 'connect' ? 2.4 : 1.8} />
-      </button>
-
-      {/* 5. Space Tool */}
-      <button
-        onClick={() => handleToolClick('space')}
-        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
-          activeTool === 'space'
-            ? 'bg-blue-600 text-white shadow-sm'
-            : 'hover:bg-gray-100 text-gray-700'
-        }`}
-        title="Space Tool (Atur jarak/geser blok simpul)"
-      >
-        <Split size={18} className="rotate-90" strokeWidth={activeTool === 'space' ? 2.4 : 1.8} />
-      </button>
-
-      <div className="w-6 h-[1px] bg-gray-200 my-0.5" />
-
-      {/* 6. Quick Shape: Task (Rectangle) */}
-      <button
-        onClick={() => onAddElement('userTask')}
-        className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-gray-100 transition-colors text-gray-700"
-        title="Tambah User Task"
-      >
-        <Square size={17} strokeWidth={1.8} />
-      </button>
-
-      {/* 7. Quick Shape: Event (Circle) */}
-      <button
-        onClick={() => onAddElement('startEvent')}
-        className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-gray-100 transition-colors text-gray-700"
-        title="Tambah Start Event"
-      >
-        <Circle size={17} strokeWidth={1.8} />
-      </button>
-
-      {/* 8. Quick Shape: Gateway (Diamond) */}
-      <button
-        onClick={() => onAddElement('exclusiveGateway')}
-        className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-gray-100 transition-colors text-gray-700"
-        title="Tambah Gateway (XOR)"
-      >
-        <Diamond size={17} strokeWidth={1.8} />
-      </button>
-
-      <div className="w-6 h-[1px] bg-gray-200 my-0.5" />
-
-      {/* 9. Delete Selected */}
-      <button
-        onClick={onDeleteSelected}
-        className="w-9 h-9 rounded-xl flex items-center justify-center text-rose-600 hover:bg-rose-50 transition-colors"
-        title="Hapus Elemen Terpilih (Delete / Backspace)"
-      >
-        <Trash2 size={18} strokeWidth={1.8} />
-      </button>
-
-      {/* 10. Undo & Redo */}
-      {onUndo && (
+      {/* BPMN Elements Section */}
+      <div className="grid grid-cols-2 gap-1 py-1">
+        {/* Start Event / Intermediate Event */}
         <button
-          onClick={onUndo}
-          className="w-9 h-9 rounded-xl flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors"
-          title="Undo (⌘Z)"
+          onClick={() => onAddElement('startEvent')}
+          className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-neutral-100 text-gray-800 transition-colors"
+          title="Tambah Start Event (Lingkaran tipis)"
         >
-          <Undo2 size={17} strokeWidth={1.8} />
+          <Circle size={16} strokeWidth={1.5} />
         </button>
-      )}
-      {onRedo && (
+
         <button
-          onClick={onRedo}
-          className="w-9 h-9 rounded-xl flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors"
-          title="Redo (⌘⇧Z)"
+          onClick={() => onAddElement('startEvent')}
+          className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-neutral-100 text-gray-800 transition-colors"
+          title="Intermediate Event (Lingkaran ganda)"
         >
-          <Redo2 size={17} strokeWidth={1.8} />
+          <Disc size={16} strokeWidth={1.8} />
         </button>
-      )}
+
+        {/* End Event / Gateway */}
+        <button
+          onClick={() => onAddElement('endEvent')}
+          className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-neutral-100 text-gray-800 transition-colors"
+          title="Tambah End Event (Lingkaran tebal)"
+        >
+          <Circle size={16} strokeWidth={3} />
+        </button>
+
+        <button
+          onClick={() => onAddElement('exclusiveGateway')}
+          className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-neutral-100 text-gray-800 transition-colors"
+          title="Tambah Exclusive Gateway (Diamond/XOR)"
+        >
+          <Diamond size={16} strokeWidth={1.8} />
+        </button>
+
+        {/* User Task / Data Store */}
+        <button
+          onClick={() => onAddElement('userTask')}
+          className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-neutral-100 text-gray-800 transition-colors"
+          title="Tambah User Task (Kotak aktivitas)"
+        >
+          <Square size={16} strokeWidth={1.8} />
+        </button>
+
+        <button
+          onClick={() => onAddElement('userTask')}
+          className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-neutral-100 text-gray-800 transition-colors"
+          title="Tambah Data Store"
+        >
+          <Database size={16} strokeWidth={1.8} />
+        </button>
+      </div>
+
+      {/* Actions: Undo / Redo / Delete / AI */}
+      <div className="grid grid-cols-2 gap-1 pt-1">
+        {onUndo && (
+          <button
+            onClick={onUndo}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:text-black hover:bg-neutral-100 transition-colors"
+            title="Undo (⌘Z)"
+          >
+            <Undo2 size={15} />
+          </button>
+        )}
+
+        {onRedo && (
+          <button
+            onClick={onRedo}
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:text-black hover:bg-neutral-100 transition-colors"
+            title="Redo (⌘⇧Z)"
+          >
+            <Redo2 size={15} />
+          </button>
+        )}
+
+        <button
+          onClick={onDeleteSelected}
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-rose-600 hover:bg-rose-50 transition-colors"
+          title="Hapus Elemen (Delete)"
+        >
+          <Trash2 size={16} />
+        </button>
+
+        <button
+          onClick={onTriggerAi}
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-blue-600 hover:bg-blue-50 transition-colors"
+          title="Buka / Tutup AI Chat"
+        >
+          <Sparkles size={16} className={isAiLoading ? 'animate-spin' : ''} />
+        </button>
+      </div>
     </div>
   );
 };
