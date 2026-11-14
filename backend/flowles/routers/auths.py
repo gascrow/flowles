@@ -109,7 +109,7 @@ ADMIN_CONFIG_KEYS = {
     **MFA_CONFIG_KEYS,
     'SHOW_ADMIN_DETAILS': 'auth.admin.show',
     'ADMIN_EMAIL': 'auth.admin.email',
-    'FLOWLES_URL': 'webui.url',
+    'FLOWLES_URL': 'flowles.url',
     'ENABLE_LOGIN_FORM': 'ui.enable_login_form',
     'ENABLE_SIGNUP': 'ui.enable_signup',
     'ENABLE_API_KEYS': 'auth.enable_api_keys',

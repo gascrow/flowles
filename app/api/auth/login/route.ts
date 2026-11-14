@@ -68,6 +68,7 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json({
       success: true,
       user,
+      token,
       redirectTo: user.role === 'admin' ? '/admin' : '/tools',
     });
 

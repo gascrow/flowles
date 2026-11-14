@@ -221,7 +221,7 @@ async def publish_chat_finished_event(
         return
 
     content = content or get_output_text(output)
-    webui_url = await Config.get('webui.url')
+    flowles_url = await Config.get('flowles.url')
     await publish_event(
         request,
         EVENTS.CHAT_FINISHED,
@@ -234,7 +234,7 @@ async def publish_chat_finished_event(
             'message_id': metadata.get('message_id'),
             'model_id': metadata.get('model_id'),
             'title': title,
-            'url': f'{webui_url}/c/{chat_id}' if webui_url else f'/c/{chat_id}',
+            'url': f'{flowles_url}/c/{chat_id}' if flowles_url else f'/c/{chat_id}',
             'message': content,
         },
         message=title or 'Chat finished',
@@ -250,7 +250,7 @@ async def publish_chat_failed_event(request: Request, user: UserModel, metadata:
     if getattr(request.state, 'internal', False) is True or not is_saved_chat_id(chat_id):
         return
 
-    webui_url = await Config.get('webui.url')
+    flowles_url = await Config.get('flowles.url')
     await publish_event(
         request,
         EVENTS.CHAT_FAILED,
@@ -262,7 +262,7 @@ async def publish_chat_failed_event(request: Request, user: UserModel, metadata:
             'chat_id': chat_id,
             'message_id': metadata.get('message_id'),
             'model_id': metadata.get('model_id'),
-            'url': f'{webui_url}/c/{chat_id}' if webui_url else f'/c/{chat_id}',
+            'url': f'{flowles_url}/c/{chat_id}' if flowles_url else f'/c/{chat_id}',
             'message': error,
         },
         message='Chat failed',

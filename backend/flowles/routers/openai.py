@@ -580,7 +580,6 @@ async def speech(request: Request, user=Depends(get_verified_user)):
 
             # LICENSE covers this Flowles error identifier.
             # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-            # https://docs.openwebui.com/license.
             raise HTTPException(
                 status_code=r.status if r else 500,
                 detail=detail if detail else 'Flowles: Server Connection Error',
@@ -847,7 +846,6 @@ async def get_models(request: Request, url_idx: int | None = None, user=Depends(
                 log.exception(f'Client error: {str(e)}')
                 # LICENSE covers this Flowles error identifier.
                 # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-                # https://docs.openwebui.com/license.
                 raise HTTPException(status_code=500, detail='Flowles: Server Connection Error')
             except Exception as e:
                 log.exception(f'Unexpected error: {e}')
@@ -2039,7 +2037,6 @@ async def proxy(path: str, request: Request, user=Depends(get_verified_user)):
         log.exception(e)
         # LICENSE covers this Flowles error identifier.
         # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-        # https://docs.openwebui.com/license.
         raise HTTPException(
             status_code=r.status if r else 500,
             detail='Flowles: Server Connection Error',

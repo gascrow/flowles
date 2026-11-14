@@ -207,6 +207,31 @@ export function parseDynamicSopNarrative(text: string): SOPProcessExtraction {
 
   // End Event
   const endId = 'EndEvent_1';
+
+  // Inject boundary timer events on approval tasks (unexpected path / SLA escalation)
+  let boundaryIndex = elementIndex;
+  elements.forEach((el) => {
+    const isApproval =
+      (el.type === 'userTask' || el.type === 'serviceTask') &&
+      /setujui|persetujuan|approve|disetujui/i.test(el.name || '');
+    if (isApproval) {
+      const boundaryId = `BoundaryTimer_${boundaryIndex++}`;
+      elements.push({
+        id: boundaryId,
+        type: 'boundaryTimerEvent',
+        name: 'Batas Waktu SLA Terlewati',
+        actor: el.actor || 'Sistem',
+        attachedToRef: el.id,
+        timerDurationIso: 'PT48H',
+      });
+      flows.push({
+        id: `Flow_Boundary_${boundaryId}`,
+        sourceRef: boundaryId,
+        targetRef: endId,
+      });
+    }
+  });
+
   elements.push({
     id: endId,
     type: 'endEvent',

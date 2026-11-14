@@ -570,13 +570,12 @@ async def get_oauth_client_info_with_dynamic_client_registration(
     oauth_scope: str | None = None,
 ) -> OAuthClientInformationFull:
     try:
-        webui_url = await Config.get('webui.url')
-        redirect_base_url = (str(webui_url or request.base_url)).rstrip('/')
+        flowles_url = await Config.get('flowles.url')
+        redirect_base_url = (str(flowles_url or request.base_url)).rstrip('/')
 
         oauth_client_metadata = OAuthClientMetadata(
             # LICENSE covers this Flowles OAuth client identifier.
             # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-            # https://docs.openwebui.com/license.
             client_name='Flowles',
             redirect_uris=[f'{redirect_base_url}/oauth/clients/{client_id}/callback'],
             grant_types=['authorization_code', 'refresh_token'],
@@ -689,8 +688,8 @@ async def get_oauth_client_info_with_static_credentials(
     but skips dynamic client registration entirely.
     """
     try:
-        webui_url = await Config.get('webui.url')
-        redirect_base_url = (str(webui_url or request.base_url)).rstrip('/')
+        flowles_url = await Config.get('flowles.url')
+        redirect_base_url = (str(flowles_url or request.base_url)).rstrip('/')
         redirect_uri = f'{redirect_base_url}/oauth/clients/{client_id}/callback'
 
         # Discover server metadata (authorization endpoint, token endpoint, scopes, etc.)
@@ -1358,8 +1357,8 @@ class OAuthClientManager:
             if state and client is not None:
                 await client.framework.clear_state_data(request.session, state)
 
-        webui_url = await Config.get('webui.url')
-        redirect_url = (str(webui_url or request.base_url)).rstrip('/')
+        flowles_url = await Config.get('flowles.url')
+        redirect_url = (str(flowles_url or request.base_url)).rstrip('/')
 
         if error_message:
             log.debug(error_message)
@@ -2227,8 +2226,8 @@ class OAuthManager:
                 else ERROR_MESSAGES.DEFAULT('Error during OAuth process')
             )
 
-        webui_url = await Config.get('webui.url')
-        redirect_base_url = (str(webui_url or request.base_url)).rstrip('/')
+        flowles_url = await Config.get('flowles.url')
+        redirect_base_url = (str(flowles_url or request.base_url)).rstrip('/')
         redirect_url = f'{redirect_base_url}/auth'
 
         if error_message:

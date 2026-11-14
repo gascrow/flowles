@@ -108,7 +108,7 @@ async def get_mfa_status(request: Request, user=Depends(get_human_user)):
 async def get_mfa_challenge(request: Request, response: Response):
     # Cookie-only bootstrap is browser-only and must not be driven cross-origin.
     origin = request.headers.get('origin')
-    configured = await Config.get('webui.url')
+    configured = await Config.get('flowles.url')
     expected = urlsplit(configured or str(request.base_url))
     if origin != f'{expected.scheme}://{expected.netloc}':
         raise HTTPException(403, 'Invalid request origin.')

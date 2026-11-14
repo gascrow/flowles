@@ -227,7 +227,7 @@ def get_app_response(app: AppModel) -> dict:
         'name': app.name,
         'is_active': app.is_active,
         'configured': bool(app.api_key),
-        'data': {k: v for k, v in app.data.items() if k not in ('connection_token', 'webui_url')},
+        'data': {k: v for k, v in app.data.items() if k not in ('connection_token', 'flowles_url')},
         'created_at': app.created_at,
         'updated_at': app.updated_at,
     }

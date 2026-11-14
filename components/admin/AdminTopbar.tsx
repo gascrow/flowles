@@ -36,6 +36,11 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({ currentPage = 'Admin' 
     } catch {
       // ignore
     }
+    try {
+      localStorage.removeItem('flowles_token');
+    } catch {
+      // ignore
+    }
     router.push('/login');
     router.refresh();
   };

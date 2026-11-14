@@ -391,7 +391,7 @@ RETRIEVAL_CONFIG_KEYS = {
     'TOP_K': 'rag.top_k',
     'TOP_K_RERANKER': 'rag.top_k_reranker',
     'USER_PERMISSIONS': 'user.permissions',
-    'FLOWLES_URL': 'webui.url',
+    'FLOWLES_URL': 'flowles.url',
     'WEB_FETCH_MAX_CONTENT_LENGTH': 'web.fetch.max_content_length',
     'WEB_LOADER_CONCURRENT_REQUESTS': 'web.loader.concurrent_requests',
     'WEB_LOADER_ENGINE': 'web.loader.engine',
@@ -2249,7 +2249,7 @@ async def search_web(
                 query,
                 config['web.search.result_count'],
                 config['web.search.domain.filter_list'],
-                referer=config['webui.url'],
+                referer=config['flowles.url'],
             )
         else:
             raise Exception('No GOOGLE_PSE_API_KEY or GOOGLE_PSE_ENGINE_ID found in environment variables')

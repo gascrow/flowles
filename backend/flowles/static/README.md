@@ -6,4 +6,3 @@ Flowles branding here includes the name, logo, and any visual, textual, or symbo
 
 Do not alter, remove, obscure, or replace Flowles branding except as permitted by `LICENSE`.
 
-See also: https://docs.openwebui.com/license.

@@ -251,10 +251,33 @@ export function generateBpmnXml(
       case 'serviceTask':
         elementsXml.push(`  <bpmn:serviceTask id="${elId}" name="${elName}">\n${flows}\n  </bpmn:serviceTask>`);
         break;
-      case 'userTask':
-      default:
-        elementsXml.push(`  <bpmn:userTask id="${elId}" name="${elName}">\n${flows}\n  </bpmn:userTask>`);
+      case 'boundaryTimerEvent':
+      case 'boundaryErrorEvent': {
+        const attached = escapeXml(el.attachedToRef || '');
+        const eventDef =
+          el.type === 'boundaryTimerEvent'
+            ? `<bpmn:timerEventDefinition><bpmn:timeDuration>${escapeXml(el.timerDurationIso || 'PT48H')}</bpmn:timeDuration></bpmn:timerEventDefinition>`
+            : `<bpmn:errorEventDefinition />`;
+        elementsXml.push(`  <bpmn:boundaryEvent id="${elId}" name="${elName}" attachedToRef="${attached}">\n${flows}${eventDef}\n  </bpmn:boundaryEvent>`);
         break;
+      }
+      case 'userTask':
+      default: {
+        let formDataXml = '';
+        if (el.formFields && el.formFields.length > 0) {
+          const fieldsXml = el.formFields
+            .map((f) => {
+              const pii = f.is_pii
+                ? `<camunda:property id="is_pii" value="true" /><camunda:property id="encryption_policy" value="${f.encryption_policy || 'NONE'}" />`
+                : '';
+              return `        <camunda:field id="${escapeXml(f.id)}" label="${escapeXml(f.label)}">${pii}</camunda:field>`;
+            })
+            .join('\n');
+          formDataXml = `    <bpmn:extensionElements>\n      <camunda:formData>\n${fieldsXml}\n      </camunda:formData>\n    </bpmn:extensionElements>\n`;
+        }
+        elementsXml.push(`  <bpmn:userTask id="${elId}" name="${elName}">\n${flows}${formDataXml}  </bpmn:userTask>`);
+        break;
+      }
     }
   });
 
@@ -367,13 +390,14 @@ ${waypointsXml}${labelXml}
   const planeElement = isSwimlane ? 'Collaboration_1' : processId;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions 
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
-  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" 
-  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" 
-  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" 
-  xmlns:di="http://www.omg.org/spec/DD/20100524/DI" 
-  id="Definitions_SOP2Flow_1" 
+<bpmn:definitions
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+  id="Definitions_SOP2Flow_1"
   targetNamespace="http://bpmn.io/schema/bpmn" 
   exporter="SOP2Flow AI Modeler" 
   exporterVersion="2.0.0">

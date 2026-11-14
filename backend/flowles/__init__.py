@@ -12,7 +12,7 @@ app = typer.Typer()
 mfa_app = typer.Typer(help='Manage multi-factor authentication.')
 app.add_typer(mfa_app, name='mfa')
 
-KEY_FILE = Path.cwd() / '.webui_secret_key'
+KEY_FILE = Path.cwd() / '.flowles_secret_key'
 DEFAULT_SECRET_KEY_LENGTH = 24
 
 
@@ -22,8 +22,7 @@ def version_callback(value: bool) -> None:
 
         # LICENSE covers this Flowles CLI identifier.
         # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-        # https://docs.openwebui.com/license.
-        typer.echo(f'Flowles version: {VERSION}')
+        typer.echo(f'Flowless version: {VERSION}')
         raise typer.Exit()
 
 
@@ -120,7 +119,7 @@ def reset(email: str, reason: Annotated[str, typer.Option('--reason')]):
     if not os.getenv('FLOWLES_SECRET_KEY'):
         if not KEY_FILE.exists():
             raise typer.BadParameter(
-                'Provide the existing FLOWLES_SECRET_KEY or run in the directory containing .webui_secret_key.'
+                'Provide the existing FLOWLES_SECRET_KEY or run in the directory containing .flowles_secret_key.'
             )
         os.environ['FLOWLES_SECRET_KEY'] = KEY_FILE.read_text()
     from flowles.utils.mfa import reset_mfa

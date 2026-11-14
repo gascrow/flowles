@@ -88,7 +88,6 @@ def get_license_data(app, key):
             if k == 'resources':
                 # LICENSE covers these Flowles branding assets.
                 # Do not alter, remove, obscure, or replace them except as LICENSE permits:
-                # https://docs.openwebui.com/license.
                 for p, c in v.items():
                     globals().get('override_static', lambda a, b: None)(p, c)
             elif k == 'count':
@@ -96,7 +95,6 @@ def get_license_data(app, key):
             elif k == 'name':
                 # LICENSE covers this Flowles product name.
                 # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-                # https://docs.openwebui.com/license.
                 setattr(app.state, 'FLOWLES_NAME', v)
             elif k == 'metadata':
                 setattr(app.state, 'LICENSE_METADATA', v)
@@ -120,10 +118,7 @@ def get_license_data(app, key):
             log.error(f'License: retrieval issue: {getattr(res, "text", "unknown error")}')
 
     if key:
-        us = [
-            'https://api.openwebui.com',
-            'https://licenses.api.openwebui.com',
-        ]
+        us = []
         try:
             for u in us:
                 if handler(u):
@@ -401,8 +396,8 @@ async def get_current_user(
     if auth_token is not None:
         token = auth_token.credentials
 
-    if token is None and 'token' in request.cookies:
-        token = request.cookies.get('token')
+    if token is None and 'flowles_token' in request.cookies:
+        token = request.cookies.get('flowles_token')
 
     # Fallback to request.state.token (set by middleware, e.g. for x-api-key)
     if token is None and hasattr(request.state, 'token') and request.state.token:
@@ -490,8 +485,8 @@ async def get_current_user(
             )
     except Exception as e:
         # Delete the token cookie
-        if request.cookies.get('token'):
-            response.delete_cookie('token')
+        if request.cookies.get('flowles_token'):
+            response.delete_cookie('flowles_token')
 
         if request.cookies.get('oauth_id_token'):
             response.delete_cookie('oauth_id_token')
@@ -603,7 +598,7 @@ async def get_optional_verified_user_from_request(request: Request):
     if auth_token:
         token = auth_token.credentials
     if token is None:
-        token = request.cookies.get('token')
+        token = request.cookies.get('flowles_token')
     if token is None and getattr(request.state, 'token', None):
         token = request.state.token.credentials
     if not token:

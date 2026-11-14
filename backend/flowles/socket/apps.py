@@ -133,7 +133,7 @@ class AppConnection:
         self.verified = True
         if enroll:
             async with get_async_db() as db:
-                values = {k: v for k, v in self.app.data.items() if k != 'webui_url'}
+                values = {k: v for k, v in self.app.data.items() if k != 'flowles_url'}
                 values.update(installation_id=installation_id, connection_token=cipher.encrypt(token.encode()).decode())
                 result = await db.execute(
                     update(App)

@@ -1100,7 +1100,7 @@ async def get_pinned_channel_messages(
 
 
 async def send_notification(request, channel, message, active_user_ids, db=None):
-    webui_url = await Config.get('webui.url')
+    flowles_url = await Config.get('flowles.url')
     enable_user_webhooks = await Config.get('ui.enable_user_webhooks')
 
     # Batch fetch channel members in 1 query (fixes N+1)
@@ -1110,7 +1110,7 @@ async def send_notification(request, channel, message, active_user_ids, db=None)
     else:
         users = await get_channel_users_with_access(channel, 'read', db=db)
     mentioned_user_ids = {m['id'] for m in extract_mentions(message.content) if m['id_type'] == 'U'}
-    url = f'{webui_url}/channels/{channel.id}'
+    url = f'{flowles_url}/channels/{channel.id}'
 
     for u in users:
         member = members.get(u.id)
@@ -2083,7 +2083,6 @@ async def get_webhook_profile_image(
         # Return default favicon if webhook not found
         # LICENSE covers this Flowles fallback logo.
         # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-        # https://docs.openwebui.com/license.
         return FileResponse(f'{STATIC_DIR}/favicon.png')
 
     channel = await Channels.get_channel_by_id(webhook.channel_id, db=db)
@@ -2124,7 +2123,6 @@ async def get_webhook_profile_image(
     # Return default favicon if no profile image
     # LICENSE covers this Flowles fallback logo.
     # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-    # https://docs.openwebui.com/license.
     return FileResponse(f'{STATIC_DIR}/favicon.png')
 
 

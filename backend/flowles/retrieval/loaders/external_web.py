@@ -32,7 +32,6 @@ class ExternalWebLoader(BaseLoader):
                     headers={
                         # LICENSE covers this Flowles user-agent identifier.
                         # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-                        # https://docs.openwebui.com/license.
                         'User-Agent': 'Flowles (https://github.com/flowles/flowles) External Web Loader',
                         'Authorization': f'Bearer {self.external_api_key}',
                     },

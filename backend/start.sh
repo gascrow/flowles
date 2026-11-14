@@ -28,7 +28,7 @@ fi
 
 # ── Secret key setup ─────────────────────────────────────────────────────────
 
-KEY_FILE="${FLOWLES_SECRET_KEY_FILE:-.webui_secret_key}"
+KEY_FILE="${FLOWLES_SECRET_KEY_FILE:-.flowles_secret_key}"
 FLOWLES_SECRET_KEY_LENGTH="${FLOWLES_SECRET_KEY_LENGTH:-24}"
 PORT="${PORT:-8080}"
 HOST="${HOST:-0.0.0.0}"

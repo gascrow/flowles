@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { BpmnPalette } from './BpmnPalette';
 import { PropertyInspector } from './PropertyInspector';
 import { ProcessElement } from '@/lib/types/process';
@@ -15,6 +15,7 @@ import {
   Workflow,
   ArrowRight,
 } from 'lucide-react';
+import { useBpmnModeler } from './useBpmnModeler';
 
 interface BpmnCanvasProps {
   xml: string | null;
@@ -26,21 +27,12 @@ interface BpmnCanvasProps {
 
 type ShapeType = 'startEvent' | 'userTask' | 'exclusiveGateway' | 'endEvent';
 
-// Valid empty BPMN 2.0 XML with process container
-const EMPTY_BPMN_DIAGRAM = `<?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
-                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
-                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
-                  targetNamespace="http://bpmn.io/schema/bpmn"
-                  id="Definitions_1">
-  <bpmn:process id="Process_1" isExecutable="false">
-  </bpmn:process>
-  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
-    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1">
-    </bpmndi:BPMNPlane>
-  </bpmndi:BPMNDiagram>
-</bpmn:definitions>`;
+const shapeLabelMap: Record<ShapeType, string> = {
+  startEvent: 'Start Event (Lingkaran)',
+  userTask: 'User Task (Aktivitas)',
+  exclusiveGateway: 'Exclusive Gateway (XOR)',
+  endEvent: 'End Event (Titik Akhir)',
+};
 
 export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
   xml,
@@ -49,366 +41,35 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
   isProcessing = false,
   activeProcessElements = [],
 }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const modelerRef = useRef<any>(null);
-
-  // Canvas zoom & viewbox state
-  const [zoomLevel, setZoomLevel] = useState<number>(57);
-  const [isZoomMenuOpen, setIsZoomMenuOpen] = useState(false);
-  const [canvasViewbox, setCanvasViewbox] = useState<{ x: number; y: number; scale: number }>({
-    x: 0,
-    y: 0,
-    scale: 0.57,
-  });
-
-  // Active Tool state: only selection and modeling tools (grab/hand tool removed)
   const [activeTool, setActiveTool] = useState<'space' | 'connect' | 'pointer'>('pointer');
-  const activeToolRef = useRef<'space' | 'connect' | 'pointer'>('pointer');
+  const {
+    containerRef,
+    modelerRef,
+    zoomLevel,
+    setZoomLevel,
+    isZoomMenuOpen,
+    setIsZoomMenuOpen,
+    canvasViewbox,
+    selectedElement,
+    setSelectedElement,
+    selectedProcessElement,
+    setSelectedProcessElement,
+    isPropertyInspectorOpen,
+    setIsPropertyInspectorOpen,
+    pendingPlacement,
+    setPendingPlacement,
+    deactivateHandTool,
+    rightPanStartRef,
+    isRightPanning,
+    setIsRightPanning,
+    handleContainerMouseDown,
+    handleCanvasClick,
+  } = useBpmnModeler({ xml, onViewerReady, activeProcessElements, activeTool });
 
-  // Keep activeToolRef in sync
-  useEffect(() => {
-    activeToolRef.current = activeTool;
-  }, [activeTool]);
-
-  // Right-click drag pan state
-  const [isRightPanning, setIsRightPanning] = useState(false);
-  const rightPanStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-
-  // Selection & Property Inspector state
-  const [selectedElement, setSelectedElement] = useState<any>(null);
-  const [selectedProcessElement, setSelectedProcessElement] = useState<ProcessElement | null>(null);
-  const [isPropertyInspectorOpen, setIsPropertyInspectorOpen] = useState<boolean>(false);
-
-  // Pending shape placement (crosshair placement mode)
-  const [pendingPlacement, setPendingPlacement] = useState<ShapeType | null>(null);
-
-  // Thorough helper to deactivate hand tool & restore selection
-  const deactivateHandTool = useCallback((modeler: any) => {
-    if (!modeler) return;
-    try {
-      const dragging = modeler.get('dragging');
-      const toolManager = modeler.get('toolManager');
-
-      if (dragging) {
-        const ctx = dragging.context?.();
-        if (ctx && ctx.data?.context) {
-          ctx.data.context.reactivate = false;
-        }
-        if (dragging.isActive?.()) {
-          dragging.cancel();
-        }
-      }
-
-      if (toolManager) {
-        toolManager.setActive(null);
-      }
-    } catch (e) {
-      // safe cleanup
-    }
-  }, []);
-
-  // Initialize bpmn-js Modeler dynamically
-  useEffect(() => {
-    let modeler: any = null;
-    let isMounted = true;
-
-    const initModeler = async () => {
-      if (!containerRef.current) return;
-
-      try {
-        containerRef.current.innerHTML = '';
-
-        // @ts-ignore
-        const BpmnModeler = (await import('bpmn-js/dist/bpmn-modeler.production.min.js')).default;
-
-        if (!isMounted || !containerRef.current) return;
-
-        modeler = new BpmnModeler({
-          container: containerRef.current,
-          keyboard: {
-            bindTo: document,
-          },
-        });
-
-        modelerRef.current = modeler;
-        onViewerReady?.(modeler);
-
-        // Viewbox change listener (tracks zoom and pan movements)
-        modeler.on('canvas.viewbox.changed', (event: any) => {
-          if (event?.viewbox) {
-            const scale = event.viewbox.scale || 1;
-            setZoomLevel(Math.round(scale * 100));
-            setCanvasViewbox({
-              x: event.viewbox.x || 0,
-              y: event.viewbox.y || 0,
-              scale: scale,
-            });
-          }
-        });
-
-        // Intercept element.mousedown at priority 1200:
-        // When left-clicking (button 0) on canvas background (root element) in pointer/select mode:
-        // - Single click (dist <= 8px): IMMEDIATELY deselects all elements (reset selection) (#1)!
-        // - Click and drag (dist > 8px): activates lasso multi-selection box!
-        modeler.on('element.mousedown', 1200, (event: any) => {
-          const originalEvent = event.originalEvent;
-          if (!originalEvent) return;
-
-          if (originalEvent.button === 0 && activeToolRef.current === 'pointer') {
-            const canvas = modeler.get('canvas');
-            const root = canvas.getRootElement();
-
-            if (event.element === root) {
-              const startX = originalEvent.clientX;
-              const startY = originalEvent.clientY;
-              let hasTriggeredLasso = false;
-
-              const handleMouseMove = (moveEvent: MouseEvent) => {
-                if (hasTriggeredLasso) return;
-                const dist = Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY);
-                if (dist > 8) {
-                  // User is intentionally dragging on empty canvas -> ACTIVATE LASSO SELECTION!
-                  hasTriggeredLasso = true;
-                  cleanupListeners();
-                  const lassoTool = modeler.get('lassoTool');
-                  if (lassoTool) {
-                    lassoTool.activateLasso(moveEvent, true);
-                  }
-                }
-              };
-
-              const handleMouseUp = (upEvent: MouseEvent) => {
-                cleanupListeners();
-                const dist = Math.hypot(upEvent.clientX - startX, upEvent.clientY - startY);
-
-                if (!hasTriggeredLasso || dist <= 8) {
-                  // User clicked on empty canvas without dragging -> ALWAYS DESELECT ALL ELEMENTS (#1)!
-                  try {
-                    const dragging = modeler.get('dragging');
-                    if (dragging?.isActive?.()) {
-                      dragging.cancel();
-                    }
-                    const selection = modeler.get('selection');
-                    if (selection) {
-                      selection.select(null);
-                    }
-                    setSelectedElement(null);
-                    setSelectedProcessElement(null);
-                    setIsPropertyInspectorOpen(false);
-                  } catch (e) {
-                    // safe
-                  }
-                }
-              };
-
-              const cleanupListeners = () => {
-                window.removeEventListener('mousemove', handleMouseMove, true);
-                window.removeEventListener('mouseup', handleMouseUp, true);
-              };
-
-              window.addEventListener('mousemove', handleMouseMove, true);
-              window.addEventListener('mouseup', handleMouseUp, true);
-
-              // Return false so MoveCanvas (priority 500) will NOT drag the POV!
-              return false;
-            }
-          }
-        });
-
-        // Selection listener
-        modeler.on('selection.changed', (event: any) => {
-          const newSelection = event.newSelection?.[0] || null;
-          setSelectedElement(newSelection);
-          if (newSelection) {
-            const found = activeProcessElements.find((e) => e.id === newSelection.id) || {
-              id: newSelection.id,
-              type: newSelection.type?.replace('bpmn:', '') || 'userTask',
-              name: newSelection.businessObject?.name || newSelection.id,
-              actor: 'Pelaksana Proses',
-            };
-            setSelectedProcessElement(found as ProcessElement);
-          } else {
-            setSelectedProcessElement(null);
-            setIsPropertyInspectorOpen(false);
-          }
-        });
-
-        // Import diagram: if xml is provided, import it; otherwise initialize empty process
-        if (xml) {
-          await modeler.importXML(xml);
-        } else {
-          await modeler.importXML(EMPTY_BPMN_DIAGRAM);
-          try {
-            const canvas = modeler.get('canvas');
-            canvas.zoom(0.57);
-          } catch (e) {
-            // ignore
-          }
-        }
-      } catch (err: any) {
-        // graceful handle
-      }
-    };
-
-    initModeler();
-
-    return () => {
-      isMounted = false;
-      if (modelerRef.current) {
-        try {
-          modelerRef.current.destroy();
-        } catch (e) {
-          // ignore
-        }
-        modelerRef.current = null;
-      }
-    };
-  }, []);
-
-  const importDiagram = useCallback(async (modeler: any, diagramXml: string) => {
-    if (!modeler || !diagramXml) return;
-    try {
-      await modeler.importXML(diagramXml);
-      const canvas = modeler.get('canvas');
-      canvas.zoom('fit-viewport');
-      const viewbox = canvas.viewbox();
-      if (viewbox?.scale) {
-        setZoomLevel(Math.round(viewbox.scale * 100));
-        setCanvasViewbox({
-          x: viewbox.x || 0,
-          y: viewbox.y || 0,
-          scale: viewbox.scale || 1,
-        });
-      }
-    } catch (err: any) {
-      // silent
-    }
-  }, []);
-
-  useEffect(() => {
-    if (modelerRef.current && xml) {
-      importDiagram(modelerRef.current, xml);
-    }
-  }, [xml, importDiagram]);
-
-  // Handle escape key to cancel pending placement
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && pendingPlacement) {
-        setPendingPlacement(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [pendingPlacement]);
-
-  // Global listeners for Right-Click Drag Panning
-  useEffect(() => {
-    const handleWindowMouseMove = (e: MouseEvent) => {
-      if (!isRightPanning || !modelerRef.current) return;
-      const dx = e.clientX - rightPanStartRef.current.x;
-      const dy = e.clientY - rightPanStartRef.current.y;
-      rightPanStartRef.current = { x: e.clientX, y: e.clientY };
-
-      try {
-        const canvas = modelerRef.current.get('canvas');
-        canvas.scroll({ dx, dy });
-      } catch (err) {
-        // safe
-      }
-    };
-
-    const handleWindowMouseUp = (e: MouseEvent) => {
-      if (e.button === 2 || isRightPanning) {
-        setIsRightPanning(false);
-      }
-    };
-
-    window.addEventListener('mousemove', handleWindowMouseMove);
-    window.addEventListener('mouseup', handleWindowMouseUp);
-    return () => {
-      window.removeEventListener('mousemove', handleWindowMouseMove);
-      window.removeEventListener('mouseup', handleWindowMouseUp);
-    };
-  }, [isRightPanning]);
-
-  // Handle right-click mousedown on canvas container for smooth panning
-  const handleContainerMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.button === 2) {
-      // Right-click drag panning
-      e.preventDefault();
-      setIsRightPanning(true);
-      rightPanStartRef.current = { x: e.clientX, y: e.clientY };
-    }
-  };
-
-  // Click on canvas container to place pending element or deselect
-  const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!modelerRef.current || !containerRef.current) return;
-
-    if (pendingPlacement) {
-      try {
-        const elementFactory = modelerRef.current.get('elementFactory');
-        const modeling = modelerRef.current.get('modeling');
-        const canvas = modelerRef.current.get('canvas');
-        const root = canvas.getRootElement();
-        const viewbox = canvas.viewbox();
-
-        const rect = containerRef.current.getBoundingClientRect();
-        const clickX = e.clientX - rect.left;
-        const clickY = e.clientY - rect.top;
-
-        // Convert screen pixels to canvas coordinates
-        const targetX = viewbox.x + clickX / viewbox.scale;
-        const targetY = viewbox.y + clickY / viewbox.scale;
-
-        const typeMap: Record<ShapeType, string> = {
-          startEvent: 'bpmn:StartEvent',
-          userTask: 'bpmn:UserTask',
-          exclusiveGateway: 'bpmn:ExclusiveGateway',
-          endEvent: 'bpmn:EndEvent',
-        };
-
-        const shape = elementFactory.createShape({
-          type: typeMap[pendingPlacement] || 'bpmn:UserTask',
-        });
-
-        modeling.createShape(shape, { x: targetX, y: targetY }, root);
-      } catch (err) {
-        // safe
-      } finally {
-        setPendingPlacement(null);
-      }
-    } else {
-      // If clicking directly on empty canvas background, deselect all elements (#1)
-      const target = e.target as HTMLElement;
-      if (
-        target.tagName === 'svg' ||
-        target.classList.contains('viewport') ||
-        target.classList.contains('bjs-container') ||
-        target.classList.contains('djs-parent')
-      ) {
-        try {
-          const selection = modelerRef.current.get('selection');
-          if (selection) {
-            selection.select(null);
-          }
-          setSelectedElement(null);
-          setSelectedProcessElement(null);
-          setIsPropertyInspectorOpen(false);
-        } catch (err) {
-          // safe
-        }
-      }
-    }
-  };
-
-  // Toolbar action: Initiate element placement mode
   const handleStartPlacement = (type: ShapeType) => {
     setPendingPlacement(type);
   };
 
-  // Toolbar action: Delete selected element
   const handleDeleteSelected = () => {
     if (!modelerRef.current || !selectedElement) return;
     try {
@@ -422,10 +83,8 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
     }
   };
 
-  // Toolbar action: Activate tools (space vs connect vs pointer)
   const handleActivateTool = (toolName: 'space' | 'connect' | 'pointer') => {
     setActiveTool(toolName);
-    activeToolRef.current = toolName;
     if (!modelerRef.current) return;
     try {
       deactivateHandTool(modelerRef.current);
@@ -446,7 +105,6 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
     }
   };
 
-  // Toolbar action: Undo & Redo
   const handleUndo = () => {
     try {
       modelerRef.current?.get('commandStack')?.undo();
@@ -463,7 +121,6 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
     }
   };
 
-  // Zoom handlers
   const handleZoom = (step: number) => {
     if (!modelerRef.current) return;
     try {
@@ -498,13 +155,6 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
     } catch (e) {
       // safe
     }
-  };
-
-  const shapeLabelMap: Record<ShapeType, string> = {
-    startEvent: 'Start Event (Lingkaran)',
-    userTask: 'User Task (Aktivitas)',
-    exclusiveGateway: 'Exclusive Gateway (XOR)',
-    endEvent: 'End Event (Titik Akhir)',
   };
 
   return (
@@ -661,13 +311,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
         </div>
       )}
 
-      {/* 5. Canvas container DOM element:
-             - Full, uncluttered visual diagram generation space
-             - Normal default cursor (never grab during select mode)
-             - Left-click drag triggers lasso multi-selection box immediately
-             - Right-click drag pans the canvas (cursor changes to grabbing)
-             - 2-finger scroll on Mac trackpad pans & pinches to zoom
-      */}
+      {/* Canvas container DOM element */}
       <div
         ref={containerRef}
         onMouseDown={handleContainerMouseDown}
@@ -683,7 +327,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
         }`}
       />
 
-      {/* 6. Property Inspector: Rendered at the very end of DOM with z-[99999] so it is ALWAYS on top (#3) */}
+      {/* Property Inspector: Rendered at the very end of DOM with z-[99999] so it is ALWAYS on top (#3) */}
       {isPropertyInspectorOpen && selectedProcessElement && (
         <PropertyInspector
           element={selectedProcessElement}

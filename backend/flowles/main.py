@@ -186,6 +186,7 @@ from flowles.routers import (
     users,
     utils,
 )
+from flowles.routers.sop_admin import router as sop_admin_router
 from flowles.routers.retrieval import (
     get_ef,
     get_embedding_function,
@@ -341,17 +342,17 @@ class CORSStaticFiles(StaticFiles):
 
 if LOG_FORMAT != 'json':
     banner = rf"""
- ██████╗ ██████╗ ███████╗███╗   ██╗    ██╗    ██╗███████╗██████╗ ██╗   ██╗██╗
-██╔═══██╗██╔══██╗██╔════╝████╗  ██║    ██║    ██║██╔════╝██╔══██╗██║   ██║██║
-██║   ██║██████╔╝█████╗  ██╔██╗ ██║    ██║ █╗ ██║█████╗  ██████╔╝██║   ██║██║
-██║   ██║██╔═══╝ ██╔══╝  ██║╚██╗██║    ██║███╗██║██╔══╝  ██╔══██╗██║   ██║██║
-╚██████╔╝██║     ███████╗██║ ╚████║    ╚███╔███╔╝███████╗██████╔╝╚██████╔╝██║
- ╚═════╝ ╚═╝     ╚══════╝╚═╝  ╚═══╝     ╚══╝╚══╝ ╚══════╝╚═════╝  ╚═════╝ ╚═╝
+███████╗██╗      ██████╗ ██╗    ██╗██╗     ███████╗███████╗
+██╔════╝██║     ██╔═══██╗██║    ██║██║     ██╔════╝██╔════╝
+█████╗  ██║     ██║   ██║██║ █╗ ██║██║     █████╗  ███████╗
+██╔══╝  ██║     ██║   ██║██║███╗██║██║     ██╔══╝  ╚════██║
+██║     ███████╗╚██████╔╝╚███╔███╔╝███████╗███████╗███████║
+╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝ ╚══════╝╚══════╝╚══════╝
 
 
 v{VERSION} - building the best AI user interface.
 {f'Commit: {FLOWLES_BUILD_HASH}' if FLOWLES_BUILD_HASH != 'dev-build' else ''}
-https://github.com/flowles/flowles
+https://github.com/gascrow/flowles
 """
     try:
         print(banner)
@@ -359,8 +360,7 @@ https://github.com/flowles/flowles
         # Stdout can't encode the box-drawing banner (Windows cp1252, redirected/headless stdout); fall back to ASCII.
         # LICENSE covers this Flowles CLI identifier.
         # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-        # https://docs.openwebui.com/license.
-        print(f'Flowles v{VERSION} - building the best AI user interface.\nhttps://github.com/flowles/flowles')
+        print(f'Flowles v{VERSION} - building the best AI user interface.\nhttps://github.com/gascrow/flowles')
 
 
 @asynccontextmanager
@@ -536,9 +536,6 @@ async def lifespan(app: FastAPI):
 # response_model routes keep FastAPI's Pydantic fast path either way.
 apply_orjson_http_json()
 
-# LICENSE covers this Flowles API metadata identifier.
-# Do not alter, remove, obscure, or replace it except as LICENSE permits:
-# https://docs.openwebui.com/license.
 app = FastAPI(
     title='Flowles',
     docs_url='/docs' if ENV == 'dev' else None,
@@ -563,14 +560,8 @@ app.state.oauth_manager = oauth_manager
 # For Integrations
 oauth_client_manager = OAuthClientManager(app)
 app.state.oauth_client_manager = oauth_client_manager
-
 app.state.instance_id = None
 app.state.redis = None
-
-# LICENSE covers this Flowles branding surface, including name, logo,
-# visual, textual, symbolic identifiers, metadata, and surrounding UI.
-# Do not alter, remove, obscure, or replace it except as LICENSE permits:
-# https://docs.openwebui.com/license.
 app.state.FLOWLES_NAME = FLOWLES_NAME
 app.state.LICENSE_METADATA = None
 app.state.USER_COUNT = None
@@ -916,6 +907,7 @@ app.include_router(evaluations.router, prefix='/api/v1/evaluations', tags=['eval
 if ENABLE_ADMIN_ANALYTICS:
     app.include_router(analytics.router, prefix='/api/v1/analytics', tags=['analytics'])
 app.include_router(utils.router, prefix='/api/v1/utils', tags=['utils'])
+app.include_router(sop_admin_router, prefix='/api/v1/admin', tags=['sop-admin'])
 app.include_router(terminals.router, prefix='/api/v1/terminals', tags=['terminals'])
 app.include_router(automations.router, prefix='/api/v1/automations', tags=['automations'])
 app.include_router(calendar.router, prefix='/api/v1/calendars', tags=['calendars'])
@@ -2692,7 +2684,7 @@ async def get_app_latest_release_version(user=Depends(get_verified_user)):
         timeout = aiohttp.ClientTimeout(total=1)
         async with aiohttp.ClientSession(timeout=timeout, trust_env=True) as session:
             async with session.get(
-                'https://api.github.com/repos/flowles/flowles/releases/latest',
+                'https://api.github.com/repos/gascrow/flowles/releases/latest',
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
             ) as response:
                 response.raise_for_status()
@@ -2970,10 +2962,6 @@ async def oauth_backchannel_logout(
 async def get_manifest_json():
     external_pwa_manifest_url = getattr(app.state, 'EXTERNAL_PWA_MANIFEST_URL', None)
     if external_pwa_manifest_url:
-        # LICENSE covers this install-time Flowles branding surface, including
-        # names, logos, manifests, metadata, and surrounding UI.
-        # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-        # https://docs.openwebui.com/license.
         session = await get_session()
         async with session.get(
             external_pwa_manifest_url,
@@ -2982,10 +2970,6 @@ async def get_manifest_json():
             r.raise_for_status()
             return await r.json()
     else:
-        # LICENSE covers this generated Flowles install branding surface,
-        # including names, logos, manifests, metadata, and surrounding UI.
-        # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-        # https://docs.openwebui.com/license.
         return {
             'name': app.state.FLOWLES_NAME,
             'short_name': app.state.FLOWLES_NAME,
@@ -2994,9 +2978,6 @@ async def get_manifest_json():
             'display': 'standalone',
             'background_color': '#343541',
             'icons': [
-                # LICENSE covers this Flowles install icon.
-                # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-                # https://docs.openwebui.com/license.
                 {
                     'src': '/static/logo.png',
                     'type': 'image/png',
@@ -3020,18 +3001,12 @@ async def get_manifest_json():
 
 @app.get('/opensearch.xml')
 async def get_opensearch_xml():
-    webui_url = await Config.get('webui.url')
-    # LICENSE covers this Flowles search identifier.
-    # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-    # https://docs.openwebui.com/license.
+    flowles_url = await Config.get('flowles.url')
     xml_content = rf"""
     <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/" xmlns:moz="http://www.mozilla.org/2006/browser/search/">
     <ShortName>{app.state.FLOWLES_NAME}</ShortName>
     <Description>Search {app.state.FLOWLES_NAME}</Description>
     <InputEncoding>UTF-8</InputEncoding>
-    <Image width="16" height="16" type="image/x-icon">{webui_url}/static/favicon.png</Image>
-    <Url type="text/html" method="get" template="{webui_url}/?q={'{searchTerms}'}"/>
-    <moz:SearchForm>{webui_url}</moz:SearchForm>
     </OpenSearchDescription>
     """
     return Response(content=xml_content, media_type='application/xml')

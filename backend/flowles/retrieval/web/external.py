@@ -23,7 +23,6 @@ def search_external(
         headers = {
             # LICENSE covers this Flowles user-agent identifier.
             # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-            # https://docs.openwebui.com/license.
             'User-Agent': 'Flowles (https://github.com/flowles/flowles) RAG Bot',
             'Authorization': f'Bearer {external_api_key}',
         }

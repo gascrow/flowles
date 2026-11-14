@@ -264,12 +264,12 @@ if FROM_INIT_PY:
 # Check if the file exists
 if os.path.exists(f'{DATA_DIR}/ollama.db'):
     # Rename the file
-    os.rename(f'{DATA_DIR}/ollama.db', f'{DATA_DIR}/webui.db')
+    os.rename(f'{DATA_DIR}/ollama.db', f'{DATA_DIR}/flowles.db')
     log.info('Database migrated from FLOWLES successfully.')
 else:
     pass
 
-DATABASE_URL = os.getenv('DATABASE_URL', f'sqlite:///{DATA_DIR}/webui.db')
+DATABASE_URL = os.getenv('DATABASE_URL', f'sqlite:///{DATA_DIR}/flowles.db')
 
 DATABASE_TYPE = os.getenv('DATABASE_TYPE')
 DATABASE_USER = os.getenv('DATABASE_USER')
@@ -295,7 +295,7 @@ if all(DB_VARS.values()):
     )
 elif DATABASE_TYPE == 'sqlite+sqlcipher' and not os.getenv('DATABASE_URL'):
     # Handle SQLCipher with local file when DATABASE_URL wasn't explicitly set
-    DATABASE_URL = f'sqlite+sqlcipher:///{DATA_DIR}/webui.db'
+    DATABASE_URL = f'sqlite+sqlcipher:///{DATA_DIR}/flowles.db'
 
 # Replace the postgres:// with postgresql://
 if 'postgres://' in DATABASE_URL:
@@ -791,7 +791,7 @@ if FLOWLES_AUTH and FLOWLES_SECRET_KEY == '':
         'start_windows.bat (Windows), or `flowles serve`.\n'
         'If you start the backend another way (e.g. invoking uvicorn directly, which is unsupported), '
         'you must set FLOWLES_SECRET_KEY yourself to a long random value.\n'
-        'See https://docs.openwebui.com/reference/env-configuration#webui_secret_key'
+        'See LICENSE'
     )
 
 ENABLE_COMPRESSION_MIDDLEWARE = os.getenv('ENABLE_COMPRESSION_MIDDLEWARE', 'True').lower() == 'true'
@@ -954,14 +954,12 @@ if LICENSE_PUBLIC_KEY:
 # LICENSE covers this Flowles branding surface, including name, logo,
 # visual, textual, symbolic identifiers, metadata, and surrounding UI.
 # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-# https://docs.openwebui.com/license.
 FLOWLES_NAME = os.getenv('FLOWLES_NAME', 'flowles')
 
 # LICENSE covers this Flowles branding surface, including this favicon
 # and any visual, textual, or symbolic identifiers it preserves.
 # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-# https://docs.openwebui.com/license.
-FLOWLES_FAVICON_URL = 'https://openwebui.com/favicon.png'
+FLOWLES_FAVICON_URL = ''
 FLOWLES_BUILD_HASH = os.getenv('FLOWLES_BUILD_HASH', 'dev-build')
 TRUSTED_SIGNATURE_KEY = os.getenv('TRUSTED_SIGNATURE_KEY', '')
 
@@ -1021,7 +1019,6 @@ except ValueError:
 # LICENSE covers this install-time Flowles branding surface, including
 # names, logos, manifests, metadata, and surrounding UI.
 # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-# https://docs.openwebui.com/license.
 EXTERNAL_PWA_MANIFEST_URL = os.getenv('EXTERNAL_PWA_MANIFEST_URL', None)
 
 ####################################

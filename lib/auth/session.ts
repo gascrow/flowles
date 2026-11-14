@@ -62,6 +62,41 @@ export async function fetchCurrentUser(token: string): Promise<AuthUser | null> 
   }
 }
 
+export type AdminSessionOk = { token: string; user: AuthUser };
+
+/** Live admin session or JSON 401/403 with cookies cleared. */
+export async function requireAdminSession(
+  req: NextRequest
+): Promise<AdminSessionOk | NextResponse> {
+  const token = getTokenFromRequest(req);
+  if (!token) {
+    const res = NextResponse.json({ error: 'Tidak terautentikasi' }, { status: 401 });
+    clearSessionCookies(res);
+    return res;
+  }
+
+  const user = await fetchCurrentUser(token);
+  if (!user) {
+    const res = NextResponse.json(
+      { error: 'Sesi tidak valid atau telah berakhir' },
+      { status: 401 }
+    );
+    clearSessionCookies(res);
+    return res;
+  }
+
+  if (user.role !== 'admin') {
+    const res = NextResponse.json(
+      { error: 'Akses ditolak. Khusus Administrator.' },
+      { status: 403 }
+    );
+    clearSessionCookies(res);
+    return res;
+  }
+
+  return { token, user };
+}
+
 export function setSessionCookies(
   res: NextResponse,
   token: string,
@@ -83,7 +118,7 @@ export function setSessionCookies(
   res.cookies.set({
     name: ROLE_COOKIE_NAME,
     value: user.role,
-    httpOnly: false,
+    httpOnly: true,
     secure: isProd,
     sameSite: 'lax',
     path: '/',
@@ -93,7 +128,7 @@ export function setSessionCookies(
   res.cookies.set({
     name: USER_COOKIE_NAME,
     value: encodeURIComponent(JSON.stringify(user)),
-    httpOnly: false,
+    httpOnly: true,
     secure: isProd,
     sameSite: 'lax',
     path: '/',
@@ -113,7 +148,7 @@ export function clearSessionCookies(res: NextResponse) {
   res.cookies.set({
     name: ROLE_COOKIE_NAME,
     value: '',
-    httpOnly: false,
+    httpOnly: true,
     path: '/',
     maxAge: 0,
   });
@@ -121,7 +156,7 @@ export function clearSessionCookies(res: NextResponse) {
   res.cookies.set({
     name: USER_COOKIE_NAME,
     value: '',
-    httpOnly: false,
+    httpOnly: true,
     path: '/',
     maxAge: 0,
   });

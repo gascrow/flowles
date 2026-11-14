@@ -83,6 +83,65 @@ export function validateBpmnProcess(processData: SOPProcessExtraction): Validati
     }
   });
 
+  // Rule 5: "Rumus Baca BPMN" semantic labels
+  const forbiddenEventLabels = new Set(['start', 'mulai', 'selesai', 'end']);
+  const passiveHint = /di-|ter-|diterima|disetujui|ditolak|diajak|disampaikan/i;
+  const activeStart = /^(mem|meny|meng|melakukan|verifikasi|proses|buat|kirim|terima|cek|periksa|ajukan|input|validasi)/i;
+
+  elements.forEach((el) => {
+    const label = (el.name || '').trim();
+    const lower = label.toLowerCase();
+
+    if (label && forbiddenEventLabels.has(lower)) {
+      issues.push({
+        id: `err_forbidden_label_${el.id}`,
+        severity: 'error',
+        message: `Label "${label}" dilarang. Peristiwa harus kata verba pasif sensorik; tugas harus kata kerja aktif.`,
+        elementId: el.id,
+        autoFixable: true,
+      });
+    }
+
+    const isEvent =
+      el.type === 'startEvent' || el.type === 'endEvent' ||
+      el.type === 'boundaryTimerEvent' || el.type === 'boundaryErrorEvent';
+    const isTask = el.type === 'userTask' || el.type === 'serviceTask';
+
+    if (isEvent && label && !passiveHint.test(label)) {
+      issues.push({
+        id: `warn_event_passive_${el.id}`,
+        severity: 'warning',
+        message: `Peristiwa "${label}" sebaiknya pakai kata verba pasif sensorik (contoh: "Pengajuan Diterima").`,
+        elementId: el.id,
+        autoFixable: false,
+      });
+    }
+
+    if (isTask && label && !activeStart.test(label)) {
+      issues.push({
+        id: `warn_task_active_${el.id}`,
+        severity: 'warning',
+        message: `Tugas "${label}" sebaiknya diawali kata kerja aktif (contoh: "Memverifikasi Dokumen").`,
+        elementId: el.id,
+        autoFixable: false,
+      });
+    }
+  });
+
+  // Rule 6: approval tasks should carry a boundary event (unexpected path)
+  const hasBoundary = elements.some((el) => el.type === 'boundaryTimerEvent' || el.type === 'boundaryErrorEvent');
+  const hasApproval = elements.some(
+    (el) => (el.type === 'userTask' || el.type === 'serviceTask') && /setujui|persetujuan|approve|disetujui/i.test(el.name || '')
+  );
+  if (hasApproval && !hasBoundary) {
+    issues.push({
+      id: 'warn_no_boundary_event',
+      severity: 'warning',
+      message: 'Tugas persetujuan sebaiknya memiliki boundaryTimerEvent / boundaryErrorEvent (SLA timeout / escalasi).',
+      autoFixable: false,
+    });
+  }
+
   return issues;
 }
 

@@ -3,7 +3,9 @@ export type BpmnElementType =
   | 'userTask'
   | 'serviceTask'
   | 'exclusiveGateway'
-  | 'endEvent';
+  | 'endEvent'
+  | 'boundaryTimerEvent'
+  | 'boundaryErrorEvent';
 
 export interface FormFieldDefinition {
   id: string;
@@ -11,6 +13,8 @@ export interface FormFieldDefinition {
   type: 'string' | 'number' | 'boolean' | 'date' | 'file';
   required: boolean;
   defaultValue?: string;
+  is_pii?: boolean;
+  encryption_policy?: 'NONE' | 'AES256_GCM_BLIND_INDEX';
 }
 
 export interface ProcessElement {
@@ -21,6 +25,8 @@ export interface ProcessElement {
   description?: string;
   formFields?: FormFieldDefinition[];
   slaDuration?: string;
+  attachedToRef?: string;
+  timerDurationIso?: string;
 }
 
 export interface ProcessFlow {

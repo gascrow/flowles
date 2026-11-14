@@ -407,7 +407,7 @@ BLOB_PATH_TO_KEY = {
     'user.permissions': 'USER_PERMISSIONS',
     'users.enable_status': 'ENABLE_USER_STATUS',
     'webhook_url': 'WEBHOOK_URL',
-    'webui.url': 'FLOWLES_URL',
+    'flowles.url': 'FLOWLES_URL',
 }
 
 

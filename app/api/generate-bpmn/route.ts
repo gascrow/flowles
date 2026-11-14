@@ -3,6 +3,29 @@ import { parseDynamicSopNarrative } from '@/lib/ai/dynamicParser';
 import { SOPProcessExtraction } from '@/lib/types/process';
 import { readFlowlessConfig } from '@/lib/server/flowlessConfig';
 
+// Pre-LLM PII sanitization (PRD Module 3).  Runs locally before the narrative
+// leaves this route towards any external LLM, so personal data never reaches
+// the model.  Mirrors backend/flowles/services/pii_sanitizer.py.
+const ID_NIK = /\b\d{16}\b/g;
+const ID_NIP = /\b\d{8}\s?\d{6}\s?\d\s?\d{3}\b/g;
+const ID_PHONE = /(?:\+62|62|0)8\d{8,11}/g;
+const ID_TITLE =
+  /\b(Bpk\.?|Ibu|Sdr\.?|Sdri\.?|Dr\.?|Ir\.?|H\.?|S\.Kom|M\.M\.)\s+[A-Z][a-zA-Z\. ]+/gi;
+
+function sanitizePii(text: string): string {
+  let out = text
+    .replace(ID_NIK, '[NIK]')
+    .replace(ID_NIP, '[NIP]')
+    .replace(ID_PHONE, '[PHONE]');
+  // Collapse titled persons to their functional role (lane) when resolvable.
+  out = out.replace(ID_TITLE, (match, offset) => {
+    const after = out.slice(offset + match.length, offset + match.length + 60);
+    const role = /selaku\s+([A-Z][a-zA-Z ]{2,40})/i.exec(after)?.[1] || 'Pejabat';
+    return role.trim();
+  });
+  return out;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -14,6 +37,9 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    // Strip PII before the narrative reaches any external LLM (TEST-PDP-01).
+    const sanitizedNarrative = sanitizePii(narrative);
 
     const { baseUrl, apiToken: token, modelId } = await readFlowlessConfig();
     const prompt = `Anda adalah Process Automation Architect & BPMN 2.0 Expert.
@@ -42,9 +68,9 @@ Skema JSON yang harus dihasilkan:
   ]
 }
 
-Narasi SOP:
+Narasi SOP (PII already disamarkan secara lokal):
 """
-${narrative}
+${sanitizedNarrative}
 """`;
 
     if (baseUrl && token && modelId) {

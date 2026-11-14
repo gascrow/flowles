@@ -15,7 +15,7 @@ IF /I "%WEB_LOADER_ENGINE%" == "playwright" (
     )
 )
 
-SET "KEY_FILE=.webui_secret_key"
+SET "KEY_FILE=.flowles_secret_key"
 IF NOT "%FLOWLES_SECRET_KEY_FILE%" == "" (
     SET "KEY_FILE=%FLOWLES_SECRET_KEY_FILE%"
 )

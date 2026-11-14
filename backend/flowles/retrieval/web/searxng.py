@@ -14,7 +14,6 @@ log = logging.getLogger(__name__)
 _SEARXNG_HEADERS = {
     # LICENSE covers this Flowles user-agent identifier.
     # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-    # https://docs.openwebui.com/license.
     'User-Agent': 'Flowles (https://github.com/flowles/flowles) RAG Bot',
     'Accept': 'text/html',
     'Accept-Encoding': 'gzip, deflate',

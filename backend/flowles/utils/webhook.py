@@ -71,7 +71,6 @@ async def post_webhook(name: str, url: str, message: str, event_data: dict, desc
                         'activitySubtitle': f'{name} ({VERSION}) - {action}',
                         # LICENSE covers this Flowles webhook logo.
                         # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-                        # https://docs.openwebui.com/license.
                         'activityImage': FLOWLES_FAVICON_URL,
                         'text': description,
                         'facts': facts,

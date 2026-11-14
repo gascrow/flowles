@@ -71,25 +71,27 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadError('');
+    const isImageOrPdf = file.type.startsWith('image/') || file.type === 'application/pdf';
     const form = new FormData();
     form.append('file', file);
-    fetch('/api/upload-sop', {
-      method: 'POST',
-      body: form,
-    })
+    const url = isImageOrPdf ? '/api/v1/admin/ocr' : '/api/upload-sop';
+    const textKey = isImageOrPdf ? 'text' : 'content';
+    const emptyMsg = isImageOrPdf ? 'Teks tidak terbaca dari berkas.' : 'Berkas kosong.';
+    fetch(url, { method: 'POST', body: form })
       .then(async (res) => {
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
           setUploadError(
-            typeof json.error === 'string' ? json.error : `Upload gagal (${res.status})`
+            typeof json.error === 'string' ? json.error : `Gagal memproses berkas (${res.status})`
           );
           return;
         }
-        if (typeof json.content === 'string' && json.content) {
-          onSendMessage(json.content);
+        const extracted = typeof json[textKey] === 'string' ? json[textKey] : '';
+        if (extracted.trim()) {
+          onSendMessage(extracted);
           setIsAttachMenuOpen(false);
         } else {
-          setUploadError('Berkas kosong.');
+          setUploadError(emptyMsg);
         }
         if (fileInputRef.current) fileInputRef.current.value = '';
       })
@@ -104,7 +106,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         type="file"
         ref={fileInputRef}
         onChange={handleFileUpload}
-        accept=".txt,.md,.sop"
+        accept=".txt,.md,.sop,.png,.jpg,.jpeg,.pdf"
         className="hidden"
       />
 

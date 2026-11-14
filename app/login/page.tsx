@@ -62,7 +62,12 @@ function LoginForm() {
         return;
       }
 
-      const nextUrl = searchParams.get('next') || data.redirectTo || '/tools';
+      const rawNext = searchParams.get('next');
+      const safeNext =
+        rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//')
+          ? rawNext
+          : null;
+      const nextUrl = safeNext || data.redirectTo || '/tools';
       router.push(nextUrl);
       router.refresh();
     } catch {

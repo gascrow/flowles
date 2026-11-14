@@ -102,6 +102,11 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
     } catch {
       // ignore
     }
+    try {
+      localStorage.removeItem('flowles_token');
+    } catch {
+      // ignore
+    }
     router.push('/login');
     router.refresh();
   };

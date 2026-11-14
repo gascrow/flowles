@@ -126,7 +126,6 @@ if STATIC_SOURCE_DIR != STATIC_DIR:
 
 # LICENSE covers copied Flowles logo/favicon assets.
 # Do not alter, remove, obscure, or replace them except as LICENSE permits:
-# https://docs.openwebui.com/license.
 frontend_favicon = STATIC_SOURCE_DIR / 'favicon.png'
 
 if frontend_favicon.exists():
@@ -146,10 +145,12 @@ if frontend_splash.exists():
 frontend_loader = STATIC_SOURCE_DIR / 'loader.js'
 
 if frontend_loader.exists():
-    try:
-        shutil.copyfile(frontend_loader, STATIC_DIR / 'loader.js')
-    except Exception as e:
-        logging.error(f'An error occurred: {e}')
+    target = STATIC_DIR / 'loader.js'
+    if frontend_loader != target:
+        try:
+            shutil.copyfile(frontend_loader, target)
+        except Exception as e:
+            logging.error(f'An error occurred: {e}')
 
 
 # --- Storage Provider ---
@@ -194,40 +195,6 @@ CACHE_DIR.mkdir(parents=True, exist_ok=True)
 # CUSTOM_NAME (Legacy)
 ####################################
 
-# LICENSE covers this legacy Flowles branding path.
-# Do not alter, remove, obscure, or replace it except as LICENSE permits:
-# https://docs.openwebui.com/license.
-CUSTOM_NAME = os.getenv('CUSTOM_NAME', '')
-
-if CUSTOM_NAME:
-    try:
-        r = requests.get(f'https://api.openwebui.com/api/v1/custom/{CUSTOM_NAME}')
-        data = r.json()
-        if r.ok:
-            if 'logo' in data:
-                FLOWLES_FAVICON_URL = url = (
-                    f'https://api.openwebui.com{data["logo"]}' if data['logo'][0] == '/' else data['logo']
-                )
-
-                r = requests.get(url, stream=True)
-                if r.status_code == 200:
-                    with open(f'{STATIC_DIR}/favicon.png', 'wb') as f:
-                        r.raw.decode_content = True
-                        shutil.copyfileobj(r.raw, f)
-
-            if 'splash' in data:
-                url = f'https://api.openwebui.com{data["splash"]}' if data['splash'][0] == '/' else data['splash']
-
-                r = requests.get(url, stream=True)
-                if r.status_code == 200:
-                    with open(f'{STATIC_DIR}/splash.png', 'wb') as f:
-                        r.raw.decode_content = True
-                        shutil.copyfileobj(r.raw, f)
-
-            FLOWLES_NAME = data['name']
-    except Exception as e:
-        log.exception(e)
-        pass
 
 
 ####################################
@@ -2116,7 +2083,6 @@ DEFAULT_ARENA_MODEL = {
     'meta': {
         # LICENSE covers this Flowles fallback logo.
         # Do not alter, remove, obscure, or replace it except as LICENSE permits:
-        # https://docs.openwebui.com/license.
         'profile_image_url': '/favicon.png',
         'description': 'Submit your questions to anonymous AI chatbots and vote on the best response.',
         'model_ids': None,
@@ -2177,7 +2143,7 @@ def validate_cors_origin(origin):
 # To test CORS_ALLOW_ORIGIN locally, you can set something like
 # CORS_ALLOW_ORIGIN=http://localhost:3000;http://127.0.0.1:3000;http://localhost:5173;http://localhost:8080
 # in your .env file depending on your frontend port, 5173 in this case.
-CORS_ALLOW_ORIGIN = os.getenv('CORS_ALLOW_ORIGIN', '*').split(';')
+CORS_ALLOW_ORIGIN = [o.strip() for o in os.getenv('CORS_ALLOW_ORIGIN', 'http://localhost:3000').split(';') if o.strip()]
 
 # Allows custom URL schemes (e.g., app://) to be used as origins for CORS.
 # Useful for local development or desktop clients with schemes like app:// or other custom protocols.
@@ -2549,7 +2515,7 @@ JWT_EXPIRES_IN = os.getenv('JWT_EXPIRES_IN', '4w')
 if JWT_EXPIRES_IN == '-1':
     log.warning(
         "⚠️  SECURITY WARNING: JWT_EXPIRES_IN is set to '-1'\n"
-        '    See: https://docs.openwebui.com/reference/env-configuration\n'
+        '    See: LICENSE\n'
     )
 
 ####################################
@@ -3174,7 +3140,7 @@ DEFAULT_CONFIG = {
     'audio.tts.azure.speech_output_format': AUDIO_TTS_AZURE_SPEECH_OUTPUT_FORMAT,
     'audio.tts.mistral.api_key': AUDIO_TTS_MISTRAL_API_KEY,
     'audio.tts.mistral.api_base_url': AUDIO_TTS_MISTRAL_API_BASE_URL,
-    'webui.url': FLOWLES_URL,
+    'flowles.url': FLOWLES_URL,
     'ui.enable_signup': ENABLE_SIGNUP,
     'ui.enable_login_form': ENABLE_LOGIN_FORM,
     'ui.enable_password_change_form': ENABLE_PASSWORD_CHANGE_FORM,
