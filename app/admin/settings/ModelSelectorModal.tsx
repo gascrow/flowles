@@ -100,7 +100,7 @@ export function ModelSelectorModal({
 
         <div className="flex items-center space-x-2">
           <button
-            onClick={fetchModels}
+            onClick={() => fetchModels()}
             disabled={isLoading}
             className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
           >
