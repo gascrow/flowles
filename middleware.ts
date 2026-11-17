@@ -12,7 +12,7 @@ export function middleware(req: NextRequest) {
       if (role === 'admin') {
         return NextResponse.redirect(new URL('/admin', req.url));
       }
-      return NextResponse.redirect(new URL('/tools', req.url));
+      return NextResponse.redirect(new URL('/dashboard', req.url));
     }
     return NextResponse.redirect(new URL('/login', req.url));
   }
@@ -26,13 +26,30 @@ export function middleware(req: NextRequest) {
     }
 
     if (role !== 'admin') {
-      return NextResponse.redirect(new URL('/tools', req.url));
+      return NextResponse.redirect(new URL('/dashboard', req.url));
     }
 
     return NextResponse.next();
   }
 
-  // 3. User Tools routes: require authenticated user or admin
+  // 3. User Dashboard routes: require authenticated user or admin
+  if (pathname.startsWith('/dashboard')) {
+    if (!token) {
+      const loginUrl = new URL('/login', req.url);
+      loginUrl.searchParams.set('next', pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+
+    if (role === 'pending') {
+      const loginUrl = new URL('/login', req.url);
+      loginUrl.searchParams.set('error', 'pending');
+      return NextResponse.redirect(loginUrl);
+    }
+
+    return NextResponse.next();
+  }
+
+  // 4. User Tools routes: require authenticated user or admin
   if (pathname.startsWith('/tools')) {
     if (!token) {
       const loginUrl = new URL('/login', req.url);
@@ -49,7 +66,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 4. Auth pages (login, register, forgot-password): redirect if already authenticated
+  // 5. Auth pages (login, register, forgot-password): redirect if already authenticated
   if (
     pathname === '/login' ||
     pathname === '/register' ||
@@ -60,7 +77,7 @@ export function middleware(req: NextRequest) {
         return NextResponse.redirect(new URL('/admin', req.url));
       }
       if (role === 'user') {
-        return NextResponse.redirect(new URL('/tools', req.url));
+        return NextResponse.redirect(new URL('/dashboard', req.url));
       }
     }
   }
@@ -72,10 +89,10 @@ export const config = {
   matcher: [
     '/',
     '/admin/:path*',
+    '/dashboard/:path*',
     '/tools/:path*',
     '/login',
     '/register',
     '/forgot-password',
   ],
 };
-

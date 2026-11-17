@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json({
       success: true,
       user,
-      redirectTo: user.role === 'admin' ? '/admin' : '/tools',
+      redirectTo: user.role === 'admin' ? '/admin' : '/dashboard',
     });
 
     setSessionCookies(res, token, user);

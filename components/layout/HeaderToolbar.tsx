@@ -20,6 +20,7 @@ import {
   User,
   Sun,
   Moon,
+  LayoutGrid,
 } from 'lucide-react';
 import { AuthUser } from '@/lib/auth/session';
 import { useTheme } from '@/lib/theme/ThemeContext';
@@ -348,14 +349,23 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                 </span> */}
               </div>
 
-              {user?.role === 'admin' && (
+              {user?.role === 'admin' ? (
                 <Link
                   href="/admin"
-                  className="flex items-center space-x-2 px-3.5 py-2.5 hover:bg-neutral-50 text-gray-800 transition"
+                  className="flex items-center space-x-2 px-3.5 py-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-gray-800 dark:text-neutral-200 transition"
                   onClick={() => setIsProfileMenuOpen(false)}
                 >
-                  <Shield size={14} className="text-black" />
+                  <Shield size={14} className="text-black dark:text-white" />
                   <span className="font-medium">Dashboard Admin</span>
+                </Link>
+              ) : (
+                <Link
+                  href="/dashboard"
+                  className="flex items-center space-x-2 px-3.5 py-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-gray-800 dark:text-neutral-200 transition"
+                  onClick={() => setIsProfileMenuOpen(false)}
+                >
+                  <LayoutGrid size={14} className="text-black dark:text-white" />
+                  <span className="font-medium">Dashboard User</span>
                 </Link>
               )}
 

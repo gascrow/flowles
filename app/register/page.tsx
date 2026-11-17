@@ -61,7 +61,7 @@ export default function RegisterPage() {
         setIsLoading(false);
       } else {
         // First admin registered or automatic approval
-        const nextUrl = data.redirectTo || '/tools';
+        const nextUrl = data.redirectTo || '/dashboard';
         router.push(nextUrl);
         router.refresh();
       }
@@ -234,7 +234,7 @@ export default function RegisterPage() {
       {/* Right Column: Hero Illustration Card */}
       <div className="hidden lg:flex w-full lg:w-[50%] xl:w-[52%] p-6 sm:p-10 lg:p-8 xl:p-12 items-center justify-center relative">
         <div
-          className="w-full max-w-[698px] h-[816px] max-h-[92vh] rounded-[30px] overflow-hidden relative shadow-2xl bg-neutral-900 flex flex-col justify-end p-10 xl:p-14 border border-neutral-100"
+          className="w-full max-w-[698px] h-[500px] max-h-[70vh] rounded-[30px] overflow-hidden relative shadow-2xl bg-neutral-900 flex flex-col justify-end p-10 xl:p-14"
           style={{ position: 'relative' }}
         >
           <Image
