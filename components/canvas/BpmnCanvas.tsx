@@ -510,7 +510,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
   return (
     <div
       onContextMenu={(e) => e.preventDefault()}
-      className={`relative w-full h-full bg-[#fafbfc] overflow-hidden flex flex-col select-none ${
+      className={`relative w-full h-full bg-[#fafbfc] dark:bg-neutral-950 overflow-hidden flex flex-col select-none transition-colors ${
         isPropertyInspectorOpen ? 'property-inspector-open' : ''
       }`}
     >
@@ -528,7 +528,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
 
       {/* 2. Placement Mode Banner Indicator (Crosshair Mode) */}
       {pendingPlacement && (
-        <div className="absolute top-4 left-24 z-30 flex items-center bg-blue-600 text-white rounded-xl shadow-lg px-3.5 py-1.5 space-x-2 animate-in fade-in slide-in-from-top-2 text-xs">
+        <div className="absolute top-4 left-20 z-30 flex items-center bg-blue-600 text-white rounded-xl shadow-lg px-3.5 py-1.5 space-x-2 animate-in fade-in slide-in-from-top-2 text-xs">
           <span>📍 Klik di kanvas untuk menempatkan: <strong>{shapeLabelMap[pendingPlacement]}</strong></span>
           <button
             onClick={() => setPendingPlacement(null)}
@@ -542,9 +542,9 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
 
       {/* 3. Selected Element Badge & Setting Button */}
       {selectedElement && !pendingPlacement && (
-        <div className="absolute top-4 left-24 z-20 flex items-center bg-white/95 backdrop-blur-md border border-gray-200 rounded-xl shadow-sm px-3 py-1.5 space-x-2 animate-in fade-in slide-in-from-top-2 text-xs">
-          <span className="text-[11px] text-gray-400">Elemen:</span>
-          <span className="font-bold text-gray-800 max-w-[160px] truncate">
+        <div className="absolute top-4 left-20 z-20 flex items-center bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm px-3 py-1.5 space-x-2 animate-in fade-in slide-in-from-top-2 text-xs">
+          <span className="text-[11px] text-neutral-400">Elemen:</span>
+          <span className="font-bold text-neutral-800 dark:text-neutral-200 max-w-[160px] truncate">
             {selectedProcessElement?.name || selectedElement.id}
           </span>
           <button
@@ -552,7 +552,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
             className={`flex items-center space-x-1 px-2.5 py-0.5 rounded-lg text-xs font-semibold transition-colors ${
               isPropertyInspectorOpen
                 ? 'bg-blue-600 text-white shadow-sm'
-                : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                : 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60'
             }`}
             title="Buka Panel Konfigurasi Properti Elemen"
           >
@@ -563,10 +563,10 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
       )}
 
       {/* 4. Zoom level dropdown (Top Right: 57% ▾) */}
-      <div className="absolute top-4 right-6 z-20 flex items-center bg-white/95 backdrop-blur-sm border border-[#e5e7eb] rounded-xl shadow-sm px-2.5 py-1.5 space-x-1.5 text-xs">
+      <div className="absolute top-4 right-6 z-20 flex items-center bg-white/95 dark:bg-neutral-900/95 backdrop-blur-sm border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm px-2.5 py-1.5 space-x-1.5 text-xs text-neutral-600 dark:text-neutral-300">
         <button
           onClick={() => handleZoom(-0.15)}
-          className="p-1 rounded-md text-gray-500 hover:text-black hover:bg-gray-100 transition-colors"
+          className="p-1 rounded-md text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
           title="Zoom Out"
         >
           <ZoomOut size={14} />
@@ -575,45 +575,50 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
         <div className="relative">
           <button
             onClick={() => setIsZoomMenuOpen(!isZoomMenuOpen)}
-            className="flex items-center space-x-1 text-xs font-semibold text-gray-800 hover:text-blue-600 px-1 py-0.5 rounded transition-colors"
+            className="flex items-center space-x-1 text-xs font-semibold text-neutral-800 dark:text-neutral-200 hover:text-blue-600 dark:hover:text-blue-400 px-1 py-0.5 rounded transition-colors"
           >
             <span>{zoomLevel}%</span>
             <ChevronDown size={12} className="opacity-70" />
           </button>
 
           {isZoomMenuOpen && (
-            <div
-              className="absolute right-0 top-full mt-2 w-28 bg-white border border-gray-200 rounded-xl shadow-xl py-1 z-50 text-xs font-medium text-gray-700"
-              onMouseLeave={() => setIsZoomMenuOpen(false)}
-            >
-              {[25, 50, 57, 75, 100, 125, 150].map((val) => (
-                <button
-                  key={val}
-                  onClick={() => handleZoomSet(val)}
-                  className={`w-full text-left px-3 py-1.5 hover:bg-blue-50 hover:text-blue-600 ${
-                    zoomLevel === val ? 'text-blue-600 font-bold bg-blue-50/50' : ''
-                  }`}
-                >
-                  {val}%
-                </button>
-              ))}
-            </div>
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setIsZoomMenuOpen(false)} />
+              <div
+                className="absolute right-0 top-full mt-2 w-28 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-xl py-1 z-50 text-xs font-medium text-neutral-700 dark:text-neutral-200 animate-in fade-in zoom-in-95"
+              >
+                {[25, 50, 57, 75, 100, 125, 150].map((val) => (
+                  <button
+                    key={val}
+                    onClick={() => {
+                      setIsZoomMenuOpen(false);
+                      handleZoomSet(val);
+                    }}
+                    className={`w-full text-left px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-blue-600 dark:hover:text-blue-400 ${
+                      zoomLevel === val ? 'text-blue-600 dark:text-blue-400 font-bold bg-neutral-50 dark:bg-neutral-800/60' : ''
+                    }`}
+                  >
+                    {val}%
+                  </button>
+                ))}
+              </div>
+            </>
           )}
         </div>
 
         <button
           onClick={() => handleZoom(0.15)}
-          className="p-1 rounded-md text-gray-500 hover:text-black hover:bg-gray-100 transition-colors"
+          className="p-1 rounded-md text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
           title="Zoom In"
         >
           <ZoomIn size={14} />
         </button>
 
-        <div className="w-[1px] h-4 bg-gray-200 mx-0.5" />
+        <div className="w-[1px] h-4 bg-neutral-200 dark:bg-neutral-800 mx-0.5" />
 
         <button
           onClick={handleZoomReset}
-          className="p-1 rounded-md text-gray-500 hover:text-black hover:bg-gray-100 transition-colors"
+          className="p-1 rounded-md text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
           title="Reset Zoom / Fit to Screen"
         >
           <Maximize2 size={13} />

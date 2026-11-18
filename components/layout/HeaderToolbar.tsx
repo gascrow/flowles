@@ -108,11 +108,11 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
   };
 
   return (
-    <header className="h-[64px] border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between px-3 sm:px-6 select-none relative z-30 transition-colors">
+    <header className="h-[50px] border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between px-3 sm:px-6 select-none relative z-30 transition-colors">
       {/* Left: Brand Logo + File Title + Options */}
       <div className="flex items-center space-x-4 min-w-[280px]">
         <Link href="/" title="Flowles" className="inline-flex items-center shrink-0">
-          <FlowlesLogo className="h-8 w-auto shrink-0" />
+          <FlowlesLogo className="h-6 w-auto shrink-0" />
         </Link>
 
         <div className="flex items-center space-x-2">
@@ -130,12 +130,12 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                   setIsEditingTitle(false);
                 }
               }}
-              className="text-base font-medium text-black border border-black rounded-lg px-3 py-1 outline-none bg-neutral-50"
+              className="text-base font-medium text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-600 rounded-lg px-3 py-1 outline-none bg-neutral-50 dark:bg-neutral-800"
             />
           ) : (
             <h1
               onClick={() => setIsEditingTitle(true)}
-              className="text-base font-medium text-black cursor-pointer hover:bg-neutral-100 px-3 py-1 rounded-lg transition-colors"
+              className="text-base font-medium text-neutral-900 dark:text-white cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-800 px-3 py-1 rounded-lg transition-colors"
               title="Klik untuk mengubah nama dokumen"
             >
               {fileName}
@@ -146,100 +146,102 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           <div className="relative">
             <button
               onClick={() => setIsMoreMenuOpen(!isMoreMenuOpen)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-black hover:bg-neutral-100 transition-colors text-xs font-bold"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors text-xs font-bold"
               title="Opsi Lanjutan Dokumen & Ekspor"
             >
               •••
             </button>
 
             {isMoreMenuOpen && (
-              <div
-                className="absolute top-full left-0 mt-2 w-56 bg-white border border-gray-200 rounded-2xl shadow-xl py-2 z-50 text-xs text-gray-800 animate-in fade-in zoom-in-95"
-                onMouseLeave={() => setIsMoreMenuOpen(false)}
-              >
-                <div className="px-3 py-1 text-[10px] uppercase font-bold text-gray-400">
-                  Ekspor & Unduhan
-                </div>
-                <button
-                  onClick={() => {
-                    setIsMoreMenuOpen(false);
-                    onExportBpmn();
-                  }}
-                  disabled={!hasDiagram}
-                  className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 flex items-center space-x-2 disabled:opacity-40"
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setIsMoreMenuOpen(false)} />
+                <div
+                  className="absolute top-full left-0 mt-2 w-56 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-xl py-2 z-50 text-xs text-neutral-800 dark:text-neutral-200 animate-in fade-in zoom-in-95"
                 >
-                  <Download size={14} className="text-gray-500" />
-                  <span>Unduh .bpmn (XML)</span>
-                </button>
-                {onExportSvg && (
+                  <div className="px-3 py-1 text-[10px] uppercase font-bold text-neutral-400 dark:text-neutral-500">
+                    Ekspor & Unduhan
+                  </div>
                   <button
                     onClick={() => {
                       setIsMoreMenuOpen(false);
-                      onExportSvg();
+                      onExportBpmn();
                     }}
                     disabled={!hasDiagram}
-                    className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 flex items-center space-x-2 disabled:opacity-40"
+                    className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2 disabled:opacity-40"
                   >
-                    <Download size={14} className="text-gray-500" />
-                    <span>Unduh .svg (Gambar)</span>
+                    <Download size={14} className="text-neutral-500" />
+                    <span>Unduh .bpmn (XML)</span>
                   </button>
-                )}
+                  {onExportSvg && (
+                    <button
+                      onClick={() => {
+                        setIsMoreMenuOpen(false);
+                        onExportSvg();
+                      }}
+                      disabled={!hasDiagram}
+                      className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2 disabled:opacity-40"
+                    >
+                      <Download size={14} className="text-neutral-500" />
+                      <span>Unduh .svg (Gambar)</span>
+                    </button>
+                  )}
 
-                <div className="border-t border-gray-100 my-1" />
-                <div className="px-3 py-1 text-[10px] uppercase font-bold text-gray-400">
-                  Fitur Pemodelan
+                  <div className="border-t border-neutral-100 dark:border-neutral-800 my-1" />
+                  <div className="px-3 py-1 text-[10px] uppercase font-bold text-neutral-400 dark:text-neutral-500">
+                    Fitur Pemodelan
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      onToggleSwimlane();
+                    }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
+                  >
+                    <Layers size={14} className="text-blue-600 dark:text-blue-400" />
+                    <span>{isSwimlane ? 'Matikan Swimlane' : 'Aktifkan Multi-Lane Swimlane'}</span>
+                  </button>
+
+                  {onOpenSimulationModal && (
+                    <button
+                      onClick={() => {
+                        setIsMoreMenuOpen(false);
+                        onOpenSimulationModal();
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
+                    >
+                      <Play size={14} className="text-emerald-600 dark:text-emerald-400" />
+                      <span>Simulasi Token Camunda</span>
+                    </button>
+                  )}
+
+                  {onOpenValidationModal && (
+                    <button
+                      onClick={() => {
+                        setIsMoreMenuOpen(false);
+                        onOpenValidationModal();
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
+                    >
+                      <ShieldCheck size={14} className="text-blue-600 dark:text-blue-400" />
+                      <span>Validasi Skema XSD BPMN</span>
+                    </button>
+                  )}
+
+                  {onOpenRawJsonModal && (
+                    <button
+                      onClick={() => {
+                        setIsMoreMenuOpen(false);
+                        onOpenRawJsonModal();
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
+                    >
+                      <FileCode2 size={14} className="text-neutral-500" />
+                      <span>Lihat JSON Schema</span>
+                    </button>
+                  )}
                 </div>
-
-                <button
-                  onClick={() => {
-                    setIsMoreMenuOpen(false);
-                    onToggleSwimlane();
-                  }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 flex items-center space-x-2"
-                >
-                  <Layers size={14} className="text-blue-600" />
-                  <span>{isSwimlane ? 'Matikan Swimlane' : 'Aktifkan Multi-Lane Swimlane'}</span>
-                </button>
-
-                {onOpenSimulationModal && (
-                  <button
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      onOpenSimulationModal();
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 flex items-center space-x-2"
-                  >
-                    <Play size={14} className="text-emerald-600" />
-                    <span>Simulasi Token Camunda</span>
-                  </button>
-                )}
-
-                {onOpenValidationModal && (
-                  <button
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      onOpenValidationModal();
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 flex items-center space-x-2"
-                  >
-                    <ShieldCheck size={14} className="text-blue-600" />
-                    <span>Validasi Skema XSD BPMN</span>
-                  </button>
-                )}
-
-                {onOpenRawJsonModal && (
-                  <button
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      onOpenRawJsonModal();
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 flex items-center space-x-2"
-                  >
-                    <FileCode2 size={14} className="text-gray-500" />
-                    <span>Lihat JSON Schema</span>
-                  </button>
-                )}
-              </div>
+              </>
             )}
           </div>
         </div>
@@ -247,33 +249,33 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
 
       {/* Center: Segmented Switcher Docs | Split | Canvas (matching Figma) */}
       <div className="flex items-center">
-        <div className="flex items-center bg-white border border-[#acacac] p-1 rounded-full shadow-2xs">
+        <div className="flex items-center bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 p-1 rounded-full shadow-2xs transition-colors">
           <button
             onClick={() => onViewModeChange('document')}
-            className={`px-5 py-1.5 text-sm rounded-full transition-all ${
+            className={`px-5 py-1 text-sm rounded-full transition-all ${
               viewMode === 'document'
-                ? 'bg-black text-white font-medium shadow-sm'
-                : 'text-black hover:bg-neutral-100 font-normal'
+                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium shadow-xs'
+                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-normal'
             }`}
           >
             Docs
           </button>
           <button
             onClick={() => onViewModeChange('both')}
-            className={`px-5 py-1.5 text-sm rounded-full transition-all ${
+            className={`px-5 py-1 text-sm rounded-full transition-all ${
               viewMode === 'both'
-                ? 'bg-black text-white font-medium shadow-sm'
-                : 'text-black hover:bg-neutral-100 font-normal'
+                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium shadow-xs'
+                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-normal'
             }`}
           >
             Split
           </button>
           <button
             onClick={() => onViewModeChange('canvas')}
-            className={`px-5 py-1.5 text-sm rounded-full transition-all ${
+            className={`px-5 py-1 text-sm rounded-full transition-all ${
               viewMode === 'canvas'
-                ? 'bg-black text-white font-medium shadow-sm'
-                : 'text-black hover:bg-neutral-100 font-normal'
+                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium shadow-xs'
+                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-normal'
             }`}
           >
             Canvas
@@ -286,7 +288,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         {/* Save Button from Figma: outline pill border-[#acacac] rounded-[20px] */}
         <button
           onClick={handleSaveClick}
-          className="h-9 sm:h-10 px-3.5 sm:px-5 rounded-[20px] border border-[#acacac] dark:border-neutral-700 hover:border-black dark:hover:border-white text-black dark:text-white text-xs sm:text-sm font-medium flex items-center space-x-1.5 sm:space-x-2 transition-colors"
+          className="h-7 sm:h-10 px-3.5 sm:px-5 rounded-[20px] border border-[#acacac] dark:border-neutral-700 hover:border-black dark:hover:border-white text-black dark:text-white text-xs sm:text-sm font-medium flex items-center space-x-1.5 sm:space-x-2 transition-colors"
           title="Simpan dokumen secara lokal"
         >
           {savedNotice ? (
@@ -337,46 +339,45 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           </button>
 
           {isProfileMenuOpen && (
-            <div
-              className="absolute right-0 top-full mt-2 w-52 bg-white border border-gray-200 rounded-2xl shadow-xl py-2 z-50 text-xs animate-in fade-in zoom-in-95"
-              onMouseLeave={() => setIsProfileMenuOpen(false)}
-            >
-              <div className="px-3.5 py-2 border-b border-gray-100">
-                <p className="font-bold text-gray-900 truncate">{user?.name || 'Pengguna'}</p>
-                <p className="text-[11px] text-gray-400 truncate">{user?.email}</p>
-                {/* <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 uppercase">
-                  {user?.role || 'user'}
-                </span> */}
-              </div>
-
-              {user?.role === 'admin' ? (
-                <Link
-                  href="/admin"
-                  className="flex items-center space-x-2 px-3.5 py-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-gray-800 dark:text-neutral-200 transition"
-                  onClick={() => setIsProfileMenuOpen(false)}
-                >
-                  <Shield size={14} className="text-black dark:text-white" />
-                  <span className="font-medium">Dashboard Admin</span>
-                </Link>
-              ) : (
-                <Link
-                  href="/dashboard"
-                  className="flex items-center space-x-2 px-3.5 py-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-gray-800 dark:text-neutral-200 transition"
-                  onClick={() => setIsProfileMenuOpen(false)}
-                >
-                  <LayoutGrid size={14} className="text-black dark:text-white" />
-                  <span className="font-medium">Dashboard User</span>
-                </Link>
-              )}
-
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center space-x-2 px-3.5 py-2.5  hover:bg-rose-50 text-rose-600 text-left transition font-medium"
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setIsProfileMenuOpen(false)} />
+              <div
+                className="absolute right-0 top-full mt-2 w-52 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-xl py-2 z-50 text-xs animate-in fade-in zoom-in-95"
               >
-                <LogOut size={14} />
-                <span>Keluar (Logout)</span>
-              </button>
-            </div>
+                <div className="px-3.5 py-2 border-b border-neutral-100 dark:border-neutral-800">
+                  <p className="font-bold text-neutral-900 dark:text-white truncate">{user?.name || 'Pengguna'}</p>
+                  <p className="text-[11px] text-neutral-400 truncate">{user?.email}</p>
+                </div>
+
+                {user?.role === 'admin' ? (
+                  <Link
+                    href="/admin"
+                    className="flex items-center space-x-2 px-3.5 py-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 transition"
+                    onClick={() => setIsProfileMenuOpen(false)}
+                  >
+                    <Shield size={14} className="text-neutral-900 dark:text-white" />
+                    <span className="font-medium">Dashboard Admin</span>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/dashboard"
+                    className="flex items-center space-x-2 px-3.5 py-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 transition"
+                    onClick={() => setIsProfileMenuOpen(false)}
+                  >
+                    <LayoutGrid size={14} className="text-neutral-900 dark:text-white" />
+                    <span className="font-medium">Dashboard User</span>
+                  </Link>
+                )}
+
+                <button
+                  onClick={handleLogout}
+                  className="w-full flex items-center space-x-2 px-3.5 py-2.5 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-left transition font-medium"
+                >
+                  <LogOut size={14} />
+                  <span>Keluar (Logout)</span>
+                </button>
+              </div>
+            </>
           )}
         </div>
       </div>

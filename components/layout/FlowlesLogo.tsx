@@ -323,4 +323,25 @@ export const FlowlesLogo: React.FC<FlowlesLogoProps> = ({
   );
 };
 
+/**
+ * Logo utama (statis, tanpa animasi): kotak rounded berisi huruf "f".
+ * - Light: kotak hitam, f putih
+ * - Dark: kotak putih, f hitam
+ */
+export const FlowlesMark: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
+  <svg viewBox="0 0 175 175" role="img" aria-label="Flowles" className={`shrink-0 ${className}`}>
+    <rect width={175} height={175} rx={42} className="fill-neutral-900 dark:fill-white" />
+    <g
+      fill="none"
+      strokeWidth={21}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="stroke-white dark:stroke-neutral-900"
+    >
+      <path d={P.ic1} />
+      <path d={P.ic2} />
+    </g>
+  </svg>
+);
+
 export default FlowlesLogo;

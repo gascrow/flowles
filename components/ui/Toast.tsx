@@ -49,7 +49,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       {children}
 
       {/* Toast stack: bottom-right */}
-      <div className="fixed bottom-5 right-5 z-[100] flex flex-col items-end gap-2 pointer-events-none">
+      <div className="fixed bottom-16 right-5 z-[100] flex flex-col items-end gap-2 pointer-events-none">
         {toasts.map((t) => {
           const Icon = t.type === 'success' ? CheckCircle2 : t.type === 'error' ? XCircle : Info;
           const iconColor =

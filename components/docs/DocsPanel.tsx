@@ -67,12 +67,12 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
       </div>
 
       {/* Bottom Formatting Toolbar */}
-      <div className="h-12 border-t border-neutral-100 dark:border-neutral-800 px-4 flex items-center justify-between bg-white dark:bg-neutral-900 text-neutral-500 dark:text-neutral-400 text-xs">
+      <div className="h-12 border-t border-neutral-100 dark:border-neutral-800 px-4 flex items-center justify-between bg-white dark:bg-neutral-900 text-neutral-500 dark:text-neutral-400 text-xs transition-colors">
         <div className="flex items-center space-x-2">
           {/* Add block */}
           <button
             onClick={() => insertFormatting('\n### ')}
-            className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
+            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
             title="Tambah Blok"
           >
             <Plus size={20} />
@@ -82,7 +82,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
           <div className="relative">
             <button
               onClick={() => setIsTypographyMenuOpen(!isTypographyMenuOpen)}
-              className="flex items-center space-x-0.5 p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
+              className="flex items-center space-x-0.5 p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
               title="Gaya Teks"
             >
               <Type size={19} />
@@ -90,47 +90,49 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
             </button>
 
             {isTypographyMenuOpen && (
-              <div
-                className="absolute bottom-full left-0 mb-1 w-32 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-30 text-xs"
-                onMouseLeave={() => setIsTypographyMenuOpen(false)}
-              >
-                <button
-                  onClick={() => {
-                    insertFormatting('# ');
-                    setIsTypographyMenuOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-1 hover:bg-gray-50 font-bold"
+              <>
+                <div className="fixed inset-0 z-20" onClick={() => setIsTypographyMenuOpen(false)} />
+                <div
+                  className="absolute bottom-full left-0 mb-1 w-32 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg py-1 z-30 text-xs text-neutral-800 dark:text-neutral-200 animate-in fade-in zoom-in-95"
                 >
-                  Heading 1
-                </button>
-                <button
-                  onClick={() => {
-                    insertFormatting('## ');
-                    setIsTypographyMenuOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-1 hover:bg-gray-50 font-semibold"
-                >
-                  Heading 2
-                </button>
-                <button
-                  onClick={() => {
-                    insertFormatting('### ');
-                    setIsTypographyMenuOpen(false);
-                  }}
-                  className="w-full text-left px-3 py-1 hover:bg-gray-50 font-medium"
-                >
-                  Heading 3
-                </button>
-              </div>
+                  <button
+                    onClick={() => {
+                      insertFormatting('# ');
+                      setIsTypographyMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-bold"
+                  >
+                    Heading 1
+                  </button>
+                  <button
+                    onClick={() => {
+                      insertFormatting('## ');
+                      setIsTypographyMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-semibold"
+                  >
+                    Heading 2
+                  </button>
+                  <button
+                    onClick={() => {
+                      insertFormatting('### ');
+                      setIsTypographyMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-medium"
+                  >
+                    Heading 3
+                  </button>
+                </div>
+              </>
             )}
           </div>
 
-          <div className="w-[1px] h-3.5 bg-gray-200 mx-0.5" />
+          <div className="w-[1px] h-3.5 bg-neutral-200 dark:bg-neutral-800 mx-0.5" />
 
           {/* Bullet List */}
           <button
             onClick={() => insertFormatting('- ')}
-            className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
+            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
             title="Bullet List"
           >
             <List size={19} />
@@ -139,7 +141,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
           {/* Numbered List */}
           <button
             onClick={() => insertFormatting('1. ')}
-            className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
+            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
             title="Numbered List"
           >
             <ListOrdered size={19} />
@@ -148,7 +150,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
           {/* Checklist */}
           <button
             onClick={() => insertFormatting('- [ ] ')}
-            className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
+            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
             title="Checklist"
           >
             <CheckSquare size={19} />
@@ -157,7 +159,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
           {/* Code block */}
           <button
             onClick={() => insertFormatting('```\n', '\n```')}
-            className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
+            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
             title="Code Block"
           >
             <Code2 size={19} />
@@ -166,7 +168,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
           {/* Quote / Indent */}
           <button
             onClick={() => insertFormatting('> ')}
-            className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
+            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
             title="Quote"
           >
             <Quote size={18} />
@@ -174,7 +176,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
 
           <button
             onClick={() => insertFormatting('   ')}
-            className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
+            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
             title="Indent"
           >
             <AlignLeft size={18} />
@@ -183,18 +185,18 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
           {/* Link */}
           <button
             onClick={() => insertFormatting('[Teks Link](https://)')}
-            className="p-1 rounded hover:bg-gray-100 text-gray-600 transition-colors"
+            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
             title="Link"
           >
             <Link2 size={19} />
           </button>
 
-          <div className="w-[1px] h-3.5 bg-gray-200 mx-0.5" />
+          <div className="w-[1px] h-3.5 bg-neutral-200 dark:bg-neutral-800 mx-0.5" />
 
           {/* AI Sparkle action */}
           <button
             onClick={() => onGenerateBpmn(currentText)}
-            className="p-1 rounded hover:bg-blue-50 text-blue-600 transition-colors"
+            className="p-1 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-600 dark:text-blue-400 transition-colors"
             title="Generate BPMN Diagram dari Naskah SOP Ini"
           >
             <Sparkles size={19} />
