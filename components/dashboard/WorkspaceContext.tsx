@@ -1,15 +1,14 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { AuthUser } from '@/lib/auth/session';
 
 export interface Team {
   id: string;
   name: string;
-  plan: 'Free' | 'Pro' | 'Enterprise';
-  role: 'owner' | 'admin' | 'member';
+  plan: 'Free' | 'Pro' | 'Edu';
   initial: string;
-  membersCount: number;
+  color: string;
 }
 
 export interface ProcessItem {
@@ -17,23 +16,25 @@ export interface ProcessItem {
   teamId: string;
   title: string;
   description: string;
-  updatedAt: string;
+  content?: string;
+  updatedAt: number;
   elementsCount: number;
   status: 'draft' | 'completed' | 'verified';
   isStarred: boolean;
   category: string;
   isDeleted?: boolean;
-  deletedAt?: string;
+  deletedAt?: number;
 }
 
 export type NavTab = 'recents' | 'drafts' | 'resources' | 'trash';
 
 interface WorkspaceContextType {
   teams: Team[];
-  activeTeam: Team;
+  activeTeam: Team | null;
   setActiveTeam: (team: Team) => void;
-  createTeam: (name: string) => void;
+  createTeam: (name: string) => Team | null;
   processes: ProcessItem[];
+  addProcess: (item: Omit<ProcessItem, 'id' | 'teamId' | 'updatedAt'>) => ProcessItem | null;
   activeTab: NavTab;
   setActiveTab: (tab: NavTab) => void;
   searchQuery: string;
@@ -45,189 +46,130 @@ interface WorkspaceContextType {
   currentUser: AuthUser | null;
 }
 
-const DEFAULT_TEAMS: Team[] = [
-  {
-    id: 'team-personal',
-    name: "Dyno Fadillah Ramadhani's team",
-    plan: 'Free',
-    role: 'owner',
-    initial: 'D',
-    membersCount: 1,
-  },
-  {
-    id: 'team-flowles-core',
-    name: 'Flowles Core Operations',
-    plan: 'Pro',
-    role: 'admin',
-    initial: 'F',
-    membersCount: 4,
-  },
-  {
-    id: 'team-it-support',
-    name: 'IT Infrastructure & Support',
-    plan: 'Free',
-    role: 'member',
-    initial: 'I',
-    membersCount: 3,
-  },
-];
+// Avatar colors for team initials (similar to Figma team switcher)
+const TEAM_COLORS = ['bg-amber-400', 'bg-orange-600', 'bg-pink-500', 'bg-emerald-500', 'bg-sky-500', 'bg-violet-500'];
 
-const INITIAL_PROCESSES: ProcessItem[] = [
-  {
-    id: 'proc-1',
-    teamId: 'team-personal',
-    title: 'SOP Pengadaan Barang & Jasa',
-    description: 'Alur persetujuan pengadaan perlengkapan kantor dengan 3 level otorisasi.',
-    updatedAt: '10 menit lalu',
-    elementsCount: 9,
-    status: 'completed',
-    isStarred: true,
-    category: 'Operasional',
-    isDeleted: false,
-  },
-  {
-    id: 'proc-2',
-    teamId: 'team-personal',
-    title: 'Alur Onboarding Karyawan Baru',
-    description: 'Proses administrasi HR, setup perangkat IT, dan pengenalan divisi.',
-    updatedAt: '2 jam lalu',
-    elementsCount: 12,
-    status: 'verified',
-    isStarred: false,
-    category: 'HR & GA',
-    isDeleted: false,
-  },
-  {
-    id: 'proc-3',
-    teamId: 'team-personal',
-    title: 'Penanganan Insiden Sistem IT',
-    description: 'Prosedur eskalasi tiket gangguan server dari Level 1 hingga DevOps.',
-    updatedAt: 'Kemarin',
-    elementsCount: 8,
-    status: 'draft',
-    isStarred: true,
-    category: 'Teknologi',
-    isDeleted: false,
-  },
-  {
-    id: 'proc-4',
-    teamId: 'team-personal',
-    title: 'Pengajuan & Verifikasi Reimbursement',
-    description: 'Klaim biaya medis dan operasional via finance dengan lampiran bukti transfer.',
-    updatedAt: '3 hari lalu',
-    elementsCount: 7,
-    status: 'completed',
-    isStarred: false,
-    category: 'Keuangan',
-    isDeleted: false,
-  },
-  {
-    id: 'proc-5',
-    teamId: 'team-personal',
-    title: 'Draft Alur Audit Server Tahunan (Arsip)',
-    description: 'Draft proses audit kepatuhan server yang sebelumnya dipindahkan ke tempat sampah.',
-    updatedAt: '1 minggu lalu',
-    elementsCount: 5,
-    status: 'draft',
-    isStarred: false,
-    category: 'Teknologi',
-    isDeleted: true,
-    deletedAt: '2 hari lalu',
-  },
-];
+function storageKey(userId: string) {
+  return `flowles_workspace_${userId}`;
+}
 
 const WorkspaceContext = createContext<WorkspaceContextType | undefined>(undefined);
 
 export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
-  const [teams, setTeams] = useState<Team[]>(DEFAULT_TEAMS);
-  const [activeTeam, setActiveTeam] = useState<Team>(DEFAULT_TEAMS[0]);
-  const [processes, setProcesses] = useState<ProcessItem[]>(INITIAL_PROCESSES);
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [activeTeamId, setActiveTeamId] = useState<string | null>(null);
+  const [processes, setProcesses] = useState<ProcessItem[]>([]);
   const [activeTab, setActiveTab] = useState<NavTab>('recents');
   const [searchQuery, setSearchQuery] = useState('');
+  const loaded = useRef(false);
 
-  // Fetch logged-in user to dynamically set default team name
+  // Load user, then their persisted workspace (no dummy data)
   useEffect(() => {
     fetch('/api/auth/me')
       .then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.user) {
-            const u: AuthUser = data.user;
-            setCurrentUser(u);
-            const userTeamName = `${u.name}'s team`;
-            setTeams((prev) => {
-              const updated = [...prev];
-              updated[0] = {
-                ...updated[0],
-                name: userTeamName,
-                initial: u.name.charAt(0).toUpperCase(),
-              };
-              return updated;
-            });
-            setActiveTeam((prev) => ({
-              ...prev,
-              name: userTeamName,
-              initial: u.name.charAt(0).toUpperCase(),
-            }));
-          }
+        if (!res.ok) return;
+        const data = await res.json();
+        const u: AuthUser | undefined = data?.user;
+        if (!u) return;
+        setCurrentUser(u);
+
+        let saved: { teams?: Team[]; processes?: ProcessItem[]; activeTeamId?: string } = {};
+        try {
+          saved = JSON.parse(localStorage.getItem(storageKey(u.id)) || '{}');
+        } catch {
+          saved = {};
         }
+
+        const personal: Team = {
+          id: `team-${u.id}`,
+          name: `${u.name}'s team`,
+          plan: 'Free',
+          initial: (u.name || 'U').charAt(0).toUpperCase(),
+          color: TEAM_COLORS[0],
+        };
+        const savedTeams = (saved.teams || []).filter((t) => t.id !== personal.id);
+        const allTeams = [personal, ...savedTeams];
+
+        setTeams(allTeams);
+        setProcesses(saved.processes || []);
+        setActiveTeamId(
+          saved.activeTeamId && allTeams.some((t) => t.id === saved.activeTeamId)
+            ? saved.activeTeamId
+            : personal.id
+        );
+        loaded.current = true;
       })
       .catch(() => {});
   }, []);
 
-  const createTeam = (name: string) => {
-    if (!name.trim()) return;
-    const newTeam: Team = {
+  // Persist workspace per user
+  useEffect(() => {
+    if (!loaded.current || !currentUser) return;
+    try {
+      localStorage.setItem(
+        storageKey(currentUser.id),
+        JSON.stringify({ teams, processes, activeTeamId })
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [teams, processes, activeTeamId, currentUser]);
+
+  const activeTeam = teams.find((t) => t.id === activeTeamId) || null;
+
+  const createTeam = (name: string): Team | null => {
+    const clean = name.trim();
+    if (!clean) return null;
+    const team: Team = {
       id: `team-${Date.now()}`,
-      name: name.trim(),
+      name: clean,
       plan: 'Free',
-      role: 'owner',
-      initial: name.trim().charAt(0).toUpperCase(),
-      membersCount: 1,
+      initial: clean.charAt(0).toUpperCase(),
+      color: TEAM_COLORS[teams.length % TEAM_COLORS.length],
     };
-    setTeams((prev) => [...prev, newTeam]);
-    setActiveTeam(newTeam);
+    setTeams((prev) => [...prev, team]);
+    setActiveTeamId(team.id);
+    return team;
   };
 
-  const softDeleteProcess = (id: string) => {
+  const addProcess = (item: Omit<ProcessItem, 'id' | 'teamId' | 'updatedAt'>): ProcessItem | null => {
+    if (!activeTeamId) return null;
+    const created: ProcessItem = {
+      ...item,
+      id: `proc-${Date.now()}`,
+      teamId: activeTeamId,
+      updatedAt: Date.now(),
+    };
+    setProcesses((prev) => [created, ...prev]);
+    return created;
+  };
+
+  const softDeleteProcess = (id: string) =>
     setProcesses((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, isDeleted: true, deletedAt: 'Baru saja' }
-          : item
-      )
+      prev.map((p) => (p.id === id ? { ...p, isDeleted: true, deletedAt: Date.now() } : p))
     );
-  };
 
-  const restoreProcess = (id: string) => {
+  const restoreProcess = (id: string) =>
     setProcesses((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, isDeleted: false, deletedAt: undefined } : item
-      )
+      prev.map((p) => (p.id === id ? { ...p, isDeleted: false, deletedAt: undefined } : p))
     );
-  };
 
-  const permanentDeleteProcess = (id: string) => {
-    setProcesses((prev) => prev.filter((item) => item.id !== id));
-  };
+  const permanentDeleteProcess = (id: string) =>
+    setProcesses((prev) => prev.filter((p) => p.id !== id));
 
-  const toggleStar = (id: string) => {
-    setProcesses((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, isStarred: !item.isStarred } : item
-      )
-    );
-  };
+  const toggleStar = (id: string) =>
+    setProcesses((prev) => prev.map((p) => (p.id === id ? { ...p, isStarred: !p.isStarred } : p)));
 
   return (
     <WorkspaceContext.Provider
       value={{
         teams,
         activeTeam,
-        setActiveTeam,
+        setActiveTeam: (t) => setActiveTeamId(t.id),
         createTeam,
-        processes,
+        processes: processes.filter((p) => p.teamId === activeTeamId),
+        addProcess,
         activeTab,
         setActiveTab,
         searchQuery,
@@ -245,9 +187,18 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 };
 
 export const useWorkspace = (): WorkspaceContextType => {
-  const context = useContext(WorkspaceContext);
-  if (!context) {
-    throw new Error('useWorkspace must be used within a WorkspaceProvider');
-  }
-  return context;
+  const ctx = useContext(WorkspaceContext);
+  if (!ctx) throw new Error('useWorkspace must be used within a WorkspaceProvider');
+  return ctx;
 };
+
+export function formatRelativeTime(ts: number): string {
+  const diff = Math.max(0, Date.now() - ts);
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return 'Baru saja';
+  if (m < 60) return `${m} menit lalu`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} jam lalu`;
+  const d = Math.floor(h / 24);
+  return `${d} hari lalu`;
+}

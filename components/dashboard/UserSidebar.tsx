@@ -1,17 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Clock,
   FileText,
   Compass,
   Trash2,
-  Workflow,
   Search,
   Bell,
   ChevronDown,
+  ChevronRight,
   Plus,
   Check,
   Users,
@@ -19,14 +18,23 @@ import {
   Sun,
   Moon,
   X,
-  ExternalLink,
+  LayoutTemplate,
+  SlidersHorizontal,
 } from 'lucide-react';
-import { useWorkspace, NavTab, Team } from './WorkspaceContext';
+import { useWorkspace, NavTab } from './WorkspaceContext';
 import { useUserNav } from './UserNavContext';
 import { useTheme } from '@/lib/theme/ThemeContext';
+import { useToast } from '@/components/ui/Toast';
+
+const ROLE_LABEL: Record<string, string> = {
+  admin: 'Administrator',
+  user: 'Aktif',
+  pending: 'Menunggu Persetujuan',
+};
 
 export const UserSidebar: React.FC = () => {
   const router = useRouter();
+  const toast = useToast();
   const { isMobileSidebarOpen, closeMobileSidebar } = useUserNav();
   const {
     teams,
@@ -38,107 +46,98 @@ export const UserSidebar: React.FC = () => {
     searchQuery,
     setSearchQuery,
     processes,
+    currentUser,
   } = useWorkspace();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
 
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isThemeSubOpen, setIsThemeSubOpen] = useState(false);
   const [isTeamMenuOpen, setIsTeamMenuOpen] = useState(false);
   const [isNewTeamModalOpen, setIsNewTeamModalOpen] = useState(false);
   const [newTeamName, setNewTeamName] = useState('');
 
-  // Count active items vs trash items
   const trashCount = processes.filter((p) => p.isDeleted).length;
   const draftCount = processes.filter((p) => !p.isDeleted && p.status === 'draft').length;
 
+  const userName = currentUser?.name || 'User';
+  const userInitial = userName.charAt(0).toUpperCase();
+
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      const res = await fetch('/api/auth/logout', { method: 'POST' });
+      if (!res.ok) throw new Error();
+      router.push('/login');
+      router.refresh();
     } catch {
-      // ignore
+      toast.error('Gagal keluar', 'Silakan coba lagi.');
     }
-    router.push('/login');
-    router.refresh();
   };
 
   const handleCreateTeam = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTeamName.trim()) return;
-    createTeam(newTeamName.trim());
-    setNewTeamName('');
-    setIsNewTeamModalOpen(false);
+    const created = createTeam(newTeamName);
+    if (created) {
+      toast.success('Tim berhasil dibuat', `"${created.name}" kini menjadi tim aktif.`);
+      setNewTeamName('');
+      setIsNewTeamModalOpen(false);
+    } else {
+      toast.error('Gagal membuat tim', 'Nama tim tidak boleh kosong.');
+    }
   };
 
-  const navItems = [
-    {
-      id: 'recents' as NavTab,
-      label: 'Recents',
-      icon: Clock,
-      count: null,
-    },
-    {
-      id: 'drafts' as NavTab,
-      label: 'Drafts',
-      icon: FileText,
-      count: draftCount > 0 ? draftCount : null,
-    },
-    {
-      id: 'resources' as NavTab,
-      label: 'Resources',
-      icon: Compass,
-      count: null,
-    },
-    {
-      id: 'trash' as NavTab,
-      label: 'Trash',
-      icon: Trash2,
-      count: trashCount > 0 ? trashCount : null,
-    },
+  const navItems: { id: NavTab; label: string; icon: React.ElementType; count: number | null }[] = [
+    { id: 'recents', label: 'Recents', icon: Clock, count: null },
+    { id: 'drafts', label: 'Drafts', icon: FileText, count: draftCount || null },
+    { id: 'resources', label: 'Resources', icon: Compass, count: null },
+    { id: 'trash', label: 'Trash', icon: Trash2, count: trashCount || null },
   ];
 
-  const sidebarContent = (
-    <div className="flex flex-col justify-between h-full w-full py-4 px-3 select-none bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 border-r border-neutral-200 dark:border-neutral-800">
-      {/* Top: Team Switcher & Notification Header (Figma Aligned) */}
-      <div className="w-full space-y-3">
-        {/* Workspace / Team Header matching Figma: No Logo, direct team selector + Bell */}
-        <div className="relative">
-          <div className="flex items-center justify-between gap-1.5 px-1 py-1">
-            {/* Team Dropdown Button */}
-            <button
-              onClick={() => setIsTeamMenuOpen(!isTeamMenuOpen)}
-              className="flex-1 flex items-center justify-between p-1.5 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors text-left min-w-0 group"
-              title="Ganti Tim / Ruang Kerja"
-            >
-              <div className="flex items-center space-x-2.5 min-w-0">
-                {/* Team Initial Avatar (Figma style) */}
-                <div className="w-6 h-6 rounded-md bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
-                  {activeTeam.initial}
-                </div>
-                <span className="text-xs font-semibold text-neutral-900 dark:text-neutral-100 truncate max-w-[130px]">
-                  {activeTeam.name}
-                </span>
-                <ChevronDown
-                  size={14}
-                  className={`text-neutral-400 group-hover:text-neutral-700 dark:group-hover:text-neutral-200 shrink-0 transition-transform ${
-                    isTeamMenuOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </div>
+  const Avatar = ({ size = 'w-6 h-6 text-[11px]' }: { size?: string }) =>
+    currentUser?.profile_image_url && !currentUser.profile_image_url.startsWith('/user.png') ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={currentUser.profile_image_url}
+        alt={userName}
+        className={`${size} rounded-full object-cover shrink-0`}
+      />
+    ) : (
+      <div
+        className={`${size} rounded-full bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 font-bold flex items-center justify-center shrink-0`}
+      >
+        {userInitial}
+      </div>
+    );
 
-              {/* Plan Badge (Figma style: "Free") */}
-              <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 border border-neutral-200/60 dark:border-neutral-700/60 shrink-0">
-                {activeTeam.plan}
-              </span>
+  const sidebarContent = (
+    <div className="flex flex-col h-full w-full py-3 px-3 select-none bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 border-r border-neutral-200 dark:border-neutral-800">
+      <div className="w-full space-y-2">
+        {/* 1. Profile button + Bell */}
+        <div className="relative">
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => {
+                setIsProfileOpen(!isProfileOpen);
+                setIsTeamMenuOpen(false);
+              }}
+              className="flex-1 flex items-center gap-2 p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors min-w-0"
+              title="Akun"
+            >
+              <Avatar />
+              <span className="text-xs font-semibold truncate">{userName}</span>
+              <ChevronDown
+                size={14}
+                className={`text-neutral-400 shrink-0 transition-transform ${isProfileOpen ? 'rotate-180' : ''}`}
+              />
             </button>
 
-            {/* Notification Bell Button (Figma style) */}
             <button
-              className="w-8 h-8 rounded-xl flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition shrink-0 relative"
+              onClick={() => toast.info('Tidak ada notifikasi baru')}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition shrink-0"
               title="Notifikasi"
             >
               <Bell size={16} />
-              <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-blue-600 ring-2 ring-white dark:ring-neutral-900" />
             </button>
 
-            {/* Mobile close button */}
             <button
               onClick={closeMobileSidebar}
               className="md:hidden p-1.5 rounded-lg text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800"
@@ -148,78 +147,174 @@ export const UserSidebar: React.FC = () => {
             </button>
           </div>
 
-          {/* Team Switcher Menu Popover */}
-          {isTeamMenuOpen && (
-            <div
-              className="absolute left-1 top-full mt-1.5 w-64 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-2 z-50 text-xs animate-in fade-in zoom-in-95"
-              onMouseLeave={() => setIsTeamMenuOpen(false)}
-            >
-              <div className="px-2.5 py-1.5 pb-2 text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
-                Pilih Tim / Ruang Kerja
-              </div>
+          {/* Profile dropdown (status akun) */}
+          {isProfileOpen && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setIsProfileOpen(false)} />
+              <div className="absolute left-0 top-full mt-1.5 w-64 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl z-50 text-xs animate-in fade-in zoom-in-95">
+                {/* Account header */}
+                <div className="flex flex-col items-center text-center px-4 pt-5 pb-4 border-b border-neutral-100 dark:border-neutral-800">
+                  <Avatar size="w-14 h-14 text-lg" />
+                  <p className="mt-2.5 text-sm font-semibold text-neutral-900 dark:text-white truncate max-w-full">
+                    {userName}
+                  </p>
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate max-w-full">
+                    {currentUser?.email || '-'}
+                  </p>
+                  <span className="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-900/60">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    {ROLE_LABEL[currentUser?.role || 'user'] || currentUser?.role}
+                  </span>
+                </div>
 
-              <div className="space-y-0.5">
+                {/* Theme + Settings */}
+                <div className="p-1.5 border-b border-neutral-100 dark:border-neutral-800">
+                  <div className="relative">
+                    <button
+                      onClick={() => setIsThemeSubOpen(!isThemeSubOpen)}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <LayoutTemplate size={15} />
+                        Change theme
+                      </span>
+                      <ChevronRight
+                        size={14}
+                        className={`text-neutral-400 transition-transform ${isThemeSubOpen ? 'rotate-90' : ''}`}
+                      />
+                    </button>
+                    {isThemeSubOpen && (
+                      <div className="pl-8 pr-1 py-1 space-y-0.5">
+                        {(['light', 'dark'] as const).map((t) => (
+                          <button
+                            key={t}
+                            onClick={() => {
+                              setTheme(t);
+                              toast.success(t === 'dark' ? 'Mode gelap aktif' : 'Mode terang aktif');
+                            }}
+                            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300"
+                          >
+                            <span className="flex items-center gap-2">
+                              {t === 'dark' ? <Moon size={13} /> : <Sun size={13} />}
+                              {t === 'dark' ? 'Gelap' : 'Terang'}
+                            </span>
+                            {theme === t && <Check size={13} />}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => toast.info('Pengaturan akun', 'Fitur ini segera hadir.')}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200"
+                  >
+                    <SlidersHorizontal size={15} />
+                    Settings
+                  </button>
+                </div>
+
+                {/* Logout */}
+                <div className="p-1.5">
+                  <button
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                  >
+                    <LogOut size={15} />
+                    Log out
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* 3. Search */}
+        <div className="relative px-0.5 pt-1">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search"
+            className="w-full h-8 pl-8 pr-3 rounded-lg border border-neutral-200/80 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-800/50 text-neutral-900 dark:text-white text-xs outline-none focus:border-neutral-400 dark:focus:border-neutral-600 transition-colors"
+          />
+          <Search size={13} className="absolute left-3 top-1/2 translate-y-[-30%] text-neutral-400" />
+        </div>
+
+        {/* 2. Team switcher (di bawah profil) */}
+        <div className="relative">
+          <button
+            onClick={() => {
+              setIsTeamMenuOpen(!isTeamMenuOpen);
+              setIsProfileOpen(false);
+            }}
+            className="w-full flex items-center gap-2 p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors min-w-0"
+            title="Ganti tim"
+          >
+            <div
+              className={`w-5 h-5 rounded-full ${activeTeam?.color || 'bg-amber-400'} text-neutral-900 text-[10px] font-bold flex items-center justify-center shrink-0`}
+            >
+              {activeTeam?.initial || '·'}
+            </div>
+            <span className="flex-1 text-left text-xs font-semibold truncate">
+              {activeTeam?.name || 'Memuat tim...'}
+            </span>
+            <ChevronDown
+              size={14}
+              className={`text-neutral-400 shrink-0 transition-transform ${isTeamMenuOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+
+          {isTeamMenuOpen && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setIsTeamMenuOpen(false)} />
+              <div className="absolute left-0 top-full mt-1.5 w-72 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 z-50 text-xs animate-in fade-in zoom-in-95">
                 {teams.map((t) => (
                   <button
                     key={t.id}
                     onClick={() => {
                       setActiveTeam(t);
                       setIsTeamMenuOpen(false);
+                      if (t.id !== activeTeam?.id) toast.success('Tim diganti', `Sekarang di "${t.name}".`);
                     }}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left transition-colors ${
-                      t.id === activeTeam.id
-                        ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-white font-medium'
-                        : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800/60'
-                    }`}
+                    className="w-full flex items-center gap-2.5 px-2 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left"
                   >
-                    <div className="flex items-center space-x-2.5 min-w-0">
-                      <div className="w-5 h-5 rounded-md bg-neutral-900 dark:bg-neutral-200 text-white dark:text-neutral-900 text-[10px] font-bold flex items-center justify-center shrink-0">
-                        {t.initial}
-                      </div>
-                      <span className="truncate">{t.name}</span>
+                    <span className="w-4 shrink-0 text-neutral-900 dark:text-white">
+                      {t.id === activeTeam?.id && <Check size={14} />}
+                    </span>
+                    <div
+                      className={`w-5 h-5 rounded-full ${t.color} text-neutral-900 text-[10px] font-bold flex items-center justify-center shrink-0`}
+                    >
+                      {t.initial}
                     </div>
-                    {t.id === activeTeam.id && (
-                      <Check size={14} className="text-neutral-900 dark:text-white shrink-0 ml-1" />
-                    )}
+                    <span className="flex-1 truncate text-neutral-800 dark:text-neutral-200">{t.name}</span>
+                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 shrink-0">
+                      {t.plan}
+                    </span>
                   </button>
                 ))}
+                <div className="mt-1.5 pt-1.5 border-t border-neutral-100 dark:border-neutral-800">
+                  <button
+                    onClick={() => {
+                      setIsTeamMenuOpen(false);
+                      setIsNewTeamModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-2 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200"
+                  >
+                    <span className="w-4 shrink-0" />
+                    <Plus size={15} />
+                    Create new
+                  </button>
+                </div>
               </div>
-
-              <div className="pt-2 mt-2 border-t border-neutral-100 dark:border-neutral-800 space-y-0.5">
-                <button
-                  onClick={() => {
-                    setIsTeamMenuOpen(false);
-                    setIsNewTeamModalOpen(true);
-                  }}
-                  className="w-full flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
-                >
-                  <Plus size={14} />
-                  <span>Tambah Tim Baru</span>
-                </button>
-              </div>
-            </div>
+            </>
           )}
         </div>
 
-        {/* Search input field (Figma Aligned) */}
-        <div className="px-1">
-          <div className="relative w-full">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search"
-              className="w-full h-8 pl-8 pr-3 rounded-lg border border-neutral-200/80 dark:border-neutral-800 bg-neutral-50/80 dark:bg-neutral-800/50 text-neutral-900 dark:text-white text-xs outline-none focus:border-neutral-400 dark:focus:border-neutral-600 transition-colors"
-            />
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-          </div>
-        </div>
-
-        {/* Sidebar Navigation Items (Figma: Recents, Drafts, Resources, Trash) */}
+        {/* 4. Navigation */}
         <nav className="space-y-0.5 pt-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isTabActive = activeTab === item.id;
+            const active = activeTab === item.id;
             return (
               <button
                 key={item.id}
@@ -227,22 +322,19 @@ export const UserSidebar: React.FC = () => {
                   setActiveTab(item.id);
                   closeMobileSidebar();
                 }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
-                  isTabActive
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                  active
                     ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-white font-semibold'
                     : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 hover:text-neutral-900 dark:hover:text-white'
                 }`}
               >
-                <div className="flex items-center space-x-3">
-                  <Icon
-                    size={16}
-                    className={isTabActive ? 'text-neutral-900 dark:text-white' : 'text-neutral-400'}
-                  />
-                  <span>{item.label}</span>
-                </div>
+                <span className="flex items-center gap-3">
+                  <Icon size={16} className={active ? 'text-neutral-900 dark:text-white' : 'text-neutral-400'} />
+                  {item.label}
+                </span>
                 {item.count !== null && (
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-semibold ${
+                    className={`text-[10px] px-1.5 rounded-full font-semibold ${
                       item.id === 'trash'
                         ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
                         : 'bg-neutral-200/70 dark:bg-neutral-700 text-neutral-700 dark:text-neutral-300'
@@ -257,76 +349,32 @@ export const UserSidebar: React.FC = () => {
         </nav>
       </div>
 
-      {/* Bottom Section */}
-      <div className="space-y-2 pt-3 border-t border-neutral-100 dark:border-neutral-800">
-        {/* Workspace BPMN Button */}
-        <Link
-          href="/tools"
-          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
-        >
-          <div className="flex items-center space-x-2.5">
-            <Workflow size={15} />
-            <span>Buka Editor BPMN</span>
-          </div>
-          <ExternalLink size={12} className="text-neutral-400" />
-        </Link>
-
-        {/* Theme Switcher and Logout Buttons */}
-        <div className="flex items-center justify-between pt-1 px-1">
-          <button
-            onClick={toggleTheme}
-            className="flex items-center space-x-2 text-xs text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition"
-            title="Ganti Tema"
-          >
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            <span>{theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}</span>
-          </button>
-
-          <button
-            onClick={handleLogout}
-            className="p-1.5 text-neutral-400 hover:text-rose-600 transition"
-            title="Keluar (Logout)"
-          >
-            <LogOut size={16} />
-          </button>
-        </div>
-      </div>
-
-      {/* Modal Tambah Tim Baru */}
+      {/* Create team modal */}
       {isNewTeamModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 w-full max-w-sm shadow-2xl space-y-4 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Users size={18} className="text-neutral-900 dark:text-white" />
-                <h3 className="text-sm font-bold text-neutral-900 dark:text-white">
-                  Buat Tim Baru
-                </h3>
+              <div className="flex items-center gap-2">
+                <Users size={18} />
+                <h3 className="text-sm font-bold">Buat Tim Baru</h3>
               </div>
-              <button
-                onClick={() => setIsNewTeamModalOpen(false)}
-                className="text-neutral-400 hover:text-neutral-600 dark:hover:text-white"
-              >
+              <button onClick={() => setIsNewTeamModalOpen(false)} className="text-neutral-400 hover:text-neutral-700 dark:hover:text-white">
                 <X size={16} />
               </button>
             </div>
-
             <form onSubmit={handleCreateTeam} className="space-y-3">
               <div>
-                <label className="text-xs text-neutral-500 dark:text-neutral-400 block mb-1">
-                  Nama Tim / Workspace
-                </label>
+                <label className="text-xs text-neutral-500 dark:text-neutral-400 block mb-1">Nama tim</label>
                 <input
                   type="text"
-                  required
+                  autoFocus
                   value={newTeamName}
                   onChange={(e) => setNewTeamName(e.target.value)}
                   placeholder="Contoh: Tim Finance & GA"
                   className="w-full h-9 px-3 text-xs rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 outline-none focus:border-neutral-400 text-neutral-900 dark:text-white"
                 />
               </div>
-
-              <div className="flex justify-end space-x-2 pt-2">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setIsNewTeamModalOpen(false)}
@@ -350,18 +398,10 @@ export const UserSidebar: React.FC = () => {
 
   return (
     <>
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-60 lg:w-64 h-full shrink-0 z-30">
-        {sidebarContent}
-      </aside>
-
-      {/* Mobile Drawer */}
+      <aside className="hidden md:flex flex-col w-60 lg:w-64 h-full shrink-0 z-30">{sidebarContent}</aside>
       {isMobileSidebarOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
-          <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
-            onClick={closeMobileSidebar}
-          />
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-xs" onClick={closeMobileSidebar} />
           <div className="relative flex-1 flex flex-col max-w-xs w-full bg-white dark:bg-neutral-900 shadow-2xl z-10 animate-in slide-in-from-left duration-200">
             {sidebarContent}
           </div>
