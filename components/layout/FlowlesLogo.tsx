@@ -46,7 +46,7 @@ const CSS = `
   --logo-ink: #0a0a0a;
   --logo-sq: #0a0a0a;
   --logo-ic: #ffffff;
-  --logo-shine: #006EC5;
+  --logo-shine: #9a9a9a;
   display: block;
 }
 html.dark .flowles-logo,
@@ -54,7 +54,7 @@ html.dark .flowles-logo,
   --logo-ink: #ffffff;
   --logo-sq: #ffffff;
   --logo-ic: #0a0a0a;
-  --logo-shine: #38bdf8;
+  --logo-shine: #a3a3a3;
 }
 .flowles-logo .st {
   fill: none;
@@ -322,5 +322,26 @@ export const FlowlesLogo: React.FC<FlowlesLogoProps> = ({
     </>
   );
 };
+
+/**
+ * Logo utama (statis, tanpa animasi): kotak rounded berisi huruf "f".
+ * - Light: kotak hitam, f putih
+ * - Dark: kotak putih, f hitam
+ */
+export const FlowlesMark: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
+  <svg viewBox="0 0 175 175" role="img" aria-label="Flowles" className={`shrink-0 ${className}`}>
+    <rect width={175} height={175} rx={42} className="fill-neutral-900 dark:fill-white" />
+    <g
+      fill="none"
+      strokeWidth={21}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="stroke-white dark:stroke-neutral-900"
+    >
+      <path d={P.ic1} />
+      <path d={P.ic2} />
+    </g>
+  </svg>
+);
 
 export default FlowlesLogo;

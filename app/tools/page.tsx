@@ -137,6 +137,34 @@ export default function WorkspacePage() {
     processSopNarrative(text);
   };
 
+  // Consume a prompt / imported SOP handed over from the dashboard (one-shot)
+  const consumedHandoff = useRef(false);
+  useEffect(() => {
+    if (consumedHandoff.current) return;
+    consumedHandoff.current = true;
+    try {
+      const text = sessionStorage.getItem('flowles_initial_prompt');
+      const title = sessionStorage.getItem('flowles_initial_title') || undefined;
+      sessionStorage.removeItem('flowles_initial_prompt');
+      sessionStorage.removeItem('flowles_initial_title');
+      if (text && text.trim()) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `msg_${Date.now()}_user`,
+            sender: 'user',
+            content: text,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          },
+        ]);
+        processSopNarrative(text, title);
+      }
+    } catch {
+      // sessionStorage unavailable
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleSelectPreset = (preset: SampleSOP) => {
     const userMsg: ChatMessage = {
       id: `msg_${Date.now()}_preset`,

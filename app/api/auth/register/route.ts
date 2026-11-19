@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json({
       success: true,
       user,
-      redirectTo: user.role === 'admin' ? '/admin' : '/tools',
+      redirectTo: user.role === 'admin' ? '/admin' : '/dashboard',
       message: user.role === 'admin' ? 'Akun Administrator pertama berhasil dibuat!' : 'Pendaftaran berhasil!',
     });
 

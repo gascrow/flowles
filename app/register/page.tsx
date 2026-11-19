@@ -61,7 +61,7 @@ export default function RegisterPage() {
         setIsLoading(false);
       } else {
         // First admin registered or automatic approval
-        const nextUrl = data.redirectTo || '/tools';
+        const nextUrl = data.redirectTo || '/dashboard';
         router.push(nextUrl);
         router.refresh();
       }
@@ -72,7 +72,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-white dark:bg-neutral-950 flex flex-col lg:flex-row items-stretch justify-between relative overflow-x-hidden selection:bg-neutral-900 selection:text-white transition-colors">
+    <div className="min-h-screen px-24 py-8 w-full bg-white dark:bg-neutral-950 flex flex-col lg:flex-row items-stretch justify-between relative overflow-x-hidden selection:bg-neutral-900 selection:text-white transition-colors">
       {/* Left Column: Register Form */}
       <div className="w-full lg:w-[50%] xl:w-[48%] flex flex-col justify-between p-8 sm:p-12 md:p-16 lg:py-14 lg:pl-16 lg:pr-10 z-10">
         {/* Top: Logo */}
@@ -83,7 +83,7 @@ export default function RegisterPage() {
         </div>
 
         {/* Center: Main Form Content */}
-        <div className="max-w-[480px] w-full my-auto">
+        <div className="max-w-[600px] w-full my-auto">
           <div className="flex items-center justify-between gap-3 mb-3">
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-medium text-black dark:text-white tracking-tight">
               Buat Akun Baru
@@ -234,7 +234,7 @@ export default function RegisterPage() {
       {/* Right Column: Hero Illustration Card */}
       <div className="hidden lg:flex w-full lg:w-[50%] xl:w-[52%] p-6 sm:p-10 lg:p-8 xl:p-12 items-center justify-center relative">
         <div
-          className="w-full max-w-[698px] h-[816px] max-h-[92vh] rounded-[30px] overflow-hidden relative shadow-2xl bg-neutral-900 flex flex-col justify-end p-10 xl:p-14 border border-neutral-100"
+          className="w-full max-w-[698px] h-[500px] max-h-[70vh] rounded-[30px] overflow-hidden relative shadow-2xl bg-neutral-900 flex flex-col justify-end p-10 xl:p-14"
           style={{ position: 'relative' }}
         >
           <Image

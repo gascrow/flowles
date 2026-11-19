@@ -62,16 +62,16 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
   };
 
   return (
-    <div className="absolute right-6 top-14 z-[99999] w-84 bg-white border border-gray-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in fade-in slide-in-from-right-4 duration-150">
+    <div className="absolute right-6 top-14 z-[99999] w-84 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in fade-in slide-in-from-right-4 duration-150 transition-colors">
       {/* Header */}
-      <div className="p-3.5 border-b border-gray-100 flex items-center justify-between bg-gray-50/80">
+      <div className="p-3.5 border-b border-neutral-100 dark:border-neutral-800 flex items-center justify-between bg-neutral-50/80 dark:bg-neutral-800/60">
         <div className="flex items-center space-x-2">
-          <Sliders size={16} className="text-blue-600" />
-          <span className="text-xs font-bold text-gray-800">Properti Elemen BPMN</span>
+          <Sliders size={16} className="text-blue-600 dark:text-blue-400" />
+          <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200">Properti Elemen BPMN</span>
         </div>
         <button
           onClick={onClose}
-          className="p-1 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-200/60 transition-colors"
+          className="p-1 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-200/60 dark:hover:bg-neutral-700 transition-colors"
         >
           <X size={15} />
         </button>
@@ -80,31 +80,31 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
       {/* Body */}
       <div className="p-4 overflow-y-auto space-y-3.5 text-xs">
         <div>
-          <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">
+          <label className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider block mb-1">
             Element ID & Type
           </label>
-          <div className="flex items-center justify-between bg-gray-100 px-2.5 py-1.5 rounded-lg text-gray-700 font-mono text-[11px]">
+          <div className="flex items-center justify-between bg-neutral-100 dark:bg-neutral-800 px-2.5 py-1.5 rounded-lg text-neutral-700 dark:text-neutral-300 font-mono text-[11px]">
             <span>{element.id}</span>
-            <span className="bg-blue-100 text-blue-700 text-[9px] px-1.5 py-0.5 rounded font-semibold uppercase">
+            <span className="bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[9px] px-1.5 py-0.5 rounded font-semibold uppercase">
               {element.type}
             </span>
           </div>
         </div>
 
         <div>
-          <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1">
+          <label className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider block mb-1">
             Nama Simpul
           </label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-gray-800 outline-none focus:border-blue-500 font-medium"
+            className="w-full px-2.5 py-1.5 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-800 dark:text-neutral-200 bg-white dark:bg-neutral-800 outline-none focus:border-blue-500 font-medium"
           />
         </div>
 
         <div>
-          <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 flex items-center space-x-1">
+          <label className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider mb-1 flex items-center space-x-1">
             <User size={12} />
             <span>Aktor / Pelaksana Tugas</span>
           </label>
@@ -113,12 +113,12 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
             value={actor}
             onChange={(e) => setActor(e.target.value)}
             placeholder="Contoh: Manajer Departemen"
-            className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-gray-800 outline-none focus:border-blue-500"
+            className="w-full px-2.5 py-1.5 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-800 dark:text-neutral-200 bg-white dark:bg-neutral-800 outline-none focus:border-blue-500"
           />
         </div>
 
         <div>
-          <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 flex items-center space-x-1">
+          <label className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider mb-1 flex items-center space-x-1">
             <Clock size={12} />
             <span>Target Durasi / SLA</span>
           </label>
@@ -127,20 +127,20 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
             value={slaDuration}
             onChange={(e) => setSlaDuration(e.target.value)}
             placeholder="Contoh: 1 Hari Kerja"
-            className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-gray-800 outline-none focus:border-blue-500"
+            className="w-full px-2.5 py-1.5 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-800 dark:text-neutral-200 bg-white dark:bg-neutral-800 outline-none focus:border-blue-500"
           />
         </div>
 
         {/* Form Fields Section (Pasca-MVP) */}
-        <div className="pt-2 border-t border-gray-100">
+        <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800">
           <div className="flex items-center justify-between mb-2">
-            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center space-x-1">
+            <label className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider flex items-center space-x-1">
               <FileText size={12} />
               <span>Form Fields (Camunda/User Form)</span>
             </label>
             <button
               onClick={addFormField}
-              className="text-[10px] text-blue-600 font-semibold hover:underline flex items-center space-x-0.5"
+              className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold hover:underline flex items-center space-x-0.5"
             >
               <Plus size={12} />
               <span>Tambah</span>
@@ -149,12 +149,12 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
 
           <div className="space-y-1.5">
             {formFields.length === 0 ? (
-              <p className="text-[11px] text-gray-400 italic">Belum ada kolom form.</p>
+              <p className="text-[11px] text-neutral-400 dark:text-neutral-500 italic">Belum ada kolom form.</p>
             ) : (
               formFields.map((field, idx) => (
                 <div
                   key={field.id}
-                  className="p-2 bg-gray-50 border border-gray-200 rounded-lg space-y-1.5"
+                  className="p-2 bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700 rounded-lg space-y-1.5"
                 >
                   <div className="flex items-center justify-between">
                     <input
@@ -165,16 +165,16 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         updated[idx].label = e.target.value;
                         setFormFields(updated);
                       }}
-                      className="text-xs font-medium text-gray-800 bg-transparent border-b border-gray-300 outline-none w-3/4 pb-0.5"
+                      className="text-xs font-medium text-neutral-800 dark:text-neutral-200 bg-transparent border-b border-neutral-300 dark:border-neutral-600 outline-none w-3/4 pb-0.5"
                     />
                     <button
                       onClick={() => removeFormField(idx)}
-                      className="text-gray-400 hover:text-rose-600 p-0.5"
+                      className="text-neutral-400 hover:text-rose-600 p-0.5"
                     >
                       <Trash2 size={13} />
                     </button>
                   </div>
-                  <div className="flex items-center space-x-2 text-[10px] text-gray-500">
+                  <div className="flex items-center space-x-2 text-[10px] text-neutral-500 dark:text-neutral-400">
                     <select
                       value={field.type}
                       onChange={(e) => {
@@ -182,7 +182,7 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                         updated[idx].type = e.target.value as any;
                         setFormFields(updated);
                       }}
-                      className="bg-white border border-gray-200 rounded px-1.5 py-0.5 outline-none"
+                      className="bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-800 dark:text-neutral-200 rounded px-1.5 py-0.5 outline-none"
                     >
                       <option value="string">Teks</option>
                       <option value="number">Angka / Nominal</option>
@@ -210,12 +210,12 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
       </div>
 
       {/* Footer */}
-      <div className="p-3 border-t border-gray-100 bg-gray-50 flex items-center justify-end space-x-2">
+      <div className="p-3 border-t border-neutral-100 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/60 flex items-center justify-end space-x-2">
         <button
           onClick={handleSave}
-          className="px-3.5 py-1.5 bg-black hover:bg-gray-800 text-white rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-sm"
+          className="px-3.5 py-1.5 bg-neutral-900 dark:bg-white hover:bg-neutral-800 dark:hover:bg-neutral-100 text-white dark:text-neutral-900 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-xs"
         >
-          {savedFeedback ? <Check size={14} className="text-emerald-400" /> : null}
+          {savedFeedback ? <Check size={14} className="text-emerald-500" /> : null}
           <span>{savedFeedback ? 'Tersimpan' : 'Terapkan Properti'}</span>
         </button>
       </div>
