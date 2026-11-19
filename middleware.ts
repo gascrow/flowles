@@ -6,15 +6,9 @@ export function middleware(req: NextRequest) {
   const token = req.cookies.get('flowles_token')?.value;
   const role = req.cookies.get('flowles_role')?.value;
 
-  // 1. Root path: redirect based on auth status
+  // 1. Root path: allow direct access to Landing Page
   if (pathname === '/') {
-    if (token) {
-      if (role === 'admin') {
-        return NextResponse.redirect(new URL('/admin', req.url));
-      }
-      return NextResponse.redirect(new URL('/dashboard', req.url));
-    }
-    return NextResponse.redirect(new URL('/login', req.url));
+    return NextResponse.next();
   }
 
   // 2. Admin routes: require admin role
@@ -66,9 +60,8 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 5. Auth pages (login, register, forgot-password): redirect if already authenticated
+  // 5. Auth pages: redirect if already authenticated (except /login so users can always see login page)
   if (
-    pathname === '/login' ||
     pathname === '/register' ||
     pathname === '/forgot-password'
   ) {

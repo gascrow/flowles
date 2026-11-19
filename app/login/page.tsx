@@ -72,9 +72,9 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-white dark:bg-neutral-950 flex flex-col lg:flex-row items-stretch justify-between relative overflow-x-hidden selection:bg-neutral-900 selection:text-white transition-colors">
+    <div className="min-h-screen px-24 py-8 w-full bg-white dark:bg-neutral-950 flex flex-col lg:flex-row items-stretch justify-between relative overflow-x-hidden selection:bg-neutral-900 selection:text-white transition-colors">
       {/* Left Column: Form & Brand */}
-      <div className="w-full lg:w-[50%] xl:w-[48%] flex flex-col justify-between p-6 sm:p-12 md:p-16 lg:py-14 lg:pl-16 lg:pr-10 z-10">
+      <div className="w-full lg:w-[50%] xl:w-[48%] flex flex-col justify-between p-6 sm:p-12 md:p-16 lg:py-14 lg:pl-16 lg:pr-0 z-10">
         {/* Top: Logo */}
         <div className="mb-8 sm:mb-14">
           <Link href="/" className="inline-flex items-center shrink-0" title="Flowles">
@@ -83,7 +83,7 @@ function LoginForm() {
         </div>
 
         {/* Center: Main Form Content */}
-        <div className="max-w-[480px] w-full my-auto">
+        <div className="max-w-[600px] w-full my-auto">
           {/* Welcome back heading with Theme Toggle placed right next to it */}
           <div className="flex items-center justify-between gap-3 mb-3 sm:mb-4">
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-medium text-black dark:text-white tracking-tight">
