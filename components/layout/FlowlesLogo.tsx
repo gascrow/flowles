@@ -46,7 +46,7 @@ const CSS = `
   --logo-ink: #0a0a0a;
   --logo-sq: #0a0a0a;
   --logo-ic: #ffffff;
-  --logo-shine: #006EC5;
+  --logo-shine: #9a9a9a;
   display: block;
 }
 html.dark .flowles-logo,
@@ -54,7 +54,7 @@ html.dark .flowles-logo,
   --logo-ink: #ffffff;
   --logo-sq: #ffffff;
   --logo-ic: #0a0a0a;
-  --logo-shine: #38bdf8;
+  --logo-shine: #a3a3a3;
 }
 .flowles-logo .st {
   fill: none;
