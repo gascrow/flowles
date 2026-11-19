@@ -14,5 +14,5 @@ export default function RootPage() {
     redirect('/admin');
   }
 
-  redirect('/tools');
+  redirect('/dashboard');
 }

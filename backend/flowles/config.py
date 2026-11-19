@@ -97,9 +97,9 @@ async def import_legacy_config_json():
 ####################################
 
 STATIC_DIR = Path(os.getenv('STATIC_DIR', FLOWLES_DIR / 'static')).resolve()
-STATIC_SOURCE_DIR = FRONTEND_BUILD_DIR / 'static'
+STATIC_SOURCE_DIR = (FRONTEND_BUILD_DIR / 'static').resolve()
 if not STATIC_SOURCE_DIR.is_dir():
-    STATIC_SOURCE_DIR = BASE_DIR / 'static' / 'static'
+    STATIC_SOURCE_DIR = (BASE_DIR / 'static' / 'static').resolve()
 if not STATIC_SOURCE_DIR.is_dir():
     STATIC_SOURCE_DIR = STATIC_DIR
 
@@ -120,36 +120,38 @@ if STATIC_SOURCE_DIR != STATIC_DIR:
             target_path = STATIC_DIR / file_path.relative_to(STATIC_SOURCE_DIR)
             target_path.parent.mkdir(parents=True, exist_ok=True)
             try:
-                shutil.copyfile(file_path, target_path)
+                if file_path.resolve() != target_path.resolve():
+                    shutil.copyfile(file_path, target_path)
             except Exception as e:
                 logging.error(f'An error occurred: {e}')
 
 # LICENSE covers copied Flowles logo/favicon assets.
 # Do not alter, remove, obscure, or replace them except as LICENSE permits:
 # https://docs.openwebui.com/license.
-frontend_favicon = STATIC_SOURCE_DIR / 'favicon.png'
+if STATIC_SOURCE_DIR != STATIC_DIR:
+    frontend_favicon = STATIC_SOURCE_DIR / 'favicon.png'
+    if frontend_favicon.exists():
+        try:
+            if frontend_favicon.resolve() != (STATIC_DIR / 'favicon.png').resolve():
+                shutil.copyfile(frontend_favicon, STATIC_DIR / 'favicon.png')
+        except Exception as e:
+            logging.error(f'An error occurred: {e}')
 
-if frontend_favicon.exists():
-    try:
-        shutil.copyfile(frontend_favicon, STATIC_DIR / 'favicon.png')
-    except Exception as e:
-        logging.error(f'An error occurred: {e}')
+    frontend_splash = STATIC_SOURCE_DIR / 'splash.png'
+    if frontend_splash.exists():
+        try:
+            if frontend_splash.resolve() != (STATIC_DIR / 'splash.png').resolve():
+                shutil.copyfile(frontend_splash, STATIC_DIR / 'splash.png')
+        except Exception as e:
+            logging.error(f'An error occurred: {e}')
 
-frontend_splash = STATIC_SOURCE_DIR / 'splash.png'
-
-if frontend_splash.exists():
-    try:
-        shutil.copyfile(frontend_splash, STATIC_DIR / 'splash.png')
-    except Exception as e:
-        logging.error(f'An error occurred: {e}')
-
-frontend_loader = STATIC_SOURCE_DIR / 'loader.js'
-
-if frontend_loader.exists():
-    try:
-        shutil.copyfile(frontend_loader, STATIC_DIR / 'loader.js')
-    except Exception as e:
-        logging.error(f'An error occurred: {e}')
+    frontend_loader = STATIC_SOURCE_DIR / 'loader.js'
+    if frontend_loader.exists():
+        try:
+            if frontend_loader.resolve() != (STATIC_DIR / 'loader.js').resolve():
+                shutil.copyfile(frontend_loader, STATIC_DIR / 'loader.js')
+        except Exception as e:
+            logging.error(f'An error occurred: {e}')
 
 
 # --- Storage Provider ---

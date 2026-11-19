@@ -59,34 +59,34 @@ export const SimulationModal: React.FC<SimulationModalProps> = ({
   const isGateway = activeElement?.type === 'exclusiveGateway';
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white border border-gray-200 rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[85vh] overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[85vh] overflow-hidden transition-colors">
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between bg-gray-50/80">
+        <div className="px-5 py-3.5 border-b border-neutral-100 dark:border-neutral-800 flex items-center justify-between bg-neutral-50/80 dark:bg-neutral-800/60">
           <div className="flex items-center space-x-2">
-            <Server size={18} className="text-blue-600" />
-            <span className="font-bold text-gray-900 text-sm">
+            <Server size={18} className="text-blue-600 dark:text-blue-400" />
+            <span className="font-bold text-neutral-900 dark:text-white text-sm">
               Simulasi Eksekusi & Deployment Engine (Pasca-MVP)
             </span>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+            className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-5 overflow-y-auto space-y-5 text-xs">
+        <div className="p-5 overflow-y-auto space-y-5 text-xs text-neutral-800 dark:text-neutral-200">
           {/* Simulation Token Player */}
-          <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-3">
+          <div className="bg-neutral-50 dark:bg-neutral-800/40 border border-neutral-200 dark:border-neutral-700 p-4 rounded-xl space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="font-bold text-slate-900 text-sm">
+                <h4 className="font-bold text-neutral-900 dark:text-white text-sm">
                   Token Process Simulation
                 </h4>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
                   Uji alur logika proses langkah-demi-langkah dengan variabel proses.
                 </p>
               </div>
@@ -103,7 +103,7 @@ export const SimulationModal: React.FC<SimulationModalProps> = ({
                 ) : (
                   <button
                     onClick={handleStart}
-                    className="px-3 py-1.5 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-medium flex items-center space-x-1 transition-all"
+                    className="px-3 py-1.5 border border-neutral-300 dark:border-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 rounded-lg font-medium flex items-center space-x-1 transition-all"
                   >
                     <RotateCcw size={13} />
                     <span>Reset</span>
@@ -113,17 +113,17 @@ export const SimulationModal: React.FC<SimulationModalProps> = ({
             </div>
 
             {simulation && (
-              <div className="pt-2 border-t border-slate-200 space-y-3">
-                <div className="flex items-center justify-between bg-white p-3 rounded-lg border border-slate-200">
+              <div className="pt-2 border-t border-neutral-200 dark:border-neutral-700 space-y-3">
+                <div className="flex items-center justify-between bg-white dark:bg-neutral-800 p-3 rounded-lg border border-neutral-200 dark:border-neutral-700">
                   <div>
-                    <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                    <span className="text-[10px] text-neutral-400 dark:text-neutral-500 uppercase font-bold block">
                       Simpul Aktif Saat Ini
                     </span>
-                    <span className="font-bold text-slate-800 text-xs">
+                    <span className="font-bold text-neutral-800 dark:text-neutral-200 text-xs">
                       {activeElement ? `${activeElement.name} (${activeElement.type})` : 'Proses Berakhir'}
                     </span>
                     {activeElement?.actor && (
-                      <span className="text-[11px] text-blue-600 block">
+                      <span className="text-[11px] text-blue-600 dark:text-blue-400 block">
                         Pelaksana: {activeElement.actor}
                       </span>
                     )}

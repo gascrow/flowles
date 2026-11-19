@@ -62,7 +62,7 @@ function LoginForm() {
         return;
       }
 
-      const nextUrl = searchParams.get('next') || data.redirectTo || '/tools';
+      const nextUrl = searchParams.get('next') || data.redirectTo || '/dashboard';
       router.push(nextUrl);
       router.refresh();
     } catch {
@@ -204,7 +204,7 @@ function LoginForm() {
 
         {/* Hero Card Container */}
         <div
-          className="w-full max-w-[698px] h-[816px] max-h-[92vh] rounded-[30px] overflow-hidden relative shadow-2xl bg-neutral-900 flex flex-col justify-end p-10 xl:p-14"
+          className="w-full max-w-[698px] h-[500px] max-h-[70vh] rounded-[30px] overflow-hidden relative shadow-2xl bg-neutral-900 flex flex-col justify-end p-10 xl:p-14"
           style={{ position: 'relative' }}
         >
           {/* Hero Image */}
