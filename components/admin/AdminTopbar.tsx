@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bell, Sun, Moon, LogOut, Wrench, Shield, ChevronDown, Menu as MenuIcon } from 'lucide-react';
 import { AuthUser } from '@/lib/auth/session';
+import { loadCurrentUser } from '@/lib/auth/clientSession';
 import { useTheme } from '@/lib/theme/ThemeContext';
 import { useAdminNav } from './AdminNavContext';
 
@@ -20,14 +21,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({ currentPage = 'Admin' 
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
 
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          setUser(data.user);
-        }
-      })
-      .catch(() => {});
+    loadCurrentUser().then((u) => u && setUser(u));
   }, []);
 
   const handleLogout = async () => {

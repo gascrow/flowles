@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { AuthUser } from '@/lib/auth/session';
+import { loadCurrentUser } from '@/lib/auth/clientSession';
 import { useToast } from '@/components/ui/Toast';
 import {
   DiagramRow,
@@ -85,7 +86,6 @@ interface WorkspaceContextType {
   createTeam: (name: string) => Team | null;
   updateTeam: (id: string, patch: Partial<Team>) => void;
   deleteTeam: (id: string) => boolean;
-  inviteMember: (email: string) => { ok: boolean; error?: string };
   removeMember: (email: string) => void;
   // Folders
   folders: Folder[];
@@ -185,11 +185,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // Load user, then their persisted workspace (no dummy data)
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then(async (res) => {
-        if (!res.ok) return;
-        const data = await res.json();
-        const u: AuthUser | undefined = data?.user;
+    loadCurrentUser()
+      .then(async (u) => {
         if (!u) return;
         setCurrentUser(u);
 
@@ -324,18 +321,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return true;
   };
 
-  const inviteMember = (email: string): { ok: boolean; error?: string } => {
-    const clean = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return { ok: false, error: 'Format email tidak valid.' };
-    if (!activeTeam) return { ok: false, error: 'Tim aktif belum siap.' };
-    if ((activeTeam.members || []).some((m) => m.email.toLowerCase() === clean))
-      return { ok: false, error: 'Email sudah menjadi anggota tim.' };
-    updateTeam(activeTeam.id, {
-      members: [...(activeTeam.members || []), { email: clean, name: clean.split('@')[0], role: 'Member', status: 'invited' }],
-    });
-    return { ok: true };
-  };
-
   const removeMember = (email: string) => {
     if (!activeTeam) return;
     updateTeam(activeTeam.id, { members: (activeTeam.members || []).filter((m) => m.email !== email) });
@@ -402,12 +387,24 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const deleteFolder = (id: string) => {
-    setFolders((prev) => prev.filter((f) => f.id !== id && f.parentId !== id));
-    // Files inside the folder become "unsorted" (not deleted)
-    const moved = processes.filter((p) => p.folderId === id).map((p) => p.id);
-    setProcesses((prev) => prev.map((p) => (p.folderId === id ? { ...p, folderId: null } : p)));
+    // The folder and all its subfolders, at any depth.
+    const doomed = new Set([id]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const f of folders) {
+        if (f.parentId && doomed.has(f.parentId) && !doomed.has(f.id)) {
+          doomed.add(f.id);
+          grew = true;
+        }
+      }
+    }
+    setFolders((prev) => prev.filter((f) => !doomed.has(f.id)));
+    // Files inside become "unsorted" (not deleted)
+    const inDoomed = (p: ProcessItem) => !!p.folderId && doomed.has(p.folderId);
+    const moved = processes.filter(inDoomed).map((p) => p.id);
+    setProcesses((prev) => prev.map((p) => (inDoomed(p) ? { ...p, folderId: null } : p)));
     sync(Promise.all(moved.map((pid) => updateDiagram(pid, { folderId: null }))));
-    if (activeView === `folder:${id}`) setActiveViewState('all');
+    if (activeView.startsWith('folder:') && doomed.has(activeView.slice(7))) setActiveViewState('all');
   };
 
   // ---- Files ----
@@ -503,7 +500,6 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         createTeam,
         updateTeam,
         deleteTeam,
-        inviteMember,
         removeMember,
         folders: folders.filter((f) => f.teamId === activeTeamId),
         createFolder,

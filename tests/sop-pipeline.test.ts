@@ -1,0 +1,47 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseDynamicSopNarrative } from '../lib/ai/dynamicParser';
+import { parseLlmProcessJson } from '../lib/ai/llmOutput';
+
+test('local parser keeps the first word (actor) and turns "Jika ..." into a gateway', () => {
+  const result = parseDynamicSopNarrative(
+    'Karyawan mengajukan cuti. Jika disetujui, HRD mencatat cuti di sistem.'
+  );
+  const tasks = result.elements.filter((e) => e.type === 'userTask');
+  assert.ok(tasks[0].name.startsWith('Karyawan'), `first task was "${tasks[0].name}"`);
+  assert.equal(tasks[0].actor, 'Karyawan');
+  assert.equal(result.elements.filter((e) => e.type === 'exclusiveGateway').length, 1);
+});
+
+test('local parser strips list markers only', () => {
+  const result = parseDynamicSopNarrative('SOP Cuti\n1. Manajer memeriksa pengajuan\n- Staf mengarsipkan dokumen');
+  const names = result.elements.filter((e) => e.type === 'userTask').map((e) => e.name);
+  assert.deepEqual(names, ['Manajer memeriksa pengajuan', 'Staf mengarsipkan dokumen']);
+});
+
+const graph = {
+  processName: 'Cuti',
+  elements: [
+    { id: 'S', type: 'startEvent', name: 'Mulai' },
+    { id: 'T', type: 'userTask', name: 'Ajukan' },
+    { id: 'E', type: 'endEvent', name: 'Selesai' },
+  ],
+  flows: [
+    { id: 'F1', sourceRef: 'S', targetRef: 'T' },
+    { id: 'F2', sourceRef: 'T', targetRef: 'E' },
+  ],
+};
+
+test('LLM output wrapped in ```json fences is accepted', () => {
+  const parsed = parseLlmProcessJson('```json\n' + JSON.stringify(graph) + '\n```');
+  assert.equal(parsed?.elements.length, 3);
+});
+
+test('LLM output with a flow to an unknown element is rejected', () => {
+  const broken = { ...graph, flows: [...graph.flows, { id: 'F3', sourceRef: 'T', targetRef: 'Missing' }] };
+  assert.equal(parseLlmProcessJson(JSON.stringify(broken)), null);
+});
+
+test('LLM output that is not JSON is rejected', () => {
+  assert.equal(parseLlmProcessJson('Maaf, saya tidak bisa.'), null);
+});

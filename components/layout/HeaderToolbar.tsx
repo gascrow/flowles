@@ -23,6 +23,7 @@ import {
   LayoutGrid,
 } from 'lucide-react';
 import { AuthUser } from '@/lib/auth/session';
+import { loadCurrentUser } from '@/lib/auth/clientSession';
 import { useTheme } from '@/lib/theme/ThemeContext';
 
 interface HeaderToolbarProps {
@@ -73,14 +74,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
   const [user, setUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          setUser(data.user);
-        }
-      })
-      .catch(() => {});
+    loadCurrentUser().then((u) => u && setUser(u));
   }, []);
 
   const handleTitleSubmit = () => {
