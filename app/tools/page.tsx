@@ -11,6 +11,7 @@ import { ValidationModal } from '@/components/canvas/ValidationModal';
 import { ViewMode, SOPProcessExtraction, ChatMessage } from '@/lib/types/process';
 import { SampleSOP, parseSopNarrativeToProcess } from '@/lib/mock/sampleSop';
 import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
+import { DiagramFields, createDiagram, getDiagram, updateDiagram } from '@/lib/api/diagrams';
 
 const BpmnCanvas = dynamic(
   () => import('@/components/canvas/BpmnCanvas').then((mod) => mod.BpmnCanvas),
@@ -47,6 +48,19 @@ export default function WorkspacePage() {
   const [isValidationModalOpen, setIsValidationModalOpen] = useState<boolean>(false);
 
   const modelerRef = useRef<any>(null);
+  // Backend diagram being edited (from ?id=); null until the first save of an unsaved session.
+  const diagramIdRef = useRef<string | null>(null);
+
+  // Write to the backend; creates the diagram on first save when the editor was opened without an id.
+  const persistDiagram = async (fields: DiagramFields & { title: string }) => {
+    if (diagramIdRef.current) {
+      await updateDiagram(diagramIdRef.current, fields);
+      return;
+    }
+    const created = await createDiagram({ ...fields, id: crypto.randomUUID(), category: 'Diagram BPMN' });
+    diagramIdRef.current = created.id;
+    window.history.replaceState(null, '', `/tools?id=${encodeURIComponent(created.id)}`);
+  };
 
   // Handle panel resizing via mouse drag
   useEffect(() => {
@@ -95,11 +109,9 @@ export default function WorkspacePage() {
       setActiveProcess(extracted);
       setBpmnXml(xml);
 
-      if (customTitle) {
-        setFileName(customTitle);
-      } else if (extracted.processName && fileName === 'Untitled File') {
-        setFileName(extracted.processName);
-      }
+      const nextTitle =
+        customTitle || (extracted.processName && fileName === 'Untitled File' ? extracted.processName : fileName);
+      setFileName(nextTitle);
 
       const assistantMsg: ChatMessage = {
         id: `msg_${Date.now()}_assistant`,
@@ -111,6 +123,17 @@ export default function WorkspacePage() {
       };
 
       setMessages((prev) => [...prev, assistantMsg]);
+
+      // Auto-save generated diagrams of an existing file so leaving the page does not lose them.
+      if (diagramIdRef.current) {
+        persistDiagram({
+          title: nextTitle,
+          content: narrativeText,
+          xml,
+          process: extracted,
+          elementsCount: extracted.elements.length,
+        }).catch((saveErr) => console.error('Auto-save failed:', saveErr));
+      }
     } catch (err: any) {
       console.error('Extraction error:', err);
       const errorMsg: ChatMessage = {
@@ -137,33 +160,73 @@ export default function WorkspacePage() {
     processSopNarrative(text);
   };
 
-  // Consume a prompt / imported SOP handed over from the dashboard (one-shot)
-  const consumedHandoff = useRef(false);
+  // Load the diagram opened from the dashboard (/tools?id=...). Saved XML wins; otherwise generate from the narrative.
+  const loadedDiagram = useRef(false);
   useEffect(() => {
-    if (consumedHandoff.current) return;
-    consumedHandoff.current = true;
-    try {
-      const text = sessionStorage.getItem('flowles_initial_prompt');
-      const title = sessionStorage.getItem('flowles_initial_title') || undefined;
-      sessionStorage.removeItem('flowles_initial_prompt');
-      sessionStorage.removeItem('flowles_initial_title');
-      if (text && text.trim()) {
+    if (loadedDiagram.current) return;
+    loadedDiagram.current = true;
+    const id = new URLSearchParams(window.location.search).get('id');
+    if (!id) return;
+    diagramIdRef.current = id;
+    getDiagram(id)
+      .then((d) => {
+        setFileName(d.title);
+        setSopDocumentText(d.content || '');
+        if (d.xml) {
+          setBpmnXml(d.xml);
+          setActiveProcess(d.process || null);
+        } else if (d.content && d.content.trim()) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `msg_${Date.now()}_user`,
+              sender: 'user',
+              content: d.content as string,
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            },
+          ]);
+          processSopNarrative(d.content, d.title);
+        }
+      })
+      .catch((err) => {
+        // Unknown/foreign id: work unsaved instead of overwriting; first Save creates a new diagram.
+        diagramIdRef.current = null;
         setMessages((prev) => [
           ...prev,
           {
-            id: `msg_${Date.now()}_user`,
-            sender: 'user',
-            content: text,
+            id: `msg_${Date.now()}_error`,
+            sender: 'assistant',
+            content: `Gagal memuat file: ${err instanceof Error ? err.message : 'Terjadi kesalahan.'}`,
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            status: 'error',
           },
         ]);
-        processSopNarrative(text, title);
-      }
-    } catch {
-      // sessionStorage unavailable
-    }
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Save button: take XML from the modeler so manual canvas edits are kept.
+  const handleSave = async (): Promise<boolean> => {
+    try {
+      let xml = bpmnXml;
+      // Only trust the modeler when it actually shows a diagram; an empty canvas must not overwrite saved XML.
+      const modeler = modelerRef.current;
+      if (modeler && bpmnXml && modeler.get('elementRegistry').getAll().length > 1) {
+        xml = (await modeler.saveXML({ format: true })).xml;
+      }
+      await persistDiagram({
+        title: fileName,
+        content: sopDocumentText,
+        xml,
+        process: activeProcess,
+        elementsCount: activeProcess?.elements.length ?? 0,
+      });
+      return true;
+    } catch (err) {
+      console.error('Save failed:', err);
+      return false;
+    }
+  };
 
   const handleSelectPreset = (preset: SampleSOP) => {
     const userMsg: ChatMessage = {
@@ -247,6 +310,7 @@ export default function WorkspacePage() {
         onOpenValidationModal={() => setIsValidationModalOpen(true)}
         isSwimlane={isSwimlane}
         onToggleSwimlane={handleToggleSwimlane}
+        onSave={handleSave}
       />
 
       {/* 2. Main Workspace Split View */}

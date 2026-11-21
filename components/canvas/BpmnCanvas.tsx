@@ -61,6 +61,10 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
     scale: 0.57,
   });
 
+  // Latest xml prop for the async init: xml may arrive before bpmn-js finishes loading.
+  const latestXmlRef = useRef(xml);
+  latestXmlRef.current = xml;
+
   // Active Tool state: only selection and modeling tools (grab/hand tool removed)
   const [activeTool, setActiveTool] = useState<'space' | 'connect' | 'pointer'>('pointer');
   const activeToolRef = useRef<'space' | 'connect' | 'pointer'>('pointer');
@@ -234,8 +238,8 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
         });
 
         // Import diagram: if xml is provided, import it; otherwise initialize empty process
-        if (xml) {
-          await modeler.importXML(xml);
+        if (latestXmlRef.current) {
+          await importDiagram(modeler, latestXmlRef.current);
         } else {
           await modeler.importXML(EMPTY_BPMN_DIAGRAM);
           try {
