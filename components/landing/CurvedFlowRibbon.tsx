@@ -12,6 +12,11 @@ export const CurvedFlowRibbon: React.FC<CurvedFlowRibbonProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const pathRef = useRef<SVGPathElement>(null);
+  const mainRibbonRef = useRef<SVGPathElement>(null);
+  const innerTrackRef = useRef<SVGPathElement>(null);
+  const dashGuideRef = useRef<SVGPathElement>(null);
+
+  const [isSupportedViewport, setIsSupportedViewport] = useState<boolean>(false);
   const [sliderPos, setSliderPos] = useState<{
     x: number;
     y: number;
@@ -25,16 +30,28 @@ export const CurvedFlowRibbon: React.FC<CurvedFlowRibbonProps> = ({
   });
 
   const SVG_WIDTH = 1200;
-  const SVG_HEIGHT = 4200;
+  const SVG_HEIGHT = 4500;
 
-  // Exact winding flow path matching the Figma screenshot:
-  // Starts top left, sweeps around hero demo, curves out to the right side,
-  // weaves back to the left through feature rows, down to the team section
+  // Kurva bezier berkesinambungan penuh dari Hero (Y:320) meliuk lembut sepanjang halaman hingga mendekati Footer (Y:4500)
   const ribbonCenterPath = `
- m-43 269c493 52-177 298 325 340s853 63 888 225c7 100-35 115-402 165-225 32-412 242-157 438 256 194 1030 166 911 356-243 410 94 500-758 123C2756 1978 2792 2100 796 2569 2873 3053 1196 2348 71 3026
+   M 8 343 C 907 374 61 538 360 606 S 1152 684 1165.888 832.6 C 1174.527 965.06 756.99 988.096 690 1017 C 470 1068 278 1412 598 1588 C 946 1793 1628 1754 1574 2053
   `;
 
+  // Hilangkan curvedflow jika layar kurang dari 1024 x 934
   useEffect(() => {
+    const checkViewport = () => {
+      const eligible = window.innerWidth >= 1024 && window.innerHeight >= 934;
+      setIsSupportedViewport(eligible);
+    };
+
+    checkViewport();
+    window.addEventListener('resize', checkViewport);
+    return () => window.removeEventListener('resize', checkViewport);
+  }, []);
+
+  useEffect(() => {
+    if (!isSupportedViewport) return;
+
     const updatePosition = () => {
       if (!pathRef.current || !containerRef.current) return;
 
@@ -46,41 +63,81 @@ export const CurvedFlowRibbon: React.FC<CurvedFlowRibbonProps> = ({
 
       const windowHeight = window.innerHeight;
       const scrolled = window.scrollY;
-      const maxScroll = Math.max(
-        document.documentElement.scrollHeight - windowHeight,
-        1
-      );
-
-      const progress = Math.min(Math.max(scrolled / maxScroll, 0), 1);
 
       const path = pathRef.current;
       const totalLength = path.getTotalLength();
       if (!totalLength) return;
 
-      const currentLength = progress * totalLength;
-      const point = path.getPointAtLength(currentLength);
-
-      const nextLength = Math.min(currentLength + 4, totalLength);
-      const nextPoint = path.getPointAtLength(nextLength);
-
-      const dx = (nextPoint.x - point.x) * (containerWidth / SVG_WIDTH);
-
-      let newFacingLeft: boolean | undefined = undefined;
-      if (dx < -0.15) {
-        newFacingLeft = true;
-      } else if (dx > 0.15) {
-        newFacingLeft = false;
-      }
-
       const scaleX = containerWidth / SVG_WIDTH;
       const scaleY = containerHeight / SVG_HEIGHT;
 
-      setSliderPos((prev) => ({
-        x: point.x * scaleX,
-        y: point.y * scaleY,
-        facingLeft: newFacingLeft !== undefined ? newFacingLeft : prev.facingLeft,
-        visible: true,
-      }));
+      // Posisi target Y di tengah layar kaca viewport pengguna
+      const targetDocY = scrolled + windowHeight * 0.5;
+      const targetSvgY = targetDocY / scaleY;
+
+      // Awal kurva berada di Y = 320.
+      // Saat pertama kali dimuat di atas (scroll = 0 dan targetSvgY <= 320), kurva belum muncul sama sekali.
+      let currentLength = 0;
+
+      if (targetSvgY > 320) {
+        // Binary search presisi tinggi untuk menemukan titik kurva yang Y-nya persis di tengah layar viewport
+        let low = 0;
+        let high = totalLength;
+        for (let i = 0; i < 14; i++) {
+          const mid = (low + high) / 2;
+          const pt = path.getPointAtLength(mid);
+          if (pt.y < targetSvgY) {
+            low = mid;
+          } else {
+            high = mid;
+          }
+        }
+        currentLength = Math.min((low + high) / 2, totalLength);
+      }
+
+      // Dynamic path drawing: garis hanya terbuat secara otomatis seiring dengan scroll
+      const remainingDashOffset = Math.max(0, totalLength - currentLength);
+
+      if (mainRibbonRef.current) {
+        mainRibbonRef.current.style.strokeDasharray = `${totalLength} ${totalLength}`;
+        mainRibbonRef.current.style.strokeDashoffset = `${remainingDashOffset}`;
+      }
+      if (innerTrackRef.current) {
+        innerTrackRef.current.style.strokeDasharray = `${totalLength} ${totalLength}`;
+        innerTrackRef.current.style.strokeDashoffset = `${remainingDashOffset}`;
+      }
+      if (dashGuideRef.current) {
+        dashGuideRef.current.style.strokeDasharray = `${totalLength} ${totalLength}`;
+        dashGuideRef.current.style.strokeDashoffset = `${remainingDashOffset}`;
+      }
+
+      // Update posisi maskot person-flow: selalu pas di tengah layar dan di ujung garis yang terbuat
+      if (currentLength > 10) {
+        const point = path.getPointAtLength(currentLength);
+        const nextLength = Math.min(currentLength + 6, totalLength);
+        const nextPoint = path.getPointAtLength(nextLength);
+
+        const dx = (nextPoint.x - point.x) * scaleX;
+
+        let newFacingLeft: boolean | undefined = undefined;
+        if (dx < -0.15) {
+          newFacingLeft = true;
+        } else if (dx > 0.15) {
+          newFacingLeft = false;
+        }
+
+        setSliderPos((prev) => ({
+          x: point.x * scaleX,
+          y: point.y * scaleY, // selalu tepat di tengah layar saat discroll
+          facingLeft: newFacingLeft !== undefined ? newFacingLeft : prev.facingLeft,
+          visible: true,
+        }));
+      } else {
+        setSliderPos((prev) => ({
+          ...prev,
+          visible: false,
+        }));
+      }
     };
 
     window.addEventListener('scroll', updatePosition, { passive: true });
@@ -88,7 +145,7 @@ export const CurvedFlowRibbon: React.FC<CurvedFlowRibbonProps> = ({
     updatePosition();
 
     const t1 = setTimeout(updatePosition, 100);
-    const t2 = setTimeout(updatePosition, 500);
+    const t2 = setTimeout(updatePosition, 400);
 
     return () => {
       window.removeEventListener('scroll', updatePosition);
@@ -96,81 +153,105 @@ export const CurvedFlowRibbon: React.FC<CurvedFlowRibbonProps> = ({
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, []);
+  }, [isSupportedViewport]);
+
+  // Jika dimensi kurang dari 1024x934, hilangkan/jangan render curvedflow
+  if (!isSupportedViewport) {
+    return null;
+  }
 
   return (
-    <div
-      ref={containerRef}
-      className="absolute inset-0 w-full h-full pointer-events-none overflow-hidden z-0"
-      aria-hidden="true"
-    >
-      <svg
-        viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
-        preserveAspectRatio="none"
-        className="w-full h-full absolute inset-0"
+    <>
+      <style>{`
+        @media (max-width: 1023px), (max-height: 933px) {
+          .curved-flow-ribbon-container {
+            display: none !important;
+          }
+        }
+      `}</style>
+      <div
+        ref={containerRef}
+        className="curved-flow-ribbon-container absolute inset-0 w-full h-full pointer-events-none overflow-hidden z-0"
+        aria-hidden="true"
       >
-        {/* Thick black flowing ribbon matching Figma design */}
-        <path
-          d={ribbonCenterPath}
-          fill="none"
-          stroke="#000000"
-          strokeWidth="74"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="opacity-95"
-        />
-
-        {/* Inner track highlight for depth */}
-        <path
-          d={ribbonCenterPath}
-          fill="none"
-          stroke="#262626"
-          strokeWidth="24"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="opacity-60"
-        />
-
-        {/* Center fine guide line for calculating point */}
-        <path
-          ref={pathRef}
-          d={ribbonCenterPath}
-          fill="none"
-          stroke="#ffffff"
-          strokeWidth="2"
-          strokeDasharray="8 12"
-          strokeOpacity="0.4"
-        />
-      </svg>
-
-      {/* Animated Gliding Mascot (person-flow.png) */}
-      {sliderPos.visible && (
-        <div
-          className="absolute z-20 will-change-transform pointer-events-none select-none"
-          style={{
-            transform: `translate3d(${sliderPos.x}px, ${sliderPos.y}px, 0) translate(-50%, -75%)`,
-            left: 0,
-            top: 0,
-          }}
+        <svg
+          viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
+          preserveAspectRatio="none"
+          className="w-full h-full absolute inset-0"
         >
-          {/* Mulus flip horizontal saja sesuai hadapnya, badan tetap tegak tanpa flip vertikal */}
+          {/* Path acuan tersembunyi untuk kalkulasi getPointAtLength */}
+          <path
+            ref={pathRef}
+            d={ribbonCenterPath}
+            fill="none"
+            stroke="none"
+          />
+
+          {/* 1. Pita Hitam Utama Tebal (Dynamic Scroll-Drawn) */}
+          <path
+            ref={mainRibbonRef}
+            d={ribbonCenterPath}
+            fill="none"
+            stroke="#000000"
+            strokeWidth="74"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="opacity-95 will-change-[stroke-dashoffset]"
+          />
+
+          {/* 2. Track Highlight Dalam untuk Kedalaman Dimensi (Dynamic Scroll-Drawn) */}
+          <path
+            ref={innerTrackRef}
+            d={ribbonCenterPath}
+            fill="none"
+            stroke="#262626"
+            strokeWidth="24"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="opacity-60 will-change-[stroke-dashoffset]"
+          />
+
+          {/* 3. Garis Penuntun Tengah Berkilau (Dynamic Scroll-Drawn) */}
+          <path
+            ref={dashGuideRef}
+            d={ribbonCenterPath}
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="2"
+            strokeOpacity="0.4"
+            className="will-change-[stroke-dashoffset]"
+          />
+        </svg>
+
+        {/* Animated Gliding Mascot (person-flow.png) - Selalu di tengah layar saat discroll */}
+        {sliderPos.visible && (
           <div
-            className="transition-transform duration-300 ease-out will-change-transform flex items-center justify-center"
+            className="absolute z-20 will-change-transform pointer-events-none select-none transition-opacity duration-300"
             style={{
-              transform: `scaleX(${sliderPos.facingLeft ? -1 : 1})`,
+              transform: `translate3d(${sliderPos.x}px, ${sliderPos.y}px, 0) translate(-50%, -75%)`,
+              left: 0,
+              top: 0,
             }}
           >
-            <Image
-              src={pngSrc}
-              alt="Person Flow Mascot"
-              width={200}
-              height={200}
-              className="w-30 h-30 sm:w-40 sm:h-40 object-contain drop-shadow-2xl select-none pointer-events-none"
-              priority
-            />
+            {/* Mulus flip horizontal saja sesuai arah liukan kurva */}
+            <div
+              className="transition-transform duration-300 ease-out will-change-transform flex items-center justify-center"
+              style={{
+                transform: `scaleX(${sliderPos.facingLeft ? -1 : 1})`,
+              }}
+            >
+              <Image
+                src={pngSrc}
+                alt="Person Flow Mascot"
+                width={200}
+                height={200}
+                className="w-32 h-32 sm:w-40 sm:h-40 object-contain drop-shadow-2xl select-none pointer-events-none"
+                priority
+              />
+            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 };

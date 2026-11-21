@@ -650,7 +650,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
                   Belum ada diagram alur proses
                 </h3>
                 <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 max-w-sm leading-relaxed">
-                  Tulis prosedur SOP Anda di panel kiri atau minta asisten SOP AI untuk mengekstrak alur proses secara otomatis.
+                  Tulis prosedur SOP Anda di panel kiri atau minta asisten Flowles AI untuk mengekstrak alur proses secara otomatis.
                 </p>
               </div>
             </div>
@@ -658,7 +658,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
             <div className="pt-6 mt-4 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-xs">
               <span className="text-neutral-400 dark:text-neutral-500">Klik untuk mulai generate</span>
               <span className="inline-flex items-center space-x-1 font-medium text-neutral-900 dark:text-white group-hover:translate-x-0.5 transition-transform">
-                <span>Buka SOP AI</span>
+                <span>Buka Flowles AI</span>
                 <ArrowRight size={13} />
               </span>
             </div>

@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
 import { Code2, Palette, ShieldCheck, Sparkles, Terminal, Cpu } from 'lucide-react';
 
 export const TeamSection: React.FC = () => {
@@ -40,22 +39,100 @@ export const TeamSection: React.FC = () => {
 
   return (
     <section id="team" className="py-24 sm:py-32 relative z-10 bg-white overflow-hidden">
-      {/* Background Grid Team SVG di paling atas section */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[1440px] pointer-events-none select-none -z-10 flex justify-center opacity-40">
-        <Image
-          src="/image/grid-team.svg"
-          alt="Team Grid Background"
-          width={3000}
-          height={1000}
-          className="w-full h-auto object-contain object-top"
-          priority
-        />
+      {/* Background Grid Team SVG Patah Editable (Memenuhi 100% Layar dari Ujung Kiri ke Kanan Tanpa Margin) */}
+      <div className="absolute inset-x-0 top-0 w-full h-[650px] pointer-events-none select-none -z-10 overflow-hidden">
+        <svg
+          className="w-full h-full"
+          xmlns="http://www.w3.org/2000/svg"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            {/* Linear Gradient untuk garis-garis kisi vertikal (fade out ke bawah) */}
+            <linearGradient id="grid-vertical-fade" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#000000" stopOpacity="0.28" />
+              <stop offset="60%" stopColor="#000000" stopOpacity="0.08" />
+              <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+            </linearGradient>
+
+            {/* Pattern Grid Patah untuk mengisi seluruh lebar layar secara fleksibel */}
+            <pattern
+              id="team-broken-grid"
+              width="140"
+              height="180"
+              patternUnits="userSpaceOnUse"
+            >
+              {/* Garis vertikal dengan style garis patah arsitektural */}
+              <line
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="180"
+                stroke="url(#grid-vertical-fade)"
+                strokeWidth="1.2"
+                strokeDasharray="6 4"
+              />
+              {/* Garis horizontal patah */}
+              <line
+                x1="0"
+                y1="0"
+                x2="140"
+                y2="0"
+                stroke="#000000"
+                strokeOpacity="0.18"
+                strokeWidth="1"
+                strokeDasharray="8 6"
+              />
+              {/* Titik potong arsitektur (cross hair / plus patah) */}
+              <path
+                d="M -4 0 L 4 0 M 0 -4 L 0 4"
+                stroke="#000000"
+                strokeOpacity="0.35"
+                strokeWidth="1.5"
+              />
+            </pattern>
+          </defs>
+
+          {/* Lapisan background pattern patah yang mengisi 100% lebar viewport */}
+          <rect width="100%" height="100%" fill="url(#team-broken-grid)" />
+
+          {/* Garis-garis aksen horizontal utama yang membentang tanpa batas dari tepi 0 ke 100% */}
+          <line
+            x1="0"
+            y1="90"
+            x2="100%"
+            y2="90"
+            stroke="#000000"
+            strokeOpacity="0.22"
+            strokeWidth="1.2"
+            strokeDasharray="10 6"
+          />
+          <line
+            x1="0"
+            y1="270"
+            x2="100%"
+            y2="270"
+            stroke="#000000"
+            strokeOpacity="0.18"
+            strokeWidth="1"
+            strokeDasharray="12 8"
+          />
+          <line
+            x1="0"
+            y1="450"
+            x2="100%"
+            y2="450"
+            stroke="#000000"
+            strokeOpacity="0.12"
+            strokeWidth="1"
+            strokeDasharray="6 6"
+          />
+        </svg>
       </div>
       <div className="max-w-7xl mx-auto relative z-10 px-4 sm:px-6 lg:px-8 pt-20">
         {/* Top Decorative Line & Centered Title */}
         <div className="text-center max-w-2xl mx-auto flex flex-col items-center">
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-neutral-950">
-            Kenal Tim Flowles
+            Dibalik Flowles
           </h2>
           <p className="mt-3 text-base text-neutral-600">
             Para inovator di balik mesin konversi SOP ke BPMN 2.0 tercepat dan terandal.

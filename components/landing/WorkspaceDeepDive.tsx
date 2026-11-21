@@ -7,17 +7,6 @@ export const WorkspaceDeepDive: React.FC = () => {
   return (
     <section className="py-24 sm:py-32 relative z-10 bg-white overflow-hidden">
       {/* Background Anime / Manga Style Line Art Profile on Left (Matching Figma slice_3) */}
-      <div className="absolute left-0 top-1/2 -translate-y-1/2 w-72 sm:w-96 h-96 opacity-[0.14] pointer-events-none select-none -translate-x-12">
-        <svg viewBox="0 0 300 400" className="w-full h-full text-neutral-900" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          {/* Manga character profile line art */}
-          <path d="M 50 180 C 70 120, 120 70, 200 60 C 230 65, 260 90, 240 130 C 220 160, 250 180, 260 210 C 265 240, 240 270, 210 290 C 180 300, 150 340, 110 370" />
-          <path d="M 120 80 C 130 110, 150 140, 180 150" />
-          <path d="M 180 160 C 200 170, 220 180, 240 200" />
-          <path d="M 215 190 Q 225 185 235 195" />
-          <path d="M 230 220 Q 225 235 210 240" />
-          <path d="M 190 260 Q 210 265 200 275" />
-        </svg>
-      </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto">
