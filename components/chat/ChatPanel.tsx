@@ -3,7 +3,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChatMessage, SOPProcessExtraction } from '@/lib/types/process';
 import { STARTER_SOPS, ORG_LABEL, useOrgType } from '@/lib/persona';
-import { Send, Plus, Sparkles, CheckCircle2, RefreshCw, Upload, Loader2 } from 'lucide-react';
+import { useReferenceSop } from '@/lib/discover/selection';
+import { searchReferenceSops } from '@/lib/discover/library';
+import { Send, Plus, Sparkles, CheckCircle2, RefreshCw, Upload, Loader2, BookOpen, X, Search } from 'lucide-react';
 
 interface ChatPanelProps {
   messages: ChatMessage[];
@@ -28,6 +30,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [draftAnswers, setDraftAnswers] = useState<Record<string, string>>({});
   const { orgType } = useOrgType();
   const starters = STARTER_SOPS[orgType || 'pemerintah'];
+  const { reference, setReference } = useReferenceSop();
+  const [refOpen, setRefOpen] = useState(false);
+  const [refQuery, setRefQuery] = useState('');
+  const refHits = searchReferenceSops(refQuery, orgType).slice(0, 6);
   const openQuestions = (activeProcess?.clarifications || []).filter((q) => !q.answer);
   const [uploadError, setUploadError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
@@ -330,6 +336,65 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                 <span>{isUploading ? 'Membaca berkas...' : 'Unggah SOP'}</span>
                 {!isUploading && <span className="text-[10px] text-neutral-400 font-normal">PDF · DOCX · TXT</span>}
               </button>
+              {/* Reference SOP from the Discover library: the AI follows its structure and job titles */}
+              <div className="relative">
+                {reference ? (
+                  <span className="h-8 pl-2.5 pr-1 rounded-full border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-[11px] font-medium text-blue-800 dark:text-blue-200 inline-flex items-center gap-1 max-w-[170px]">
+                    <button onClick={() => setRefOpen((v) => !v)} className="inline-flex items-center gap-1 min-w-0" title={`Referensi: ${reference.title}`}>
+                      <BookOpen size={12} className="shrink-0" />
+                      <span className="truncate">{reference.title}</span>
+                    </button>
+                    <button onClick={() => setReference(null)} className="p-1 rounded-full hover:bg-blue-100 dark:hover:bg-blue-900/50" aria-label="Lepas referensi">
+                      <X size={11} />
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setRefOpen((v) => !v)}
+                    className="h-8 px-3 rounded-full border border-neutral-300 dark:border-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-700 text-xs font-medium text-neutral-900 dark:text-white inline-flex items-center gap-1.5"
+                    title="Pilih SOP referensi agar AI mengikuti struktur dan nama jabatan SOP sejenis"
+                  >
+                    <BookOpen size={13} />
+                    <span>Referensi</span>
+                  </button>
+                )}
+                {refOpen && (
+                  <div className="absolute bottom-full left-0 mb-2 w-72 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-xl p-2.5 z-50 text-xs">
+                    <div className="flex items-center justify-between px-1 mb-2">
+                      <span className="font-semibold text-neutral-900 dark:text-white">SOP referensi</span>
+                      <button onClick={() => setRefOpen(false)} className="text-neutral-400 hover:text-neutral-700" aria-label="Tutup"><X size={13} /></button>
+                    </div>
+                    <label className="relative block mb-2">
+                      <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-400" />
+                      <input
+                        autoFocus
+                        value={refQuery}
+                        onChange={(e) => setRefQuery(e.target.value)}
+                        placeholder="Cari kata kunci..."
+                        className="w-full h-8 pl-7 pr-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-transparent outline-none focus:border-neutral-400 text-[11px]"
+                      />
+                    </label>
+                    <div className="max-h-56 overflow-y-auto space-y-1">
+                      {refHits.length === 0 && <p className="text-[11px] text-neutral-500 px-1 py-2">Tidak ada yang cocok.</p>}
+                      {refHits.map(({ sop }) => (
+                        <button
+                          key={sop.id}
+                          onClick={() => {
+                            setReference(sop.id);
+                            setRefOpen(false);
+                          }}
+                          className={`w-full text-left rounded-lg px-2 py-1.5 hover:bg-neutral-50 dark:hover:bg-neutral-800 ${reference?.id === sop.id ? 'bg-blue-50 dark:bg-blue-950/40' : ''}`}
+                        >
+                          <span className="block text-[11px] font-medium text-neutral-900 dark:text-white">{sop.title}</span>
+                          <span className="block text-[10px] text-neutral-500">{sop.sector} · {sop.orgType === 'pemerintah' ? 'Pemerintah' : 'Perusahaan'}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[10px] text-neutral-400 px-1 pt-2">AI mengikuti gaya referensi; isi langkah tetap dari SOP Anda.</p>
+                  </div>
+                )}
+              </div>
               {uploadError && <span className="text-rose-600 text-[11px] truncate" title={uploadError}>{uploadError}</span>}
             </div>
 

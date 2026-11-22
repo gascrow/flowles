@@ -122,7 +122,7 @@ export function roots(word: string): Set<string> {
   return stems;
 }
 
-function wordsMatch(a: string, b: string): boolean {
+export function wordsMatch(a: string, b: string): boolean {
   if (a === b) return true;
   const ra = roots(a);
   const rb = roots(b);

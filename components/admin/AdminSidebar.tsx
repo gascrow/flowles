@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   Users,
   Settings,
+  Cpu,
   Menu,
   Wrench,
   LogOut,
@@ -35,6 +36,12 @@ export const AdminSidebar: React.FC = () => {
       href: '/admin/users',
       icon: Users,
       active: pathname.startsWith('/admin/users'),
+    },
+    {
+      label: 'Koneksi AI',
+      href: '/admin/ai',
+      icon: Cpu,
+      active: pathname.startsWith('/admin/ai'),
     },
     {
       label: 'Settings',

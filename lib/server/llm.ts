@@ -7,15 +7,7 @@ import { recordAiEvent } from './aiEvents';
 const LLM_TIMEOUT_MS = Number(process.env.FLOWLESS_LLM_TIMEOUT_MS) || 180000;
 /** Set FLOWLESS_LLM_JSON_SCHEMA=false for a provider that rejects `response_format: json_schema`. */
 const USE_JSON_SCHEMA = (process.env.FLOWLESS_LLM_JSON_SCHEMA || 'true').toLowerCase() !== 'false';
-/**
- * Comma-separated backup models, tried in order when the main model is out of quota, busy or
- * failing (e.g. `models/gemini-3-flash-preview,models/gemini-3.5-flash-lite`). Keeps a live demo
- * working when a free-tier daily quota runs out.
- */
-const FALLBACK_MODELS = (process.env.FLOWLESS_FALLBACK_MODELS || '')
-  .split(',')
-  .map((m) => m.trim())
-  .filter(Boolean);
+
 
 type Attempt = { kind: 'ok'; content: string } | { kind: 'busy' | 'exhausted' | 'failed'; detail: string };
 
@@ -38,7 +30,8 @@ export async function createFlowlessLlm(
 ): Promise<{ call: LlmCall; modelId: string; usedModel: () => string } | null> {
   const schema = options.schema || (PROCESS_JSON_SCHEMA as unknown as Record<string, unknown>);
   const schemaName = options.schemaName || 'process';
-  const { baseUrl, apiToken, modelId } = await readFlowlessConfig();
+  // Backup models come from Admin > Koneksi AI, or FLOWLESS_FALLBACK_MODELS (comma-separated).
+  const { baseUrl, apiToken, modelId, fallbackModels: FALLBACK_MODELS } = await readFlowlessConfig();
   if (!baseUrl || !apiToken || !modelId) return null;
   const base = baseUrl.replace(/\/$/, '');
   const models = [modelId, ...FALLBACK_MODELS.filter((m) => m !== modelId)];

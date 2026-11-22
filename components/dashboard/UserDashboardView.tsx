@@ -37,6 +37,7 @@ import {
 } from '@/components/dashboard/WorkspaceContext';
 import { useUserNav } from '@/components/dashboard/UserNavContext';
 import { useFileActions, useBuiltinPresets } from '@/components/dashboard/FileActions';
+import { DiscoverSopPanel } from '@/components/discover/DiscoverSopPanel';
 import { UserAvatar } from '@/components/dashboard/UserSidebar';
 import { useToast } from '@/components/ui/Toast';
 
@@ -62,7 +63,7 @@ function recencyGroup(ts: number): string {
 export function UserDashboardView() {
   const toast = useToast();
   const { toggleMobileSidebar } = useUserNav();
-  const { newBlankFile, importSop, openAiDialog, openFile } = useFileActions();
+  const { newBlankFile, importSop, openAiDialog, openFile, createFromText } = useFileActions();
   const builtinPresets = useBuiltinPresets();
   const {
     currentUser,
@@ -283,7 +284,7 @@ export function UserDashboardView() {
   const VIEW_TITLE: Record<string, string> = {
     archive: 'Archive',
     trash: 'Trash',
-    presets: 'AI Presets',
+    presets: 'Discover SOP & Preset',
     styles: 'Custom Styles',
     models: 'Models',
   };
@@ -713,7 +714,7 @@ export function UserDashboardView() {
     { label: 'Buat Diagram BPMN', icon: Shapes, onClick: newBlankFile },
     { label: 'Generate an AI Diagram', icon: Sparkles, onClick: () => openAiDialog() },
     { label: 'Impor Dokumen SOP', icon: FileUp, onClick: importSop },
-    { label: 'Gunakan AI Preset', icon: Wand2, onClick: () => setActiveView('presets') },
+    { label: 'Discover SOP & Preset', icon: Wand2, onClick: () => setActiveView('presets') },
   ];
 
   return (
@@ -918,7 +919,17 @@ export function UserDashboardView() {
         )}
 
         {activeView === 'presets' && (
-          <div className="px-4 sm:px-8 py-4 space-y-6 max-w-5xl">
+          <div className="px-4 sm:px-8 py-4 space-y-8 max-w-6xl">
+            <DiscoverSopPanel onStartFrom={(sop) => createFromText(sop.title, sop.text)} />
+
+            <div className="border-t border-neutral-200 dark:border-neutral-800 pt-6">
+              <h2 className="text-base font-semibold text-neutral-900 dark:text-white flex items-center gap-2">
+                <Sparkles size={16} /> Preset
+              </h2>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+                Prompt singkat untuk membuat diagram dengan AI. Simpan preset Anda sendiri untuk proses yang sering dibuat.
+              </p>
+            </div>
             <form
               onSubmit={(e) => {
                 e.preventDefault();

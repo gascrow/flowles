@@ -4,6 +4,7 @@ import { extractWithSelfRepair } from '@/lib/ai/repair';
 import { prepareProcess } from '@/lib/bpmn/executable';
 import { createFlowlessLlm } from '@/lib/server/llm';
 import { analyzeProcess } from '@/lib/validation/quality';
+import { findReferenceSop } from '@/lib/discover/library';
 import { requireUser } from '@/lib/auth/session';
 
 export const maxDuration = 300;
@@ -17,6 +18,9 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { narrative } = body;
     const orgType = body.orgType === 'pemerintah' || body.orgType === 'perusahaan' ? body.orgType : undefined;
+    // Optional reference SOP from the Discover library (only known ids, never free text from the client).
+    const ref = findReferenceSop(body.referenceId);
+    const reference = ref ? { title: ref.title, text: ref.text } : undefined;
 
     if (!narrative || typeof narrative !== 'string') {
       return NextResponse.json(
@@ -27,7 +31,7 @@ export async function POST(req: NextRequest) {
 
     const llm = await createFlowlessLlm();
     if (llm) {
-      const result = await extractWithSelfRepair(narrative, llm.call, { maxRepairs: 2, orgType });
+      const result = await extractWithSelfRepair(narrative, llm.call, { maxRepairs: 2, orgType, reference });
       if (result.process) {
         const processData = prepareProcess({ ...result.process, sopNarrative: narrative });
         return NextResponse.json({
@@ -42,6 +46,7 @@ export async function POST(req: NextRequest) {
             scoreAfter: result.scoreAfter,
           },
           quality: analyzeProcess(processData),
+          reference: ref ? { id: ref.id, title: ref.title } : undefined,
         });
       }
       console.warn('LLM output was not a valid process graph after repair, falling back to local parser.');

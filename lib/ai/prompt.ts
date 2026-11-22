@@ -3,14 +3,27 @@
  * (https://bpmn.id/docs/referensi/kesalahan-umum-bpmn and the gateway naming rules), written so a
  * smaller on-premise model can follow them too.
  */
-export function buildExtractionPrompt(narrative: string, orgType?: 'pemerintah' | 'perusahaan'): string {
+export function buildExtractionPrompt(
+  narrative: string,
+  orgType?: 'pemerintah' | 'perusahaan',
+  reference?: { title: string; text: string }
+): string {
+  const referenceBlock = reference
+    ? `\nSOP REFERENSI (contoh SOP sejenis: "${reference.title}")
+Gunakan sebagai acuan GAYA saja: cara memecah langkah, pola keputusan, penamaan, dan nama jabatan/peran.
+JANGAN menyalin langkah, pelaksana, atau batas waktu dari referensi bila tidak ada di SOP pengguna.
+Semua elemen dan sourceText tetap harus berasal dari SOP pengguna di bagian "SOP" di bawah.
+"""
+${reference.text.slice(0, 4000)}
+"""\n`
+    : '';
   const context =
     orgType === 'pemerintah'
       ? `\nKONTEKS: SOP instansi pemerintah (SOP Administrasi Pemerintahan, PermenPAN-RB). Gunakan nama jabatan resmi sebagai actor (misalnya Pemohon, Petugas Loket, Kepala Seksi, Kepala Bidang, Kepala Dinas) dan istilah layanan publik.\n`
       : orgType === 'perusahaan'
         ? `\nKONTEKS: SOP perusahaan/organisasi. Gunakan peran atau divisi sebagai actor (misalnya Staf, Manajer Divisi, Finance, HRD, Procurement, Sistem).\n`
         : '';
-  return `Anda adalah Business Process Analyst ahli BPMN 2.0 (ISO/IEC 19510).${context}
+  return `Anda adalah Business Process Analyst ahli BPMN 2.0 (ISO/IEC 19510).${context}${referenceBlock}
 Ubah SOP berikut menjadi JSON proses BPMN 2.0 yang benar dan dapat dieksekusi oleh BPMS.
 Kembalikan HANYA JSON murni, tanpa markdown dan tanpa penjelasan.
 

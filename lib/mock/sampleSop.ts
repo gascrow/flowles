@@ -17,11 +17,14 @@ export interface GenerationQualityInfo {
   quality?: { score: number; errors: number; warnings: number; infos: number; coverage?: { steps: number; covered: number; percent: number } };
   /** Open clarification questions from the AI. */
   questions?: number;
+  /** Reference SOP the AI followed, if any. */
+  reference?: { id: string; title: string };
 }
 
 export async function parseSopNarrativeToProcess(
   text: string,
-  orgType?: 'pemerintah' | 'perusahaan' | null
+  orgType?: 'pemerintah' | 'perusahaan' | null,
+  referenceId?: string | null
 ): Promise<{ processData: SOPProcessExtraction; engine: string } & GenerationQualityInfo> {
   try {
     // Attempt to invoke Next.js API route
@@ -29,7 +32,7 @@ export async function parseSopNarrativeToProcess(
       const res = await fetch('/api/generate-bpmn', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ narrative: text, orgType: orgType || undefined }),
+        body: JSON.stringify({ narrative: text, orgType: orgType || undefined, referenceId: referenceId || undefined }),
       });
 
       if (res.ok) {
@@ -40,6 +43,7 @@ export async function parseSopNarrativeToProcess(
             engine: json.engine || 'Dynamic AI Engine',
             selfRepair: json.selfRepair,
             quality: json.quality,
+            reference: json.reference,
           };
         }
       }

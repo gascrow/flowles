@@ -188,9 +188,10 @@ export default function AdminSettingsPage() {
         <div className="rounded-[24px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 sm:p-6 lg:p-7 shadow-xs">
           {source === 'env' && (
             <div className="mb-4 rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs text-amber-900 dark:text-amber-100 leading-relaxed">
-              Konfigurasi sedang dibaca dari berkas <span className="font-mono">.env</span> (FLOWLESS_API_TOKEN dan
-              FLOWLESS_MODEL_ID). Nilai di <span className="font-mono">.env</span> selalu didahulukan, jadi perubahan
-              yang disimpan di sini baru berlaku setelah kedua nilai itu dikosongkan dan server dijalankan ulang.
+              Token backend sedang dibaca dari berkas <span className="font-mono">.env</span> (FLOWLESS_API_TOKEN) dan
+              didahulukan atas isian di sini. Untuk memilih model utama dan cadangan, gunakan halaman{' '}
+              <a href="/admin/ai" className="underline font-medium">Koneksi AI</a>; pilihan di sana didahulukan atas
+              FLOWLESS_MODEL_ID.
             </div>
           )}
           <form onSubmit={handleSave} className="space-y-4 sm:space-y-5">

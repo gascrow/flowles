@@ -87,7 +87,7 @@ export function buildAdminNotifications(input: {
         latest.kind === 'unavailable'
           ? `Pengguna mendapat parser lokal tanpa AI${count > 1 ? ` (${count} kali)` : ''}. Tambah kuota atau isi FLOWLESS_FALLBACK_MODELS.`
           : `${latest.detail}${count > 1 ? ` (${count} kali)` : ''}`,
-      href: '/admin/settings',
+      href: '/admin/ai',
       at: latest.at,
     });
   }

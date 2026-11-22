@@ -100,6 +100,25 @@ Loop ini hanya aktif bila model AI dikonfigurasi (`FLOWLESS_MODEL_ID` atau penga
 - **Cakupan SOP**: persentase kalimat langkah SOP yang tergambar di diagram, tampil di panel Docs, chat, dan modal kualitas. Kalimat yang belum tergambar menjadi temuan `sop-sentence-not-modeled` untuk AI; elemen yang tidak ada di SOP ditandai sebagai asumsi AI (`element-not-in-sop`).
 - **AI bertanya balik**: bila SOP tidak menjelaskan hal penting (jalur penolakan, pelaksana, batas waktu), AI membuat asumsi, mengosongkan `sourceText` elemen itu, dan mengajukan maksimal 3 pertanyaan dengan pilihan jawaban di panel chat. Jawaban dikirim ke `POST /api/refine-bpmn` (`lib/ai/refine.ts`): diagram diperbarui, dan jawabannya ditambahkan ke SOP sebagai baris "Klarifikasi: … Jawaban: …" sehingga elemen baru tetap terlacak.
 
+### Koneksi AI (admin): cloud dan on-premise
+
+Halaman **Admin → Koneksi AI** (`app/admin/ai`) mengatur semua sumber model tanpa menyentuh `.env`:
+
+- **Cloud**: penyedia (Google Gemini, OpenAI, atau OpenAI-compatible lain), API key, aktif/nonaktif. Key disimpan di backend dan tidak pernah dikirim kembali ke browser (hanya 4 karakter terakhir).
+- **On-premise**: alamat server Ollama, aktif/nonaktif, dan daftar model yang terpasang.
+- **Model yang dipakai**: model utama dan hingga 5 model cadangan berurutan, dengan tombol **Tes** per model (waktu respons atau alasan gagal).
+
+Pilihan model dari halaman ini disimpan di `.data/flowless-models.json` dan didahulukan atas `FLOWLESS_MODEL_ID` / `FLOWLESS_FALLBACK_MODELS`; nilai di `.env` menjadi nilai awal. Token backend tetap dari `FLOWLESS_API_TOKEN`.
+
+Lonceng notifikasi admin menampilkan akun yang menunggu persetujuan, model yang belum dikonfigurasi, serta kejadian AI (kuota habis, model cadangan dipakai, semua model gagal) sejak server dijalankan.
+
+### Discover SOP & Preset
+
+Halaman **Discover SOP & Preset** di dashboard (`lib/discover/`, `components/discover/`) berisi pustaka SOP contoh (fiktif) untuk instansi pemerintah dan perusahaan yang bisa dicari dengan kata kunci (pencarian memahami imbuhan bahasa Indonesia). Dua aksi:
+
+- **Pakai sebagai titik awal**: membuat file dari SOP contoh dan langsung membuat diagramnya.
+- **Jadikan referensi**: saat menerjemahkan SOP pengguna, AI mengikuti gaya SOP referensi (pemecahan langkah, pola keputusan, nama jabatan/peran) tanpa menyalin isinya. Referensi aktif juga bisa dipilih atau dilepas dari tombol **Referensi** di panel chat user tools. Server hanya menerima id dari pustaka, bukan teks bebas dari browser.
+
 ### Model AI on-premise (Ollama)
 
 Flowles bisa berjalan sepenuhnya di mesin sendiri tanpa API publik. Backend otomatis mendeteksi Ollama di `localhost:11434`.

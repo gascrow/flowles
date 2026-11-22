@@ -52,9 +52,13 @@ function isBetter(a: QualityReport, b: QualityReport): boolean {
 export async function extractWithSelfRepair(
   narrative: string,
   llm: LlmCall,
-  options: { maxRepairs?: number; orgType?: 'pemerintah' | 'perusahaan' } = {}
+  options: {
+    maxRepairs?: number;
+    orgType?: 'pemerintah' | 'perusahaan';
+    reference?: { title: string; text: string };
+  } = {}
 ): Promise<SelfRepairResult> {
-  const prompt = buildExtractionPrompt(narrative, options.orgType);
+  const prompt = buildExtractionPrompt(narrative, options.orgType, options.reference);
   const raw = await llm([{ role: 'user', content: prompt }]);
   const first = parseLlmProcessJsonDetailed(raw);
   const rounds: RepairRound[] = [];

@@ -19,6 +19,8 @@ interface FileActionsContextType {
   newBlankFile: () => void;
   importSop: () => void;
   openAiDialog: (prompt?: string) => void;
+  /** Create a file from a full SOP text (e.g. a Discover reference) and open it in the editor. */
+  createFromText: (title: string, text: string) => Promise<void>;
   openFile: (item: ProcessItem) => void;
   isImporting: boolean;
 }
@@ -58,6 +60,22 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const openFile = (item: ProcessItem) => {
     touchProcess(item.id);
     goToEditor(item.id);
+  };
+
+  const createFromText = async (title: string, text: string) => {
+    const created = await addProcess({
+      title,
+      description: text.slice(0, 140).replace(/\s+/g, ' '),
+      content: text,
+      elementsCount: 0,
+      status: 'draft',
+      isStarred: false,
+      category: 'Dokumen SOP',
+      folderId: currentFolderId,
+    });
+    if (!created) return;
+    toast.success('Membuat diagram dari SOP referensi', `"${title}"`);
+    goToEditor(created.id);
   };
 
   const openAiDialog = (prompt = '') => {
@@ -123,7 +141,7 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   return (
     <FileActionsContext.Provider
-      value={{ newBlankFile, importSop: () => fileInputRef.current?.click(), openAiDialog, openFile, isImporting }}
+      value={{ newBlankFile, importSop: () => fileInputRef.current?.click(), openAiDialog, createFromText, openFile, isImporting }}
     >
       {children}
       <input ref={fileInputRef} type="file" accept={ACCEPT} className="hidden" onChange={handleFileSelected} />

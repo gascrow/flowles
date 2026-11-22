@@ -24,7 +24,7 @@ const NAV: { group: string; items: { id: SettingsSection; label: string; icon: R
   {
     group: 'Team',
     items: [
-      { id: 'team', label: 'Team Settings', icon: SettingsIcon },
+      { id: 'team', label: 'Ruang Kerja', icon: SettingsIcon },
     ],
   },
   {
@@ -234,166 +234,26 @@ export const SettingsModal: React.FC = () => {
             {/* 1. TEAM SETTINGS (Matches Image 1 & Image 2) */}
             {settingsSection === 'team' && (
               <div className="space-y-8 max-w-3xl">
-                <div className="grid grid-cols-1 lg:grid-cols-[1fr_260px] gap-8">
-                  {/* Left Column: General & Sharing */}
-                  <div className="space-y-6">
-                    <div>
-                      <h3 className="text-base font-semibold text-neutral-900 dark:text-white mb-4">General</h3>
-                      <div className="space-y-4">
-                        <div>
-                          <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 block mb-1.5">
-                            Team Name
-                          </label>
-                          <input
-                            type="text"
-                            value={teamName}
-                            onChange={(e) => setTeamName(e.target.value)}
-                            onBlur={handleSaveTeamName}
-                            onKeyDown={(e) => e.key === 'Enter' && handleSaveTeamName()}
-                            placeholder="Team Name"
-                            className={inputCls}
-                          />
-                          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 italic">
-                            Can be changed at any time.
-                          </p>
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 block mb-1.5">
-                            Diagram Format
-                          </label>
-                          <div className="relative">
-                            <select
-                              value={diagramFormat}
-                              onChange={(e) => handleDiagramFormatChange(e.target.value)}
-                              className={selectCls}
-                            >
-                              <option value="BPMN 2.0 (Flowles)">BPMN 2.0 (Flowles)</option>
-                              <option value="Freeform">Freeform</option>
-                              <option value="Standard Process">Standard Process</option>
-                            </select>
-                            <ChevronDown
-                              size={14}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
-                            />
-                          </div>
-                          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 italic">
-                            Default format for new architecture and flowchart diagrams created by AI.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="pt-2">
-                      <h3 className="text-base font-semibold text-neutral-900 dark:text-white mb-4">Sharing</h3>
-                      <div>
-                        <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 block mb-1.5">
-                          Link Access for New Files
-                        </label>
-                        <div className="relative">
-                          <select
-                            value={linkAccess}
-                            onChange={(e) => handleLinkAccessChange(e.target.value)}
-                            className={selectCls}
-                          >
-                            <option value="Anyone with the link can Edit">Anyone with the link can Edit</option>
-                            <option value="Anyone with the link can View">Anyone with the link can View</option>
-                            <option value="Only Team Members">Only Team Members</option>
-                          </select>
-                          <ChevronDown
-                            size={14}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
-                          />
-                        </div>
-                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 italic">
-                          Who can open a new team file from its Flowles link.
-                        </p>
-                      </div>
-                    </div>
+                <div className="space-y-4 max-w-md">
+                  <h3 className="text-base font-semibold text-neutral-900 dark:text-white">Ruang kerja</h3>
+                  <div>
+                    <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 block mb-1.5">
+                      Nama ruang kerja
+                    </label>
+                    <input
+                      type="text"
+                      value={teamName}
+                      onChange={(e) => setTeamName(e.target.value)}
+                      onBlur={handleSaveTeamName}
+                      onKeyDown={(e) => e.key === 'Enter' && handleSaveTeamName()}
+                      placeholder="Nama ruang kerja"
+                      className={inputCls}
+                    />
                   </div>
-
-                  {/* Right Column: Team Icon & Logo */}
-                  <div className="space-y-6">
-                    <div>
-                      <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 block mb-2">
-                        Team Icon
-                      </label>
-                      <div className="w-28 h-28 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-800/60 flex flex-col items-center justify-center text-xs text-neutral-400 overflow-hidden relative mb-2">
-                        {activeTeam.iconUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={activeTeam.iconUrl} alt="Team Icon" className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="flex flex-col items-center justify-center text-neutral-400 gap-1 p-2 text-center">
-                            <Upload size={18} />
-                            <span className="text-[11px]">Upload icon</span>
-                          </div>
-                        )}
-                      </div>
-                      <input
-                        ref={teamIconInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleFileUpload(
-                            e,
-                            (url) => updateTeam(activeTeam.id, { iconUrl: url }),
-                            'Icon tim berhasil diupload'
-                          )
-                        }
-                      />
-                      <button
-                        type="button"
-                        onClick={() => teamIconInputRef.current?.click()}
-                        className="px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
-                      >
-                        Upload Icon
-                      </button>
-                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-2 italic leading-relaxed">
-                        Used across the app. Square images work best. ≤512×512px.
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 block mb-2">
-                        Team Logo
-                      </label>
-                      <div className="w-48 h-20 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-neutral-100 dark:bg-neutral-800/60 flex flex-col items-center justify-center text-xs text-neutral-400 overflow-hidden relative mb-2">
-                        {activeTeam.logoUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={activeTeam.logoUrl} alt="Team Logo" className="w-full h-full object-contain p-2" />
-                        ) : (
-                          <div className="flex flex-col items-center justify-center text-neutral-400 gap-1 p-2 text-center">
-                            <Upload size={18} />
-                            <span className="text-[11px]">Upload custom logo</span>
-                          </div>
-                        )}
-                      </div>
-                      <input
-                        ref={teamLogoInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleFileUpload(
-                            e,
-                            (url) => updateTeam(activeTeam.id, { logoUrl: url }),
-                            'Logo tim berhasil diupload'
-                          )
-                        }
-                      />
-                      <button
-                        type="button"
-                        onClick={() => teamLogoInputRef.current?.click()}
-                        className="px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
-                      >
-                        Upload Logo
-                      </button>
-                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-2 italic leading-relaxed">
-                        Watermark on PNG/PDF exports. Rectangular images work best.
-                      </p>
-                    </div>
-                  </div>
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
+                    Ruang kerja mengelompokkan file dan folder Anda. Saat ini ruang kerja bersifat pribadi; kolaborasi tim
+                    dan alur peninjauan (assign/review) direncanakan pada pengembangan berikutnya.
+                  </p>
                 </div>
 
                 {/* Danger Zone (Image 2) */}

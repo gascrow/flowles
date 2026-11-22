@@ -290,7 +290,7 @@ export const UserSidebar: React.FC = () => {
 
       {/* 4. Bottom tools */}
       <nav className="mt-4 space-y-0.5">
-        <NavButton view="presets" label="AI Presets" icon={Sparkles} />
+        <NavButton view="presets" label="Discover SOP & Preset" icon={Sparkles} />
       </nav>
 
       {/* 5. New File (split button) */}

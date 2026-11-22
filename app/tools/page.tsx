@@ -10,6 +10,7 @@ import { ValidationModal } from '@/components/canvas/ValidationModal';
 import { SopDocumentModal } from '@/components/sop/SopDocumentModal';
 import { OrgTypeModal } from '@/components/onboarding/OrgTypeModal';
 import { useOrgType } from '@/lib/persona';
+import { useReferenceSop } from '@/lib/discover/selection';
 import { ViewMode, SOPProcessExtraction, ChatMessage, ProcessElement } from '@/lib/types/process';
 import { parseSopNarrativeToProcess, describeQuality } from '@/lib/mock/sampleSop';
 import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
@@ -65,6 +66,7 @@ export default function WorkspacePage() {
   const [isValidationModalOpen, setIsValidationModalOpen] = useState<boolean>(false);
   const [isSopDocumentOpen, setIsSopDocumentOpen] = useState<boolean>(false);
   const { orgType } = useOrgType();
+  const { reference } = useReferenceSop();
 
   const modelerRef = useRef<any>(null);
   // Backend diagram being edited (from ?id=); null until the first save of an unsaved session.
@@ -197,12 +199,13 @@ export default function WorkspacePage() {
     setSopDocumentText(narrativeText);
 
     try {
-      const { processData: extracted, engine, selfRepair, quality } = await parseSopNarrativeToProcess(narrativeText, orgType);
+      const { processData: extracted, engine, selfRepair, quality, reference: usedReference } = await parseSopNarrativeToProcess(narrativeText, orgType, reference?.id);
       const qualityLine = describeQuality({
         selfRepair,
         quality,
         questions: (extracted.clarifications || []).filter((q) => !q.answer).length,
       });
+      const referenceLine = usedReference ? `\nReferensi SOP: "${usedReference.title}" (AI mengikuti struktur dan nama jabatannya).` : '';
       const useSwimlane = swimlaneSetting !== undefined ? swimlaneSetting : isSwimlane;
       const xml = generateBpmnXml(extracted, { isSwimlane: useSwimlane });
 
@@ -216,7 +219,7 @@ export default function WorkspacePage() {
       const assistantMsg: ChatMessage = {
         id: `msg_${Date.now()}_assistant`,
         sender: 'assistant',
-        content: `[${engine}]\nAlur proses "${extracted.processName}" diekstrak secara dinamis menjadi diagram BPMN 2.0 (${extracted.elements.length} entitas, ${extracted.flows.length} alur).${useSwimlane ? ' (Multi-Lane Swimlane Aktif)' : ''}${qualityLine ? `\n${qualityLine}` : ''}`,
+        content: `[${engine}]\nAlur proses "${extracted.processName}" diekstrak secara dinamis menjadi diagram BPMN 2.0 (${extracted.elements.length} entitas, ${extracted.flows.length} alur).${useSwimlane ? ' (Multi-Lane Swimlane Aktif)' : ''}${qualityLine ? `\n${qualityLine}` : ''}${referenceLine}`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         processData: extracted,
         status: 'success',
