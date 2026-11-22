@@ -28,6 +28,70 @@ body {
   background-color: #fafbfc;
 }
 
+.dark .bjs-container,
+html.dark .bjs-container {
+  background-color: #0a0a0a !important;
+}
+
+.dark .djs-container {
+  background-color: #0a0a0a !important;
+}
+
+/* Dark mode for BPMN diagram elements */
+.dark .djs-shape .djs-visual rect {
+  fill: #171717 !important;
+  stroke: #d4d4d4 !important;
+}
+
+.dark .djs-shape .djs-visual circle {
+  fill: #171717 !important;
+  stroke: #d4d4d4 !important;
+}
+
+.dark .djs-shape .djs-visual polygon {
+  fill: #171717 !important;
+  stroke: #d4d4d4 !important;
+}
+
+.dark .djs-shape .djs-visual path {
+  stroke: #d4d4d4 !important;
+}
+
+.dark .djs-shape.djs-gateway .djs-visual path {
+  fill: #d4d4d4 !important;
+}
+
+.dark .djs-shape[data-element-id*="Participant"] .djs-visual rect,
+.dark .djs-shape[data-element-id*="Lane"] .djs-visual rect {
+  fill: #111113 !important;
+  stroke: #404040 !important;
+}
+
+.dark .djs-connection .djs-visual path {
+  stroke: #e5e5e5 !important;
+}
+
+.dark .djs-connection .djs-visual marker path {
+  fill: #e5e5e5 !important;
+  stroke: #e5e5e5 !important;
+}
+
+.dark .djs-shape .djs-visual text,
+.dark .djs-label text,
+.dark .djs-label {
+  fill: #f5f5f5 !important;
+  color: #f5f5f5 !important;
+}
+
+.dark .djs-outline {
+  stroke: #3b82f6 !important;
+}
+
+.dark .djs-context-pad .entry {
+  background-color: #262626 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5) !important;
+}
+
 /* Hide native bpmn-js palette to avoid overlapping with our custom toolbar */
 .djs-palette {
   display: none !important;
@@ -91,6 +155,10 @@ body {
   flex-shrink: 0;
   z-index: 30;
   transition: background-color 0.15s ease;
+}
+
+.dark .panel-resizer {
+  background-color: #262626;
 }
 
 /* Invisible hit-area so user can effortlessly grab and resize */

@@ -165,7 +165,7 @@ export const BpmnPalette: React.FC<BpmnPaletteProps> = ({
 
         <button
           onClick={onTriggerAi}
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
           title="Buka / Tutup Asisten AI"
         >
           <Sparkles size={15} className={isAiLoading ? 'animate-spin' : ''} />

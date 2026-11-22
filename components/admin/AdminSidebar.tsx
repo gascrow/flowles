@@ -97,55 +97,6 @@ export const AdminSidebar: React.FC = () => {
           })}
         </nav>
       </div>
-
-      {/* Bottom: More / Quick Menu */}
-      <div className="relative pt-4 border-t border-neutral-100 dark:border-neutral-800 w-full">
-        <button
-          onClick={() => setIsMoreOpen(!isMoreOpen)}
-          className="w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-black dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors font-medium text-sm"
-        >
-          <div className="flex items-center space-x-3.5">
-            <Menu size={18} strokeWidth={2} />
-            <span>More</span>
-          </div>
-          <ChevronRight
-            size={16}
-            className={`text-neutral-400 transition-transform ${isMoreOpen ? 'rotate-90' : ''}`}
-          />
-        </button>
-
-        {isMoreOpen && (
-          <div
-            className="absolute bottom-full left-0 mb-2 w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-xl p-2 z-50 text-xs animate-in fade-in zoom-in-95"
-            onMouseLeave={() => setIsMoreOpen(false)}
-          >
-            <Link
-              href="/tools"
-              className="flex items-center space-x-2.5 px-3 py-2.5 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 transition-colors"
-              onClick={() => {
-                setIsMoreOpen(false);
-                closeMobileSidebar();
-              }}
-            >
-              <Wrench size={15} className="text-neutral-600 dark:text-neutral-400" />
-              <span className="font-medium">Buka User Tools</span>
-              <ExternalLink size={12} className="text-neutral-400 ml-auto" />
-            </Link>
-
-            <button
-              onClick={() => {
-                setIsMoreOpen(false);
-                closeMobileSidebar();
-                handleLogout();
-              }}
-              className="w-full flex items-center space-x-2.5 px-3 py-2.5 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition-colors text-left font-medium"
-            >
-              <LogOut size={15} />
-              <span>Keluar (Logout)</span>
-            </button>
-          </div>
-        )}
-      </div>
     </div>
   );
 
