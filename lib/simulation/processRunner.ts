@@ -57,12 +57,15 @@ export function stepSimulation(
   }
 
   // Choose next flow
+  // 'yes' takes the first non-default branch, 'no' the default (else) branch.
   let chosenFlow = outgoingFlows[0];
   if (currentElement?.type === 'exclusiveGateway' && outgoingFlows.length > 1) {
+    const defaultFlow = outgoingFlows.find((f) => f.isDefault);
+    const firstOther = outgoingFlows.find((f) => !f.isDefault) || outgoingFlows[0];
     if (decision === 'no') {
-      chosenFlow = outgoingFlows[1];
+      chosenFlow = defaultFlow || outgoingFlows[1];
     } else {
-      chosenFlow = outgoingFlows[0];
+      chosenFlow = firstOther;
     }
   }
 

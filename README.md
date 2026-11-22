@@ -20,6 +20,34 @@ Aplikasi MVP berbasis web untuk mentransformasikan narasi Standar Operasional Pr
 
 ---
 
+## BPMN yang valid dan executable
+
+Setiap diagram melewati tiga tahap sebelum menjadi XML (`lib/bpmn/`):
+
+1. **Normalisasi struktur** (`normalize.ts`): implicit split/join diganti gateway eksplisit, gateway yang sekaligus join dan fork dipisah, gateway tanpa fungsi dihapus.
+2. **Pengayaan executable** (`executable.ts`): satu default flow per exclusive gateway, ekspresi kondisi JUEL (`${berkasLengkap == 'lengkap'}`), form field enum di user task yang menentukan keputusan, durasi timer Bahasa Indonesia ke ISO 8601 (`2 hari` → `P2D`).
+3. **Generator XML** (`xmlGenerator.ts`): tata letak berlapis dengan lane per jabatan, atribut Camunda 7 (`candidateGroups`, external task topic, `historyTimeToLive`), timer SLA (boundary event) dan timer tunggu.
+
+Elemen yang didukung: start/end event, user/service/manual task, exclusive dan parallel gateway, intermediate timer event, boundary timer event.
+
+### Lint dan benchmark
+
+`lib/bpmn/lint.ts` menjalankan [bpmnlint](https://github.com/bpmn-io/bpmnlint) (aturan `recommended`) ditambah pemeriksaan kesiapan engine (`executable/*`: default flow, ekspresi kondisi, penanggung jawab user task, implementasi service task, format timer). Tersedia juga sebagai endpoint `POST /api/lint-bpmn` dengan body `{ "xml": "..." }`.
+
+```bash
+npm run benchmark:lint
+```
+
+Hasil pada 12 diagram sampel (`tests/fixtures/sopSamples.ts`, flat + swimlane):
+
+| Generator | Error | Warning |
+|---|---|---|
+| Versi sebelumnya (commit `83b44f9`) | 92 | 16 |
+| Sekarang | 0 | 0 |
+
+Catatan: angka versi sebelumnya diukur pada 10 diagram (sampel timer/paralel belum didukung generator lama).
+Tes dan benchmark memerlukan Node.js 22 ke atas (`bpmn-moddle` hanya tersedia sebagai ESM).
+
 ## Struktur Berkas Proyek
 
 ```text

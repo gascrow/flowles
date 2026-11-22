@@ -297,10 +297,22 @@ export default function WorkspacePage() {
     setIsSwimlane(nextState);
   };
 
-  // Export .bpmn XML file
-  const handleExportBpmn = () => {
-    if (!bpmnXml) return;
-    const blob = new Blob([bpmnXml], { type: 'application/xml;charset=utf-8' });
+  // Export .bpmn XML file (syncs from active canvas modeler if modified)
+  const handleExportBpmn = async () => {
+    let xmlToExport = bpmnXml;
+    const modeler = modelerRef.current;
+    if (modeler && bpmnXml && modeler.get('elementRegistry').getAll().length > 1) {
+      try {
+        const res = await modeler.saveXML({ format: true });
+        if (res?.xml) {
+          xmlToExport = res.xml;
+        }
+      } catch (err) {
+        console.warn('Could not save latest XML from canvas, fallback to state:', err);
+      }
+    }
+    if (!xmlToExport) return;
+    const blob = new Blob([xmlToExport], { type: 'application/xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;

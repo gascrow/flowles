@@ -20,6 +20,42 @@ interface ChatPanelProps {
   activeProcess: SOPProcessExtraction | null;
 }
 
+const DEMO_PRESETS = [
+  {
+    title: '🏛️ SOP Pemerintah (PermenPAN-RB)',
+    desc: 'Alur perizinan dengan 4 peran: Pemohon, Petugas Loket, Kasi, Kadis',
+    prompt: `SOP Penerbitan Izin Usaha Terpadu
+1. Pemohon mengajukan berkas permohonan izin ke loket pelayanan.
+2. Petugas Loket memeriksa kelengkapan administrasi berkas.
+3. Jika dokumen lengkap, berkas diteruskan ke Kepala Seksi untuk verifikasi teknis; jika tidak, berkas dikembalikan ke pemohon untuk revisi.
+4. Kepala Seksi melakukan evaluasi teknis dan menerbitkan rekomendasi persetujuan.
+5. Kepala Dinas menandatangani secara elektronik surat izin usaha.
+6. Petugas Loket menyerahkan sertifikat izin usaha kepada Pemohon.`,
+  },
+  {
+    title: '📊 Matriks SOP AP (Format Tabel)',
+    desc: 'Format tabel PermenPAN-RB dengan Kegiatan, Pelaksana, SLA, dan Output',
+    prompt: `SOP Pengurusan Dokumen Kependudukan
+| No | Kegiatan | Pelaksana | Waktu | Output |
+|---|---|---|---|---|
+| 1 | Mengajukan berkas permohonan | Pemohon | 15 menit | Berkas Permohonan |
+| 2 | Verifikasi kelengkapan berkas fisik | Petugas Loket | 30 menit | Tanda Terima Berkas |
+| 3 | Periksa kesesuaian data kependudukan | Kepala Seksi | 1 jam | Draft Dokumen Valid |
+| 4 | Validasi & tanda tangan digital | Kepala Dinas | 1 hari | Dokumen Resmi Terbit |`,
+  },
+  {
+    title: '💼 SOP Pengadaan Enterprise',
+    desc: 'Pengadaan barang operasional dengan 3 tingkat approval lintas divisi',
+    prompt: `SOP Pengadaan Barang dan Jasa Enterprise
+1. Karyawan membuat pengajuan pengadaan barang kebutuhan operasional.
+2. Manajer Divisi melakukan tinjauan urgensi anggaran operasional.
+3. Jika anggaran disetujui, pengajuan dikirim ke Divisi Keuangan; jika ditolak, pengajuan dihentikan.
+4. Divisi Keuangan memvalidasi saldo dan memproses pembayaran PO.
+5. Vendor mengirimkan barang pesanan ke kantor.
+6. Karyawan menandatangani berita acara penerimaan barang.`,
+  },
+];
+
 export const ChatPanel: React.FC<ChatPanelProps> = ({
   messages,
   onSendMessage,
@@ -100,7 +136,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         type="file"
         ref={fileInputRef}
         onChange={handleFileUpload}
-        accept=".txt,.md,.sop"
+        accept=".txt,.md,.sop,.pdf,.docx"
         className="hidden"
       />
 
@@ -144,17 +180,38 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       </div>
 
       {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-4">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center px-4 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 flex items-center justify-center">
-              <Sparkles size={22} />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-semibold text-neutral-900 dark:text-white">Flowles AI Assistant</h3>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 max-w-[280px] leading-relaxed">
-                Tuliskan prosedur naratif SOP untuk mengekstrak alur proses dan merender diagram BPMN 2.0.
+          <div className="h-full flex flex-col justify-center px-1 py-4 space-y-4">
+            <div className="text-center space-y-1">
+              <div className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 flex items-center justify-center mx-auto mb-2">
+                <Sparkles size={20} />
+              </div>
+              <h3 className="text-sm font-semibold text-neutral-900 dark:text-white">Flowles AI Assistant</h3>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 max-w-[280px] mx-auto leading-relaxed">
+                Ketik naskah SOP, unggah berkas PDF/DOCX, atau pilih salah satu preset studi kasus:
               </p>
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider px-1">
+                Preset Studi Kasus Cepat:
+              </span>
+              {DEMO_PRESETS.map((preset, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => onSendMessage(preset.prompt)}
+                  disabled={isProcessing}
+                  className="w-full text-left p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-800/40 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700 transition-all text-xs group"
+                >
+                  <div className="font-semibold text-neutral-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                    {preset.title}
+                  </div>
+                  <div className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5 line-clamp-2">
+                    {preset.desc}
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
         ) : (

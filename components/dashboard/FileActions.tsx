@@ -13,7 +13,7 @@ export const BUILTIN_PRESETS = [
   { id: 'b4', title: 'Onboarding Karyawan', prompt: 'Alur onboarding karyawan baru & setup perangkat IT' },
 ];
 
-const ACCEPT = '.txt,.md,.sop';
+const ACCEPT = '.txt,.md,.sop,.pdf,.docx';
 
 interface FileActionsContextType {
   newBlankFile: () => void;

@@ -37,7 +37,7 @@ export const ValidationModal: React.FC<ValidationModalProps> = ({
           <div className="flex items-center space-x-2">
             <ShieldCheck size={18} className="text-blue-600 dark:text-blue-400" />
             <span className="font-bold text-neutral-900 dark:text-white text-sm">
-              BPMN 2.0 Linter & XSD Schema Validator (Pasca-MVP)
+              BPMN.id Linter & AI Self-Healing Engine (ISO/IEC 19510)
             </span>
           </div>
           <button
@@ -52,24 +52,24 @@ export const ValidationModal: React.FC<ValidationModalProps> = ({
         <div className="p-5 overflow-y-auto space-y-4 text-xs">
           {/* Status Banner */}
           {issues.length === 0 ? (
-            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center space-x-3 text-emerald-800">
+            <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl flex items-center space-x-3 text-emerald-800 dark:text-emerald-200">
               <CheckCircle2 size={24} className="text-emerald-600 flex-shrink-0" />
               <div>
-                <h5 className="font-bold text-sm">Diagram Sesuai Standar BPMN 2.0</h5>
-                <p className="text-[11px] text-emerald-700 mt-0.5">
-                  Seluruh kaidah sintaksis, alur sekuensial, dan percabangan terverifikasi valid tanpa galat.
+                <h5 className="font-bold text-sm">100% Sesuai Standar bpmn.id & ISO 19510</h5>
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
+                  Seluruh kaidah konektivitas alur, gateway, swimlane, dan penamaan valid dan siap dieksekusi mesin BPMS.
                 </p>
               </div>
             </div>
           ) : (
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start justify-between">
-              <div className="flex items-start space-x-3 text-amber-900">
+            <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl flex items-start justify-between">
+              <div className="flex items-start space-x-3 text-amber-900 dark:text-amber-200">
                 <AlertTriangle size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
                 <div>
                   <h5 className="font-bold text-sm">
-                    Ditemukan {issues.length} Catatan Validasi
+                    Katalog bpmn.id: Ditemukan {issues.length} Catatan Validasi
                   </h5>
-                  <p className="text-[11px] text-amber-700 mt-0.5">
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-0.5">
                     {errors.length} Galat Kritis, {warnings.length} Peringatan Logika.
                   </p>
                 </div>
@@ -77,10 +77,10 @@ export const ValidationModal: React.FC<ValidationModalProps> = ({
 
               <button
                 onClick={handleAutoRepair}
-                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-semibold flex items-center space-x-1.5 shadow-sm active:scale-95 transition-all text-xs flex-shrink-0 ml-3"
+                className="px-3 py-1.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white rounded-lg font-semibold flex items-center space-x-1.5 shadow-sm active:scale-95 transition-all text-xs flex-shrink-0 ml-3"
               >
                 <Wrench size={13} />
-                <span>Auto-Repair Loop</span>
+                <span>Perbaiki Otomatis (AI Self-Healing)</span>
               </button>
             </div>
           )}

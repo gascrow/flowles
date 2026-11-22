@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseDynamicSopNarrative } from '@/lib/ai/dynamicParser';
 import { parseLlmProcessJson } from '@/lib/ai/llmOutput';
+import { buildExtractionPrompt } from '@/lib/ai/prompt';
+import { prepareProcess } from '@/lib/bpmn/executable';
 import { readFlowlessConfig } from '@/lib/server/flowlessConfig';
 import { requireUser } from '@/lib/auth/session';
 
@@ -23,36 +25,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { baseUrl, apiToken: token, modelId } = await readFlowlessConfig();
-    const prompt = `Anda adalah Process Automation Architect & BPMN 2.0 Expert.
-Analisis narasi SOP berikut dan ekstrak menjadi representasi JSON BPMN 2.0 yang valid sesuai skema.
-PENTING: Hanya kembalikan output dalam format JSON murni tanpa markdown triple backticks.
-
-Skema JSON yang harus dihasilkan:
-{
-  "processName": "string",
-  "elements": [
-    {
-      "id": "string (misal: StartEvent_1, Task_1, Gateway_1, EndEvent_1)",
-      "type": "startEvent" | "userTask" | "serviceTask" | "exclusiveGateway" | "endEvent",
-      "name": "string (nama ringkas aktivitas)",
-      "actor": "string (pelaksana proses, misal: Karyawan, Manajer, Keuangan)",
-      "description": "string (deskripsi detail)"
-    }
-  ],
-  "flows": [
-    {
-      "id": "string (misal: Flow_1)",
-      "sourceRef": "string",
-      "targetRef": "string",
-      "condition": "string opsional (misal: Disetujui / Ditolak)"
-    }
-  ]
-}
-
-Narasi SOP:
-"""
-${narrative}
-"""`;
+    const prompt = buildExtractionPrompt(narrative);
 
     if (baseUrl && token && modelId) {
       try {
@@ -81,7 +54,7 @@ ${narrative}
             return NextResponse.json({
               success: true,
               engine: modelId,
-              processData: parsed,
+              processData: prepareProcess(parsed),
             });
           }
           console.warn('LLM output was not a valid process graph, falling back to local parser.');
@@ -93,7 +66,7 @@ ${narrative}
       }
     }
 
-    const dynamicResult = parseDynamicSopNarrative(narrative);
+    const dynamicResult = prepareProcess(parseDynamicSopNarrative(narrative));
 
     return NextResponse.json({
       success: true,
