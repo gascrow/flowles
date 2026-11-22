@@ -89,6 +89,7 @@ export async function getFlowlessConfigStatus(): Promise<{
   configured: boolean;
   modelId: string | null;
   source: FlowlessConfigSource;
+  baseUrl: string;
 }> {
   const cfg = await readFlowlessConfig();
   const configured = Boolean(cfg.apiToken && cfg.modelId);
@@ -96,6 +97,7 @@ export async function getFlowlessConfigStatus(): Promise<{
     configured,
     modelId: configured ? cfg.modelId : null,
     source: configured ? cfg.source : 'none',
+    baseUrl: cfg.baseUrl,
   };
 }
 

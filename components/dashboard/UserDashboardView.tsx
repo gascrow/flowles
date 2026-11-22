@@ -43,7 +43,6 @@ import { useToast } from '@/components/ui/Toast';
 const FILE_TABS: { id: FilesTab; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'recents', label: 'Recents' },
-  { id: 'created', label: 'Created by Me' },
   { id: 'folders', label: 'Folders' },
   { id: 'unsorted', label: 'Unsorted' },
 ];
@@ -1048,7 +1047,7 @@ export function UserDashboardView() {
               <p className="font-semibold">Bantuan</p>
               <ul className="space-y-1.5 text-neutral-600 dark:text-neutral-400 list-disc pl-4">
                 <li>Klik <b>New File</b> untuk membuat diagram BPMN baru.</li>
-                <li>Impor dokumen SOP (.txt, .md, .sop) lewat menu panah di tombol New File.</li>
+                <li>Impor dokumen SOP (PDF, DOCX, TXT, MD) lewat menu panah di tombol New File.</li>
                 <li>Gunakan menu ⋯ pada file untuk mengarsipkan, memindahkan, atau menghapus.</li>
                 <li>File di Trash dapat dipulihkan sebelum dihapus permanen.</li>
               </ul>

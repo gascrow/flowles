@@ -48,6 +48,16 @@ Hasil pada 12 diagram sampel (`tests/fixtures/sopSamples.ts`, flat + swimlane):
 Catatan: angka versi sebelumnya diukur pada 10 diagram (sampel timer/paralel belum didukung generator lama).
 Tes dan benchmark memerlukan Node.js 22 ke atas (`bpmn-moddle` hanya tersedia sebagai ESM).
 
+### Dokumen SOP format PermenPAN-RB (PDF)
+
+Tombol **Dokumen SOP** di header user tools membuka editor dokumen SOP Administrasi Pemerintahan (`lib/sop/document.ts`, `components/sop/SopDocumentModal.tsx`):
+
+- **Halaman identitas**: logo dan nama instansi, unit kerja, nomor dan tanggal SOP, pengesah (jabatan, nama, NIP), dasar hukum, kualifikasi pelaksana, keterkaitan, peralatan, peringatan, pencatatan.
+- **Halaman prosedur** (lanskap): langkah dan pelaksana diambil otomatis dari diagram (simbol kegiatan dan keputusan per kolom pelaksana, keputusan menyebut langkah tujuan tiap jawaban), mutu baku kelengkapan/waktu/output diisi pengguna; SLA elemen menjadi waktu.
+- **Halaman diagram** BPMN 2.0.
+
+Pratinjau sama dengan hasil cetak; **Unduh PDF** membuka dialog cetak browser (pilih "Simpan sebagai PDF"). Data instansi, logo, dan pengesah diingat di browser untuk SOP berikutnya.
+
 ### Benchmark dengan LLM sungguhan
 
 Laporan lengkap: [`docs/benchmark/README.md`](docs/benchmark/README.md). Pipeline Flowles lama (commit `83b44f9`) dan pipeline sekarang dijalankan dengan model yang sama (`gemini-3.5-flash`) pada SOP fiktif pemerintah, tabel PermenPAN, korporat, dan informal. Pada SOP yang sudah selesai: galat bpmnlint + kesiapan engine **62 → 0**, cakupan SOP **94,8% → 100%**, akurasi terhadap ground truth **88% → 98%**. Perbandingan waktu manual vs Flowles: [`docs/benchmark/manual-time.md`](docs/benchmark/manual-time.md) (masih estimasi).

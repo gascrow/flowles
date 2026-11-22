@@ -3,21 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { SOPProcessExtraction } from '@/lib/types/process';
 import { traceProcess } from '@/lib/ai/trace';
-import {
-  Plus,
-  Type,
-  List,
-  ListOrdered,
-  CheckSquare,
-  Code2,
-  Quote,
-  AlignLeft,
-  Link2,
-  Sparkles,
-  ChevronDown,
-  Pencil,
-  ScanSearch,
-} from 'lucide-react';
+import { Sparkles, Pencil, ScanSearch } from 'lucide-react';
 
 interface DocsPanelProps {
   currentText: string;
@@ -43,7 +29,6 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
   selectedElementId,
   onSelectElement,
 }) => {
-  const [isTypographyMenuOpen, setIsTypographyMenuOpen] = useState(false);
   const [mode, setMode] = useState<'edit' | 'trace'>('edit');
   const selectedRef = useRef<HTMLSpanElement | null>(null);
 
@@ -103,9 +88,6 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
     return pieces;
   };
 
-  const insertFormatting = (prefix: string, suffix: string = '') => {
-    onUpdateText(`${currentText}\n${prefix} `);
-  };
 
   return (
     <div className="w-full h-full flex flex-col bg-white dark:bg-neutral-900 select-text relative transition-colors">
@@ -120,12 +102,8 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
           className="w-full text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white placeholder-neutral-300 dark:placeholder-neutral-600 outline-none bg-transparent"
         />
 
-        {/* Subtitle / Shortcut Hint */}
         <p className="text-xs text-neutral-400 dark:text-neutral-500 font-normal">
-          Type your notes or document here — style with markdown or{' '}
-          <span className="text-neutral-700 dark:text-neutral-300 cursor-pointer hover:underline font-medium">
-            shortcuts (⌘/)
-          </span>
+          Tulis atau tempel naskah SOP di sini, lalu klik &quot;Buat Diagram BPMN&quot;.
         </p>
 
         {/* Traceability bar */}
@@ -183,142 +161,20 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
         )}
       </div>
 
-      {/* Bottom Formatting Toolbar */}
-      <div className="h-12 border-t border-neutral-100 dark:border-neutral-800 px-4 flex items-center justify-between bg-white dark:bg-neutral-900 text-neutral-500 dark:text-neutral-400 text-xs transition-colors">
-        <div className="flex items-center space-x-2">
-          {/* Add block */}
-          <button
-            onClick={() => insertFormatting('\n### ')}
-            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
-            title="Tambah Blok"
-          >
-            <Plus size={20} />
-          </button>
-
-          {/* Typography dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setIsTypographyMenuOpen(!isTypographyMenuOpen)}
-              className="flex items-center space-x-0.5 p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
-              title="Gaya Teks"
-            >
-              <Type size={19} />
-              <ChevronDown size={11} className="opacity-70" />
-            </button>
-
-            {isTypographyMenuOpen && (
-              <>
-                <div className="fixed inset-0 z-20" onClick={() => setIsTypographyMenuOpen(false)} />
-                <div
-                  className="absolute bottom-full left-0 mb-1 w-32 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg py-1 z-30 text-xs text-neutral-800 dark:text-neutral-200 animate-in fade-in zoom-in-95"
-                >
-                  <button
-                    onClick={() => {
-                      insertFormatting('# ');
-                      setIsTypographyMenuOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-bold"
-                  >
-                    Heading 1
-                  </button>
-                  <button
-                    onClick={() => {
-                      insertFormatting('## ');
-                      setIsTypographyMenuOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-semibold"
-                  >
-                    Heading 2
-                  </button>
-                  <button
-                    onClick={() => {
-                      insertFormatting('### ');
-                      setIsTypographyMenuOpen(false);
-                    }}
-                    className="w-full text-left px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-medium"
-                  >
-                    Heading 3
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="w-[1px] h-3.5 bg-neutral-200 dark:bg-neutral-800 mx-0.5" />
-
-          {/* Bullet List */}
-          <button
-            onClick={() => insertFormatting('- ')}
-            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
-            title="Bullet List"
-          >
-            <List size={19} />
-          </button>
-
-          {/* Numbered List */}
-          <button
-            onClick={() => insertFormatting('1. ')}
-            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
-            title="Numbered List"
-          >
-            <ListOrdered size={19} />
-          </button>
-
-          {/* Checklist */}
-          <button
-            onClick={() => insertFormatting('- [ ] ')}
-            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
-            title="Checklist"
-          >
-            <CheckSquare size={19} />
-          </button>
-
-          {/* Code block */}
-          <button
-            onClick={() => insertFormatting('```\n', '\n```')}
-            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
-            title="Code Block"
-          >
-            <Code2 size={19} />
-          </button>
-
-          {/* Quote / Indent */}
-          <button
-            onClick={() => insertFormatting('> ')}
-            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
-            title="Quote"
-          >
-            <Quote size={18} />
-          </button>
-
-          <button
-            onClick={() => insertFormatting('   ')}
-            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
-            title="Indent"
-          >
-            <AlignLeft size={18} />
-          </button>
-
-          {/* Link */}
-          <button
-            onClick={() => insertFormatting('[Teks Link](https://)')}
-            className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-300 transition-colors"
-            title="Link"
-          >
-            <Link2 size={19} />
-          </button>
-
-          <div className="w-[1px] h-3.5 bg-neutral-200 dark:bg-neutral-800 mx-0.5" />
-
-          {/* AI Sparkle action */}
-          <button
-            onClick={() => onGenerateBpmn(currentText)}
-            className="p-1 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-600 dark:text-blue-400 transition-colors"
-            title="Generate BPMN Diagram dari Naskah SOP Ini"
-          >
-            <Sparkles size={19} />
-          </button>
-        </div>
+      {/* Bottom bar: generate the diagram from this document */}
+      <div className="h-12 border-t border-neutral-100 dark:border-neutral-800 px-4 flex items-center justify-between bg-white dark:bg-neutral-900 text-xs transition-colors">
+        <span className="text-neutral-400 dark:text-neutral-500 tabular-nums">
+          {currentText.trim() ? `${currentText.trim().split(/\s+/).length} kata` : 'Dokumen kosong'}
+        </span>
+        <button
+          onClick={() => onGenerateBpmn(currentText)}
+          disabled={!currentText.trim()}
+          className="h-8 px-3 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-semibold flex items-center gap-1.5 hover:bg-neutral-800 dark:hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          title="Buat diagram BPMN dari naskah SOP ini"
+        >
+          <Sparkles size={14} />
+          <span>Buat Diagram BPMN</span>
+        </button>
       </div>
     </div>
   );

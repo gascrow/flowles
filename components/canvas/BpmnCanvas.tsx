@@ -505,8 +505,9 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
     if (!modelerRef.current) return;
     try {
       const canvas = modelerRef.current.get('canvas');
-      canvas.zoom(1.0);
-      setZoomLevel(100);
+      // Fit the whole diagram in view (the button says "Fit to Screen").
+      canvas.zoom('fit-viewport', 'auto');
+      setZoomLevel(Math.round(canvas.zoom() * 100));
     } catch (e) {
       // safe
     }
@@ -649,8 +650,19 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
         </button>
       </div>
 
-      {/* Empty State: Refined Minimalist Product Card */}
-      
+      {/* Empty state: where to start (does not block drawing on the canvas) */}
+      {!xml && !isProcessing && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+          <div className="max-w-sm text-center text-neutral-500 dark:text-neutral-400">
+            <p className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">Belum ada diagram</p>
+            <p className="mt-1.5 text-xs leading-relaxed">
+              Tempel naskah SOP di panel Flowles AI, unggah berkas <span className="font-medium">PDF, DOCX, atau TXT</span>,
+              atau pilih salah satu contoh SOP. Anda juga bisa menggambar langsung memakai palet di kiri.
+            </p>
+          </div>
+        </div>
+      )}
+
 
       {/* 5. Canvas container DOM element:
              - Full, uncluttered visual diagram generation space

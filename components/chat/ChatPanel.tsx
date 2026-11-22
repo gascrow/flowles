@@ -2,15 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { ChatMessage, SOPProcessExtraction } from '@/lib/types/process';
-import {
-  Send,
-  Plus,
-  History,
-  Sparkles,
-  CheckCircle2,
-  RefreshCw,
-  Upload,
-} from 'lucide-react';
+import { Send, Plus, Sparkles, CheckCircle2, RefreshCw, Upload, Loader2 } from 'lucide-react';
 
 interface ChatPanelProps {
   messages: ChatMessage[];
@@ -69,9 +61,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [inputText, setInputText] = useState('');
   const [draftAnswers, setDraftAnswers] = useState<Record<string, string>>({});
   const openQuestions = (activeProcess?.clarifications || []).filter((q) => !q.answer);
-  const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -105,84 +97,88 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     }
   };
 
+  const ACCEPTED = ['.pdf', '.docx', '.txt', '.md', '.sop'];
+
+  /** Upload an SOP file; its extracted text is sent as a message and generated right away. */
+  const uploadFile = async (file: File) => {
+    const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+    if (!ACCEPTED.includes(ext)) {
+      setUploadError('Format tidak didukung. Gunakan PDF, DOCX, TXT, atau MD.');
+      return;
+    }
+    setUploadError('');
+    setIsUploading(true);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch('/api/upload-sop', { method: 'POST', body: form });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setUploadError(typeof json.error === 'string' ? json.error : `Unggah gagal (${res.status})`);
+      } else if (typeof json.content === 'string' && json.content) {
+        onSendMessage(json.content);
+      } else {
+        setUploadError('Berkas tidak berisi teks yang terbaca.');
+      }
+    } catch {
+      setUploadError('Gagal mengunggah berkas.');
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadError('');
-    const form = new FormData();
-    form.append('file', file);
-    fetch('/api/upload-sop', {
-      method: 'POST',
-      body: form,
-    })
-      .then(async (res) => {
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setUploadError(
-            typeof json.error === 'string' ? json.error : `Upload gagal (${res.status})`
-          );
-          return;
-        }
-        if (typeof json.content === 'string' && json.content) {
-          onSendMessage(json.content);
-          setIsAttachMenuOpen(false);
-        } else {
-          setUploadError('Berkas kosong.');
-        }
-        if (fileInputRef.current) fileInputRef.current.value = '';
-      })
-      .catch(() => {
-        setUploadError('Gagal mengunggah berkas.');
-      });
+    if (file) uploadFile(file);
   };
 
   return (
-    <aside className="w-full h-full flex flex-col bg-white dark:bg-neutral-900 border-l border-neutral-200 dark:border-neutral-800 select-none transition-colors">
+    <aside
+      className="relative w-full h-full flex flex-col bg-white dark:bg-neutral-900 border-l border-neutral-200 dark:border-neutral-800 select-none transition-colors"
+      onDragOver={(e) => {
+        if (Array.from(e.dataTransfer.types).includes('Files')) {
+          e.preventDefault();
+          setIsDragging(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setIsDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDragging(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file && !isProcessing && !isUploading) uploadFile(file);
+      }}
+    >
       <input
         type="file"
         ref={fileInputRef}
         onChange={handleFileUpload}
-        accept=".txt,.md,.sop,.pdf,.docx"
+        accept=".pdf,.docx,.txt,.md,.sop"
         className="hidden"
       />
-
-      {/* Header matching Figma: "New Chat" + (+) Button + History Button */}
-      <div className="h-[64px] px-6 border-b border-neutral-100 dark:border-neutral-800 flex items-center justify-between">
-        <h2 className="text-xl font-bold text-neutral-900 dark:text-white tracking-tight">New Chat</h2>
-
-        <div className="flex items-center space-x-2.5">
-          {/* New Chat Button: circle border-[#aaa] matching Figma (38:628) */}
-          <button
-            onClick={onNewChat}
-            className="w-9 h-9 rounded-full border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center justify-center text-neutral-900 dark:text-white transition-colors"
-            title="Sesi Chat Baru"
-          >
-            <Plus size={18} strokeWidth={2.2} />
-          </button>
-
-          {/* History Button: circle border-[#aaa] matching Figma (38:634) */}
-          <div className="relative">
-            <button
-              onClick={() => setIsHistoryOpen(!isHistoryOpen)}
-              className="w-9 h-9 rounded-full border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center justify-center text-neutral-900 dark:text-white transition-colors"
-              title="Riwayat Sesi"
-            >
-              <History size={17} strokeWidth={2} />
-            </button>
-
-            {isHistoryOpen && (
-              <div
-                className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-xl p-3 z-50 text-xs animate-in fade-in zoom-in-95"
-                onMouseLeave={() => setIsHistoryOpen(false)}
-              >
-                <div className="font-semibold text-neutral-900 dark:text-white mb-2">Riwayat Percakapan</div>
-                <div className="py-4 text-center text-neutral-400 dark:text-neutral-500">
-                  <p className="text-xs">Belum ada riwayat sesi tersimpan.</p>
-                </div>
-              </div>
-            )}
-          </div>
+      {isDragging && (
+        <div className="pointer-events-none absolute inset-2 z-40 rounded-2xl border-2 border-dashed border-blue-400 bg-blue-50/90 dark:bg-blue-950/80 flex flex-col items-center justify-center text-blue-800 dark:text-blue-100 text-sm font-medium">
+          <Upload size={22} className="mb-2" />
+          Lepaskan berkas SOP di sini
+          <span className="text-xs font-normal mt-1 opacity-80">PDF, DOCX, TXT, atau MD</span>
         </div>
+      )}
+
+      {/* Header: title + new chat */}
+      <div className="h-[64px] px-6 border-b border-neutral-100 dark:border-neutral-800 flex items-center justify-between">
+        <h2 className="text-xl font-bold text-neutral-900 dark:text-white tracking-tight">Flowles AI</h2>
+
+        <button
+          onClick={onNewChat}
+          className="w-9 h-9 rounded-full border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center justify-center text-neutral-900 dark:text-white transition-colors"
+          title="Sesi chat baru"
+          aria-label="Sesi chat baru"
+        >
+          <Plus size={18} strokeWidth={2.2} />
+        </button>
       </div>
 
       {/* Messages Scroll Area */}
@@ -338,12 +334,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
       {/* Bottom Input Area matching Figma (38:618, 38:619, 38:620, 38:626, 38:631) */}
       <div className="p-4 sm:p-5 pt-1 space-y-2">
-        {/* Credits Label matching Figma (38:619) */}
-        <div className="px-1 text-xs text-neutral-900 dark:text-neutral-300 select-none">
-          <span>0 credits/ </span>
-          <span className="underline font-semibold cursor-pointer hover:text-neutral-600 dark:hover:text-white">Upgrade</span>
-        </div>
-
         {/* Input Card Container */}
         <div className="border border-neutral-300 dark:border-neutral-700 focus-within:border-neutral-900 dark:focus-within:border-neutral-400 rounded-[20px] p-3.5 bg-white dark:bg-neutral-800/80 transition-all shadow-xs flex flex-col justify-between min-h-[140px]">
           {/* Textarea matching placeholder Figma (38:620) */}
@@ -352,42 +342,27 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Describe what to create or edit&#10;Press / to add references, files or options."
+            placeholder="Tempel naskah SOP atau tulis instruksi...&#10;Enter untuk kirim, Shift+Enter untuk baris baru."
             rows={2}
             className="w-full text-xs sm:text-sm text-neutral-900 dark:text-white placeholder-neutral-400 outline-none resize-none bg-transparent leading-relaxed min-h-[50px] max-h-[140px] overflow-y-auto"
           />
 
           {/* Bottom Card Controls: (+) Button & Send Button */}
           <div className="flex items-center justify-between pt-2">
-            {/* Attachment Button (+) */}
-            <div className="relative">
+            {/* Upload SOP file (PDF / DOCX / TXT / MD) */}
+            <div className="relative flex items-center gap-2 min-w-0">
               <button
                 type="button"
-                onClick={() => setIsAttachMenuOpen(!isAttachMenuOpen)}
-                className="w-8 h-8 rounded-full border border-neutral-300 dark:border-neutral-600 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center justify-center text-neutral-900 dark:text-white transition-colors"
-                title="Unggah berkas SOP (.txt/.md)"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading || isProcessing}
+                className="h-8 px-3 rounded-full border border-neutral-300 dark:border-neutral-600 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-700 disabled:opacity-50 flex items-center gap-1.5 text-xs font-medium text-neutral-900 dark:text-white transition-colors"
+                title="Unggah berkas SOP: PDF, DOCX, TXT, atau MD (atau seret berkas ke panel ini)"
               >
-                <Plus size={16} strokeWidth={2} />
+                {isUploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                <span>{isUploading ? 'Membaca berkas...' : 'Unggah SOP'}</span>
+                {!isUploading && <span className="text-[10px] text-neutral-400 font-normal">PDF · DOCX · TXT</span>}
               </button>
-
-              {isAttachMenuOpen && (
-                <div
-                  className="absolute bottom-full left-0 mb-2 w-60 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-xl py-2 z-50 text-xs"
-                  onMouseLeave={() => setIsAttachMenuOpen(false)}
-                >
-                  <button
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-full text-left px-3.5 py-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-800 flex items-center space-x-2 text-neutral-700 dark:text-neutral-300"
-                  >
-                    <Upload size={14} className="text-neutral-500" />
-                    <span>Unggah Berkas SOP (.txt, .md)</span>
-                  </button>
-                </div>
-              )}
-
-              {uploadError && (
-                <div className="text-rose-600 text-[11px] mt-1">{uploadError}</div>
-              )}
+              {uploadError && <span className="text-rose-600 text-[11px] truncate" title={uploadError}>{uploadError}</span>}
             </div>
 
             {/* Send Button */}

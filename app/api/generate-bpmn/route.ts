@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      engine: 'SOP2Flow Dynamic NLU Engine (Semantic Parsing)',
+      engine: 'Parser lokal (tanpa AI)',
       processData: dynamicResult,
       quality,
     });

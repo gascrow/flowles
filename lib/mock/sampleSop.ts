@@ -51,7 +51,7 @@ export async function parseSopNarrativeToProcess(
   const processData = parseDynamicSopNarrative(text);
   return {
     processData,
-    engine: 'SOP2Flow Dynamic NLU Engine',
+    engine: 'Parser lokal (tanpa AI)',
   };
 }
 

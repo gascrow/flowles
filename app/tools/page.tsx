@@ -5,9 +5,9 @@ import dynamic from 'next/dynamic';
 import { HeaderToolbar } from '@/components/layout/HeaderToolbar';
 import { ChatPanel } from '@/components/chat/ChatPanel';
 import { DocsPanel } from '@/components/docs/DocsPanel';
-import { RawJsonModal } from '@/components/canvas/RawJsonModal';
 import { SimulationModal } from '@/components/canvas/SimulationModal';
 import { ValidationModal } from '@/components/canvas/ValidationModal';
+import { SopDocumentModal } from '@/components/sop/SopDocumentModal';
 import { ViewMode, SOPProcessExtraction, ChatMessage, ProcessElement } from '@/lib/types/process';
 import { parseSopNarrativeToProcess, describeQuality } from '@/lib/mock/sampleSop';
 import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
@@ -59,9 +59,9 @@ export default function WorkspacePage() {
 
   // Pasca-MVP Features
   const [isSwimlane, setIsSwimlane] = useState<boolean>(false);
-  const [isRawJsonModalOpen, setIsRawJsonModalOpen] = useState<boolean>(false);
   const [isSimulationModalOpen, setIsSimulationModalOpen] = useState<boolean>(false);
   const [isValidationModalOpen, setIsValidationModalOpen] = useState<boolean>(false);
+  const [isSopDocumentOpen, setIsSopDocumentOpen] = useState<boolean>(false);
 
   const modelerRef = useRef<any>(null);
   // Backend diagram being edited (from ?id=); null until the first save of an unsaved session.
@@ -100,7 +100,9 @@ export default function WorkspacePage() {
       if (!synced) return;
       const next = {
         ...synced,
-        elements: synced.elements.map((e) => (e.id === el.id ? { ...e, actor: el.actor } : e)),
+        elements: synced.elements.map((e) =>
+          e.id === el.id ? { ...e, actor: el.actor, slaDuration: el.slaDuration, formFields: el.formFields } : e
+        ),
       };
       setActiveProcess(next);
       setBpmnXml(generateBpmnXml(next, { isSwimlane: true }));
@@ -110,7 +112,18 @@ export default function WorkspacePage() {
       if (!prev) return prev;
       const exists = prev.elements.some((e) => e.id === el.id);
       const elements = exists
-        ? prev.elements.map((e) => (e.id === el.id ? { ...e, name: el.name, actor: el.actor, description: el.description } : e))
+        ? prev.elements.map((e) =>
+            e.id === el.id
+              ? {
+                  ...e,
+                  name: el.name,
+                  actor: el.actor,
+                  description: el.description,
+                  slaDuration: el.slaDuration,
+                  formFields: el.formFields,
+                }
+              : e
+          )
         : [...prev.elements, { id: el.id, type: 'userTask' as const, name: el.name, actor: el.actor }];
       return { ...prev, elements };
     });
@@ -386,7 +399,7 @@ export default function WorkspacePage() {
     const link = document.createElement('a');
     link.href = url;
     const safeTitle = fileName.toLowerCase().replace(/[^a-z0-9]/g, '_');
-    link.download = `${safeTitle || 'sop2flow'}.bpmn`;
+    link.download = `${safeTitle || 'flowles'}.bpmn`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -403,7 +416,7 @@ export default function WorkspacePage() {
       const link = document.createElement('a');
       link.href = url;
       const safeTitle = fileName.toLowerCase().replace(/[^a-z0-9]/g, '_');
-      link.download = `${safeTitle || 'sop2flow'}.svg`;
+      link.download = `${safeTitle || 'flowles'}.svg`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -423,10 +436,10 @@ export default function WorkspacePage() {
         onFileNameChange={setFileName}
         onExportBpmn={handleExportBpmn}
         onExportSvg={handleExportSvg}
+        onOpenSopDocument={openWithSyncedProcess(setIsSopDocumentOpen)}
         onToggleChat={() => setIsChatOpen(!isChatOpen)}
         isChatOpen={isChatOpen}
         hasDiagram={Boolean(bpmnXml)}
-        onOpenRawJsonModal={openWithSyncedProcess(setIsRawJsonModalOpen)}
         onOpenSimulationModal={openWithSyncedProcess(setIsSimulationModalOpen)}
         onOpenValidationModal={openWithSyncedProcess(setIsValidationModalOpen)}
         isSwimlane={isSwimlane}
@@ -555,10 +568,19 @@ export default function WorkspacePage() {
       </div>
 
       {/* 3. Pasca-MVP Modals */}
-      <RawJsonModal
-        isOpen={isRawJsonModalOpen}
-        onClose={() => setIsRawJsonModalOpen(false)}
-        data={activeProcess}
+
+      <SopDocumentModal
+        isOpen={isSopDocumentOpen}
+        onClose={() => setIsSopDocumentOpen(false)}
+        process={activeProcess}
+        getDiagramSvg={async () => {
+          try {
+            const res = await modelerRef.current?.saveSVG();
+            return res?.svg;
+          } catch {
+            return undefined;
+          }
+        }}
       />
 
       <SimulationModal

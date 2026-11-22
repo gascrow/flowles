@@ -7,7 +7,7 @@ import { ViewMode } from '@/lib/types/process';
 import { FlowlesLogo } from './FlowlesLogo';
 import {
   Download,
-  FileCode2,
+  FileText,
   Play,
   ShieldCheck,
   Layers,
@@ -33,10 +33,11 @@ interface HeaderToolbarProps {
   onFileNameChange: (name: string) => void;
   onExportBpmn: () => void;
   onExportSvg?: () => void;
+  /** Open the PermenPAN-RB SOP document editor (PDF). */
+  onOpenSopDocument?: () => void;
   onToggleChat: () => void;
   isChatOpen: boolean;
   hasDiagram: boolean;
-  onOpenRawJsonModal?: () => void;
   onOpenSimulationModal?: () => void;
   onOpenValidationModal?: () => void;
   isSwimlane: boolean;
@@ -52,10 +53,10 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
   onFileNameChange,
   onExportBpmn,
   onExportSvg,
+  onOpenSopDocument,
   onToggleChat,
   isChatOpen,
   hasDiagram,
-  onOpenRawJsonModal,
   onOpenSimulationModal,
   onOpenValidationModal,
   isSwimlane,
@@ -184,6 +185,19 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                       <span>Unduh .svg (Gambar)</span>
                     </button>
                   )}
+                  {onOpenSopDocument && (
+                    <button
+                      onClick={() => {
+                        setIsMoreMenuOpen(false);
+                        onOpenSopDocument();
+                      }}
+                      disabled={!hasDiagram}
+                      className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2 disabled:opacity-40"
+                    >
+                      <FileText size={14} className="text-blue-600 dark:text-blue-400" />
+                      <span>Dokumen SOP PermenPAN (PDF)</span>
+                    </button>
+                  )}
 
                   <div className="border-t border-neutral-100 dark:border-neutral-800 my-1" />
                   <div className="px-3 py-1 text-[10px] uppercase font-bold text-neutral-400 dark:text-neutral-500">
@@ -210,7 +224,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                       className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
                     >
                       <Play size={14} className="text-emerald-600 dark:text-emerald-400" />
-                      <span>Simulasi Token Camunda</span>
+                      <span>Simulasi Alur Proses</span>
                     </button>
                   )}
 
@@ -224,19 +238,6 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                     >
                       <ShieldCheck size={14} className="text-blue-600 dark:text-blue-400" />
                       <span>Periksa Kualitas BPMN</span>
-                    </button>
-                  )}
-
-                  {onOpenRawJsonModal && (
-                    <button
-                      onClick={() => {
-                        setIsMoreMenuOpen(false);
-                        onOpenRawJsonModal();
-                      }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
-                    >
-                      <FileCode2 size={14} className="text-neutral-500" />
-                      <span>Lihat JSON Schema</span>
                     </button>
                   )}
                 </div>
@@ -284,6 +285,18 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
 
       {/* Right: Save Button, Theme Toggle, AI Button & User Avatar */}
       <div className="flex items-center space-x-2 sm:space-x-3 min-w-[280px] justify-end">
+        {/* SOP document (PermenPAN-RB) as PDF */}
+        {onOpenSopDocument && hasDiagram && (
+          <button
+            onClick={onOpenSopDocument}
+            className="hidden md:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[20px] border border-neutral-300 dark:border-neutral-700 text-xs font-medium text-neutral-900 dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+            title="Buat dokumen SOP format PermenPAN-RB dan unduh sebagai PDF"
+          >
+            <FileText size={14} />
+            <span>Dokumen SOP</span>
+          </button>
+        )}
+
         {/* Save Button from Figma: outline pill border-[#acacac] rounded-[20px] */}
         <button
           onClick={handleSaveClick}
@@ -298,7 +311,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           ) : savedNotice ? (
             <>
               <Check size={15} className="text-emerald-600 dark:text-emerald-400" />
-              <span className="text-emerald-700 dark:text-emerald-400 font-semibold hidden sm:inline">Menyimpan</span>
+              <span className="text-emerald-700 dark:text-emerald-400 font-semibold hidden sm:inline">Tersimpan</span>
             </>
           ) : (
             <>
