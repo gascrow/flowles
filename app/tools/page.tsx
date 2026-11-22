@@ -8,9 +8,11 @@ import { DocsPanel } from '@/components/docs/DocsPanel';
 import { RawJsonModal } from '@/components/canvas/RawJsonModal';
 import { SimulationModal } from '@/components/canvas/SimulationModal';
 import { ValidationModal } from '@/components/canvas/ValidationModal';
-import { ViewMode, SOPProcessExtraction, ChatMessage } from '@/lib/types/process';
-import { SampleSOP, parseSopNarrativeToProcess } from '@/lib/mock/sampleSop';
+import { ViewMode, SOPProcessExtraction, ChatMessage, ProcessElement } from '@/lib/types/process';
+import { parseSopNarrativeToProcess } from '@/lib/mock/sampleSop';
 import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
+import { processFromCanvas, readCanvas } from '@/lib/bpmn/fromCanvas';
+import { DiagramFields, createDiagram, getDiagram, updateDiagram } from '@/lib/api/diagrams';
 
 const BpmnCanvas = dynamic(
   () => import('@/components/canvas/BpmnCanvas').then((mod) => mod.BpmnCanvas),
@@ -47,6 +49,82 @@ export default function WorkspacePage() {
   const [isValidationModalOpen, setIsValidationModalOpen] = useState<boolean>(false);
 
   const modelerRef = useRef<any>(null);
+  // Backend diagram being edited (from ?id=); null until the first save of an unsaved session.
+  const diagramIdRef = useRef<string | null>(null);
+  /**
+   * The canvas is the source of truth once the user edits it: rebuild process data from what is drawn,
+   * so swimlane, validation, simulation and Save follow manual edits. Returns null when there is no
+   * diagram, or when the user declines skipping elements the generator does not support.
+   */
+  const syncProcessFromCanvas = (opts: { quiet?: boolean } = {}): SOPProcessExtraction | null => {
+    const modeler = modelerRef.current;
+    if (!modeler || !bpmnXml || modeler.get('elementRegistry').getAll().length <= 1) return activeProcess;
+    const { nodes, flows } = readCanvas(modeler);
+    const { process, skipped } = processFromCanvas(nodes, flows, activeProcess, { useLanes: isSwimlane });
+    if (
+      skipped.length &&
+      !opts.quiet &&
+      !window.confirm(`Elemen berikut belum didukung dan akan dilewati: ${skipped.join(', ')}. Lanjutkan?`)
+    ) {
+      return null;
+    }
+    setActiveProcess(process);
+    return process;
+  };
+
+  /** Open a modal on process data synced from the canvas. */
+  const openWithSyncedProcess = (open: (v: boolean) => void) => () => {
+    if (!bpmnXml || syncProcessFromCanvas()) open(true);
+  };
+
+  // Property Inspector edits (name already written to the canvas by BpmnCanvas; actor lives in process data).
+  const handleElementUpdated = (el: ProcessElement) => {
+    if (isSwimlane && bpmnXml) {
+      // Actor = lane: rebuild right away so the element moves to its new lane.
+      const synced = syncProcessFromCanvas({ quiet: true });
+      if (!synced) return;
+      const next = {
+        ...synced,
+        elements: synced.elements.map((e) => (e.id === el.id ? { ...e, actor: el.actor } : e)),
+      };
+      setActiveProcess(next);
+      setBpmnXml(generateBpmnXml(next, { isSwimlane: true }));
+      return;
+    }
+    setActiveProcess((prev) => {
+      if (!prev) return prev;
+      const exists = prev.elements.some((e) => e.id === el.id);
+      const elements = exists
+        ? prev.elements.map((e) => (e.id === el.id ? { ...e, name: el.name, actor: el.actor, description: el.description } : e))
+        : [...prev.elements, { id: el.id, type: 'userTask' as const, name: el.name, actor: el.actor }];
+      return { ...prev, elements };
+    });
+  };
+
+  const handleImportError = (message: string) => pushAssistantError(`Diagram tidak bisa ditampilkan: ${message}`);
+
+  const pushAssistantError = (content: string) =>
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `msg_${Date.now()}_error`,
+        sender: 'assistant',
+        content,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        status: 'error',
+      },
+    ]);
+
+  // Write to the backend; creates the diagram on first save when the editor was opened without an id.
+  const persistDiagram = async (fields: DiagramFields & { title: string }) => {
+    if (diagramIdRef.current) {
+      await updateDiagram(diagramIdRef.current, fields);
+      return;
+    }
+    const created = await createDiagram({ ...fields, id: crypto.randomUUID(), category: 'Diagram BPMN' });
+    diagramIdRef.current = created.id;
+    window.history.replaceState(null, '', `/tools?id=${encodeURIComponent(created.id)}`);
+  };
 
   // Handle panel resizing via mouse drag
   useEffect(() => {
@@ -95,11 +173,9 @@ export default function WorkspacePage() {
       setActiveProcess(extracted);
       setBpmnXml(xml);
 
-      if (customTitle) {
-        setFileName(customTitle);
-      } else if (extracted.processName && fileName === 'Untitled File') {
-        setFileName(extracted.processName);
-      }
+      const nextTitle =
+        customTitle || (extracted.processName && fileName === 'Untitled File' ? extracted.processName : fileName);
+      setFileName(nextTitle);
 
       const assistantMsg: ChatMessage = {
         id: `msg_${Date.now()}_assistant`,
@@ -111,16 +187,20 @@ export default function WorkspacePage() {
       };
 
       setMessages((prev) => [...prev, assistantMsg]);
+
+      // Auto-save generated diagrams of an existing file so leaving the page does not lose them.
+      if (diagramIdRef.current) {
+        persistDiagram({
+          title: nextTitle,
+          content: narrativeText,
+          xml,
+          process: extracted,
+          elementsCount: extracted.elements.length,
+        }).catch((saveErr) => console.error('Auto-save failed:', saveErr));
+      }
     } catch (err: any) {
       console.error('Extraction error:', err);
-      const errorMsg: ChatMessage = {
-        id: `msg_${Date.now()}_error`,
-        sender: 'assistant',
-        content: `Gagal mengekstrak proses: ${err.message || 'Format tidak valid'}`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        status: 'error',
-      };
-      setMessages((prev) => [...prev, errorMsg]);
+      pushAssistantError(`Gagal mengekstrak proses: ${err.message || 'Format tidak valid'}`);
     } finally {
       setIsProcessing(false);
     }
@@ -137,43 +217,65 @@ export default function WorkspacePage() {
     processSopNarrative(text);
   };
 
-  // Consume a prompt / imported SOP handed over from the dashboard (one-shot)
-  const consumedHandoff = useRef(false);
+  // Load the diagram opened from the dashboard (/tools?id=...). Saved XML wins; otherwise generate from the narrative.
+  const loadedDiagram = useRef(false);
   useEffect(() => {
-    if (consumedHandoff.current) return;
-    consumedHandoff.current = true;
-    try {
-      const text = sessionStorage.getItem('flowles_initial_prompt');
-      const title = sessionStorage.getItem('flowles_initial_title') || undefined;
-      sessionStorage.removeItem('flowles_initial_prompt');
-      sessionStorage.removeItem('flowles_initial_title');
-      if (text && text.trim()) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `msg_${Date.now()}_user`,
-            sender: 'user',
-            content: text,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          },
-        ]);
-        processSopNarrative(text, title);
-      }
-    } catch {
-      // sessionStorage unavailable
-    }
+    if (loadedDiagram.current) return;
+    loadedDiagram.current = true;
+    const id = new URLSearchParams(window.location.search).get('id');
+    if (!id) return;
+    diagramIdRef.current = id;
+    getDiagram(id)
+      .then((d) => {
+        setFileName(d.title);
+        setSopDocumentText(d.content || '');
+        if (d.xml) {
+          setBpmnXml(d.xml);
+          setActiveProcess(d.process || null);
+        } else if (d.content && d.content.trim()) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `msg_${Date.now()}_user`,
+              sender: 'user',
+              content: d.content as string,
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            },
+          ]);
+          processSopNarrative(d.content, d.title);
+        }
+      })
+      .catch((err) => {
+        // Unknown/foreign id: work unsaved instead of overwriting; first Save creates a new diagram.
+        diagramIdRef.current = null;
+        pushAssistantError(`Gagal memuat file: ${err instanceof Error ? err.message : 'Terjadi kesalahan.'}`);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSelectPreset = (preset: SampleSOP) => {
-    const userMsg: ChatMessage = {
-      id: `msg_${Date.now()}_preset`,
-      sender: 'user',
-      content: `Muat SOP: ${preset.title}`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-    setMessages((prev) => [...prev, userMsg]);
-    processSopNarrative(preset.narrative, preset.title);
+  // Save button: take XML from the modeler so manual canvas edits are kept.
+  const handleSave = async (): Promise<boolean> => {
+    try {
+      let xml = bpmnXml;
+      // Only trust the modeler when it actually shows a diagram; an empty canvas must not overwrite saved XML.
+      const modeler = modelerRef.current;
+      if (modeler && bpmnXml && modeler.get('elementRegistry').getAll().length > 1) {
+        xml = (await modeler.saveXML({ format: true })).xml;
+      }
+      // Keep the stored process data in step with the saved XML (the XML keeps any unsupported elements).
+      const process = syncProcessFromCanvas({ quiet: true });
+      await persistDiagram({
+        title: fileName,
+        content: sopDocumentText,
+        xml,
+        process,
+        elementsCount: process?.elements.length ?? 0,
+      });
+      return true;
+    } catch (err) {
+      console.error('Save failed:', err);
+      return false;
+    }
   };
 
   const handleNewChat = () => {
@@ -187,11 +289,12 @@ export default function WorkspacePage() {
   // Toggle Swimlane mode (Pasca-MVP)
   const handleToggleSwimlane = () => {
     const nextState = !isSwimlane;
-    setIsSwimlane(nextState);
-    if (activeProcess) {
-      const xml = generateBpmnXml(activeProcess, { isSwimlane: nextState });
-      setBpmnXml(xml);
+    if (bpmnXml) {
+      const process = syncProcessFromCanvas();
+      if (!process) return;
+      setBpmnXml(generateBpmnXml(process, { isSwimlane: nextState }));
     }
+    setIsSwimlane(nextState);
   };
 
   // Export .bpmn XML file
@@ -242,11 +345,12 @@ export default function WorkspacePage() {
         onToggleChat={() => setIsChatOpen(!isChatOpen)}
         isChatOpen={isChatOpen}
         hasDiagram={Boolean(bpmnXml)}
-        onOpenRawJsonModal={() => setIsRawJsonModalOpen(true)}
-        onOpenSimulationModal={() => setIsSimulationModalOpen(true)}
-        onOpenValidationModal={() => setIsValidationModalOpen(true)}
+        onOpenRawJsonModal={openWithSyncedProcess(setIsRawJsonModalOpen)}
+        onOpenSimulationModal={openWithSyncedProcess(setIsSimulationModalOpen)}
+        onOpenValidationModal={openWithSyncedProcess(setIsValidationModalOpen)}
         isSwimlane={isSwimlane}
         onToggleSwimlane={handleToggleSwimlane}
+        onSave={handleSave}
       />
 
       {/* 2. Main Workspace Split View */}
@@ -279,6 +383,8 @@ export default function WorkspacePage() {
               onTriggerAi={() => setIsChatOpen((prev) => !prev)}
               isProcessing={isProcessing}
               activeProcessElements={activeProcess?.elements || []}
+              onElementUpdated={handleElementUpdated}
+              onImportError={handleImportError}
             />
           </main>
         )}
@@ -322,6 +428,8 @@ export default function WorkspacePage() {
                 onTriggerAi={() => setIsChatOpen((prev) => !prev)}
                 isProcessing={isProcessing}
                 activeProcessElements={activeProcess?.elements || []}
+                onElementUpdated={handleElementUpdated}
+                onImportError={handleImportError}
               />
             </main>
           </>
@@ -348,7 +456,6 @@ export default function WorkspacePage() {
             <ChatPanel
               messages={messages}
               onSendMessage={handleSendMessage}
-              onSelectPreset={handleSelectPreset}
               onNewChat={handleNewChat}
               isProcessing={isProcessing}
               activeProcess={activeProcess}
@@ -377,8 +484,7 @@ export default function WorkspacePage() {
         processData={activeProcess}
         onApplyRepairedProcess={(repaired) => {
           setActiveProcess(repaired);
-          const newXml = generateBpmnXml(repaired, { isSwimlane });
-          setBpmnXml(newXml);
+          setBpmnXml(generateBpmnXml(repaired, { isSwimlane }));
         }}
       />
     </div>

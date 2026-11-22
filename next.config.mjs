@@ -5,6 +5,15 @@ const nextConfig = {
     config.resolve.fallback = { fs: false, path: false };
     return config;
   },
+  async redirects() {
+    return [
+      {
+        source: '/tours',
+        destination: '/demo',
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

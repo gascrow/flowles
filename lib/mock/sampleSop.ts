@@ -1,16 +1,6 @@
 import { SOPProcessExtraction } from '../types/process';
 import { parseDynamicSopNarrative } from '../ai/dynamicParser';
 
-export interface SampleSOP {
-  id: string;
-  title: string;
-  shortDesc: string;
-  narrative: string;
-  expectedExtraction?: SOPProcessExtraction;
-}
-
-export const SAMPLE_SOPS: SampleSOP[] = [];
-
 /**
  * Parses arbitrary narrative text 100% dynamically via API or local dynamic parser.
  * NO HARDCODED KEYWORD MAPPINGS!

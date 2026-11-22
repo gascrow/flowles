@@ -9,20 +9,20 @@ export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md">
+    <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md  shadow-xs transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        {/* Brand Logo */}
+        {/* Brand Logo (Hitam di Navbar Latar Putih) */}
         <Link href="/" className="flex items-center gap-2 group">
-          <FlowlesLogo className="h-9 w-auto shrink-0 transition-transform duration-200 group-hover:scale-105" />
+          <FlowlesLogo variant="black" className="h-9 w-auto shrink-0 transition-transform duration-200 group-hover:scale-105" />
         </Link>
 
         {/* Center Navigation Links (matching Figma screenshot) */}
         <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-neutral-600">
           <a
-            href="#demo"
+            href="/"
             className="hover:text-neutral-950 transition-colors"
           >
-            Demo
+            Beranda
           </a>
           <a
             href="#features"
@@ -53,7 +53,7 @@ export const Navbar: React.FC = () => {
             Masuk
           </Link>
           <Link
-            href="/tours"
+            href="/demo"
             className="inline-flex items-center justify-center px-6 py-2 rounded-full text-sm font-semibold text-white bg-neutral-950 hover:bg-neutral-800 shadow-xs hover:shadow-md transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
           >
             Coba
@@ -115,7 +115,8 @@ export const Navbar: React.FC = () => {
               Masuk
             </Link>
             <Link
-              href="/tours"
+              href="/demo"
+              onClick={() => setMobileMenuOpen(false)}
               className="w-full text-center py-2.5 px-4 text-sm font-semibold text-white bg-neutral-950 hover:bg-neutral-800 rounded-full"
             >
               Coba

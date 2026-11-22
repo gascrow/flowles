@@ -11,7 +11,6 @@ import {
   Sun,
   Moon,
   Check,
-  Copy,
   ChevronDown,
   Upload,
 } from 'lucide-react';
@@ -42,8 +41,6 @@ const inputCls =
   'w-full h-9 px-3 text-xs rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800/80 outline-none focus:border-blue-500 dark:focus:border-blue-400 text-neutral-900 dark:text-white transition-colors';
 const selectCls =
   'w-full h-9 px-3 text-xs rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800/80 outline-none focus:border-blue-500 dark:focus:border-blue-400 text-neutral-900 dark:text-white appearance-none pr-8 cursor-pointer transition-colors';
-const primaryBtn =
-  'px-3.5 h-9 rounded-lg text-xs font-semibold bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 disabled:opacity-40 transition';
 
 export const SettingsModal: React.FC = () => {
   const toast = useToast();
@@ -55,13 +52,11 @@ export const SettingsModal: React.FC = () => {
     activeTeam,
     updateTeam,
     deleteTeam,
-    inviteMember,
     removeMember,
     currentUser,
     updateCurrentUser,
   } = useWorkspace();
 
-  const [email, setEmail] = useState('');
   const [teamName, setTeamName] = useState('');
   const [diagramFormat, setDiagramFormat] = useState('BPMN 2.0 (Flowles)');
   const [linkAccess, setLinkAccess] = useState('Anyone with the link can Edit');
@@ -95,30 +90,8 @@ export const SettingsModal: React.FC = () => {
 
   const members = activeTeam.members || [];
   const isPersonal = activeTeam.id === `team-${currentUser?.id}`;
-  const inviteLink =
-    typeof window !== 'undefined' ? `${window.location.origin}/register?invite=${encodeURIComponent(activeTeam.id)}` : '';
 
   // ---- Handlers ----
-  const handleInvite = (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = inviteMember(email);
-    if (res.ok) {
-      toast.success('Undangan dibuat', `${email.trim()} ditambahkan ke ${activeTeam.name}.`);
-      setEmail('');
-    } else {
-      toast.error('Gagal mengundang', res.error);
-    }
-  };
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(inviteLink);
-      toast.success('Link disalin', 'Link undangan tersalin ke clipboard.');
-    } catch {
-      toast.error('Gagal menyalin link');
-    }
-  };
-
   const handleSaveTeamName = () => {
     const clean = teamName.trim();
     if (!clean) {
@@ -155,18 +128,35 @@ export const SettingsModal: React.FC = () => {
     }
   };
 
-  const handleSaveFullName = () => {
+  /** Persist name/photo on the backend; returns false (after a toast) when it failed. */
+  const saveProfile = async (patch: { name?: string; profile_image_url?: string }): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/auth/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Gagal menyimpan profil.');
+      updateCurrentUser(data.user);
+      return true;
+    } catch (err) {
+      toast.error('Gagal menyimpan profil', err instanceof Error ? err.message : 'Terjadi kesalahan.');
+      return false;
+    }
+  };
+
+  const handleSaveFullName = async () => {
     const clean = fullName.trim();
-    if (!clean) return;
-    if (clean !== currentUser?.name) {
-      updateCurrentUser({ name: clean });
+    if (!clean || clean === currentUser?.name) return;
+    if (await saveProfile({ name: clean })) {
       toast.success('Nama profil diperbarui', `"${clean}"`);
     }
   };
 
   const handleFileUpload = (
     e: React.ChangeEvent<HTMLInputElement>,
-    onDone: (dataUrl: string) => void,
+    onDone: (dataUrl: string) => void | Promise<boolean>,
     successMsg: string
   ) => {
     const file = e.target.files?.[0];
@@ -177,9 +167,8 @@ export const SettingsModal: React.FC = () => {
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onDone(reader.result);
+    reader.onload = async () => {
+      if (typeof reader.result === 'string' && (await onDone(reader.result)) !== false) {
         toast.success(successMsg);
       }
     };
@@ -226,8 +215,8 @@ export const SettingsModal: React.FC = () => {
                         onClick={() => openSettings(id)}
                         className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                           active
-                            ? 'bg-blue-600 text-white font-medium shadow-xs'
-                            : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white'
+                            ? 'bg-black text-white font-medium shadow-xs'
+                            : 'text-black dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white'
                         }`}
                       >
                         <Icon size={15} className="shrink-0" />
@@ -514,7 +503,7 @@ export const SettingsModal: React.FC = () => {
                       onChange={(e) =>
                         handleFileUpload(
                           e,
-                          (url) => updateCurrentUser({ profile_image_url: url }),
+                          (url) => saveProfile({ profile_image_url: url }),
                           'Foto profil berhasil diperbarui'
                         )
                       }
@@ -533,23 +522,12 @@ export const SettingsModal: React.FC = () => {
 
             {/* 3. TEAM MEMBERS */}
             {settingsSection === 'members' && (
-              <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6">
+              <div className="grid grid-cols-1 gap-6">
                 <div className="space-y-4">
-                  <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                    Flowles dibuat untuk kolaborasi tim. Semua anggota tim melihat folder dan file yang sama di dashboard.
+                  {/* shortcut: teams live only in this browser; enable invites once the backend stores teams. */}
+                  <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed rounded-lg border border-dashed border-neutral-300 dark:border-neutral-700 p-3">
+                    Undangan anggota tim segera hadir. Saat ini file dan folder hanya terlihat oleh pemiliknya.
                   </p>
-                  <form onSubmit={handleInvite} className="flex gap-2">
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Undang via alamat email"
-                      className={inputCls}
-                    />
-                    <button type="submit" disabled={!email.trim()} className={primaryBtn}>
-                      Invite
-                    </button>
-                  </form>
                   <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
                     {members.map((m) => {
                       const isMe = m.email === currentUser?.email;
@@ -588,39 +566,6 @@ export const SettingsModal: React.FC = () => {
                       );
                     })}
                   </ul>
-                </div>
-
-                <div className="h-fit rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/40 p-4 space-y-3">
-                  <p className="text-xs font-semibold">Settings</p>
-                  <label className="flex items-center justify-between text-xs">
-                    Invite Link
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={!!activeTeam.inviteLinkEnabled}
-                      onClick={() => updateTeam(activeTeam.id, { inviteLinkEnabled: !activeTeam.inviteLinkEnabled })}
-                      className={`w-9 h-5 rounded-full relative transition-colors ${
-                        activeTeam.inviteLinkEnabled ? 'bg-neutral-900 dark:bg-white' : 'bg-neutral-300 dark:bg-neutral-700'
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 w-4 h-4 rounded-full bg-white dark:bg-neutral-900 transition-all ${
-                          activeTeam.inviteLinkEnabled ? 'left-[18px]' : 'left-0.5'
-                        }`}
-                      />
-                    </button>
-                  </label>
-                  {activeTeam.inviteLinkEnabled && (
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 break-all">{inviteLink}</p>
-                      <button
-                        onClick={copyLink}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-800 dark:text-neutral-200 hover:underline"
-                      >
-                        <Copy size={11} /> Copy link
-                      </button>
-                    </div>
-                  )}
                 </div>
               </div>
             )}

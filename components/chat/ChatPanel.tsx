@@ -2,7 +2,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { ChatMessage, SOPProcessExtraction } from '@/lib/types/process';
-import { SampleSOP, SAMPLE_SOPS } from '@/lib/mock/sampleSop';
 import {
   Send,
   Plus,
@@ -11,13 +10,11 @@ import {
   CheckCircle2,
   RefreshCw,
   Upload,
-  BookOpen,
 } from 'lucide-react';
 
 interface ChatPanelProps {
   messages: ChatMessage[];
   onSendMessage: (text: string) => void;
-  onSelectPreset: (preset: SampleSOP) => void;
   onNewChat: () => void;
   isProcessing: boolean;
   activeProcess: SOPProcessExtraction | null;
@@ -26,7 +23,6 @@ interface ChatPanelProps {
 export const ChatPanel: React.FC<ChatPanelProps> = ({
   messages,
   onSendMessage,
-  onSelectPreset,
   onNewChat,
   isProcessing,
 }) => {
@@ -155,27 +151,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               <Sparkles size={22} />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-semibold text-neutral-900 dark:text-white">SOP AI Assistant</h3>
+              <h3 className="text-sm sm:text-base font-semibold text-neutral-900 dark:text-white">Flowles AI Assistant</h3>
               <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 max-w-[280px] leading-relaxed">
                 Tuliskan prosedur naratif SOP untuk mengekstrak alur proses dan merender diagram BPMN 2.0.
               </p>
-            </div>
-
-            {/* Quick Sample Presets */}
-            <div className="w-full pt-2 space-y-1.5 text-left">
-              <div className="text-[10px] font-semibold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider px-1">
-                Preset SOP Cepat:
-              </div>
-              {SAMPLE_SOPS.slice(0, 3).map((preset) => (
-                <button
-                  key={preset.id}
-                  onClick={() => onSelectPreset(preset)}
-                  className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-black dark:hover:border-neutral-600 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 text-left text-xs transition-colors flex items-center space-x-2"
-                >
-                  <BookOpen size={14} className="text-neutral-400 shrink-0" />
-                  <span className="font-medium text-neutral-800 dark:text-neutral-200 truncate">{preset.title}</span>
-                </button>
-              ))}
             </div>
           </div>
         ) : (

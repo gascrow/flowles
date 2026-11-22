@@ -45,7 +45,7 @@ export const InteractiveDemo: React.FC = () => {
   ];
 
   return (
-    <div className="w-full max-w-5xl mx-auto rounded-3xl overflow-hidden shadow-2xl border border-neutral-800 bg-neutral-900 text-neutral-100 transition-all">
+    <div className="w-full max-w-ful mx-auto rounded-3xl overflow-hidden shadow-2xl border border-neutral-800 bg-neutral-900 text-neutral-100 transition-all">
       {/* 4 Tabs Bar at Top */}
       <div className="grid grid-cols-2 sm:grid-cols-4 bg-neutral-950 border-b border-neutral-800">
         {tabs.map((tab) => {

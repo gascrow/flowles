@@ -1,91 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getFlowlessBaseUrl, getFlowlessConfigStatus } from '@/lib/server/flowlessConfig';
-import { getTokenFromRequest, fetchCurrentUser } from '@/lib/auth/session';
+import { getFlowlessConfigStatus } from '@/lib/server/flowlessConfig';
+import { requireUser } from '@/lib/auth/session';
+import { backendFetch } from '@/lib/server/backendProxy';
 
 export async function GET(req: NextRequest) {
-  const token = getTokenFromRequest(req);
-  if (!token) {
-    return NextResponse.json({ error: 'Tidak terautentikasi' }, { status: 401 });
-  }
+  const auth = await requireUser(req, { admin: true });
+  if (auth instanceof NextResponse) return auth;
 
-  const currentUser = await fetchCurrentUser(token);
-  if (!currentUser || currentUser.role !== 'admin') {
-    return NextResponse.json({ error: 'Akses ditolak. Khusus Administrator.' }, { status: 403 });
-  }
+  const [page, all] = await Promise.all([
+    backendFetch('/api/v1/users/?page=1', { token: auth.token, timeoutMs: 8000 }),
+    backendFetch('/api/v1/users/all', { token: auth.token, timeoutMs: 8000 }),
+  ]);
 
-  const base = getFlowlessBaseUrl().replace(/\/$/, '');
-  let users: any[] = [];
-  let total = 0;
-
-  try {
-    const upstream = await fetch(`${base}/api/v1/users/?page=1`, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      signal: AbortSignal.timeout(8000),
-    });
-
-    if (upstream.ok) {
-      const data = await upstream.json();
-      users = Array.isArray(data?.users) ? data.users : [];
-      total = typeof data?.total === 'number' ? data.total : users.length;
-    }
-  } catch {
-    // fallback
-  }
-
-  // Also query users/all if available to compute exact breakdown
-  let adminCount = 0;
-  let userCount = 0;
-  let pendingCount = 0;
-
-  try {
-    const allRes = await fetch(`${base}/api/v1/users/all`, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      signal: AbortSignal.timeout(8000),
-    });
-
-    if (allRes.ok) {
-      const allData = await allRes.json();
-      const allUsers = Array.isArray(allData?.users) ? allData.users : [];
-      total = allUsers.length;
-      allUsers.forEach((u: any) => {
-        if (u.role === 'admin') adminCount++;
-        else if (u.role === 'user') userCount++;
-        else if (u.role === 'pending') pendingCount++;
-      });
-    } else {
-      users.forEach((u: any) => {
-        if (u.role === 'admin') adminCount++;
-        else if (u.role === 'user') userCount++;
-        else if (u.role === 'pending') pendingCount++;
-      });
-    }
-  } catch {
-    users.forEach((u: any) => {
-      if (u.role === 'admin') adminCount++;
-      else if (u.role === 'user') userCount++;
-      else if (u.role === 'pending') pendingCount++;
-    });
-  }
+  const recent: any[] = page.ok && Array.isArray(page.data?.users) ? page.data.users : [];
+  // Prefer the full list for exact counts; fall back to the first page.
+  const counted: any[] = all.ok && Array.isArray(all.data?.users) ? all.data.users : recent;
+  const total = all.ok ? counted.length : typeof page.data?.total === 'number' ? page.data.total : recent.length;
+  const countRole = (role: string) => counted.filter((u) => u.role === role).length;
 
   const aiStatus = await getFlowlessConfigStatus();
 
   return NextResponse.json({
     stats: {
       totalUsers: total,
-      adminCount,
-      userCount,
-      pendingCount,
+      adminCount: countRole('admin'),
+      userCount: countRole('user'),
+      pendingCount: countRole('pending'),
       aiConfigured: aiStatus.configured,
       aiModelId: aiStatus.modelId,
       aiSource: aiStatus.source,
     },
-    recentUsers: users.slice(0, 5),
+    recentUsers: recent.slice(0, 5),
   });
 }
-

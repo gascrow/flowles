@@ -35,6 +35,9 @@ export function parseDynamicSopNarrative(text: string): SOPProcessExtraction {
   } else if (firstLine.length < 60 && !firstLine.match(/^\d+[\.\)]/)) {
     processTitle = firstLine.replace(/^[#\*\s]+/, '').trim();
   }
+  // A heading line ("SOP Cuti") names the process and is not a step; a first sentence ("... cuti.") still is.
+  const firstLineIsHeading =
+    processTitle !== 'Alur Proses Bisnis' && cleanText.includes('\n') && !/[.!?]$/.test(firstLine);
 
   // 2. Extract Candidate Action Steps
   const rawLines = cleanText
@@ -45,6 +48,7 @@ export function parseDynamicSopNarrative(text: string): SOPProcessExtraction {
   const steps: string[] = [];
 
   for (const line of rawLines) {
+    if (firstLineIsHeading && line === firstLine) continue;
     // Ignore meta header lines
     const lower = line.toLowerCase();
     if (
@@ -93,7 +97,8 @@ export function parseDynamicSopNarrative(text: string): SOPProcessExtraction {
   candidateSteps.forEach((stepText, idx) => {
     // Clean step prefix (e.g. "1.", "a.", "- ", "* ")
     const cleanStep = stepText
-      .replace(/^[\d\.\-\*a-zA-Z\)]+\s*/, '')
+      // Only list markers ("1.", "2.1)", "a.", "-", "*", "•"); never the first word of the step.
+      .replace(/^(?:\d+(?:\.\d+)*[.)]|[a-zA-Z][.)]|[-*•])\s*/, '')
       .replace(/^langkah\s*\d*[\:\.]?\s*/i, '')
       .trim();
 

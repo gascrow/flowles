@@ -23,6 +23,7 @@ import {
   LayoutGrid,
 } from 'lucide-react';
 import { AuthUser } from '@/lib/auth/session';
+import { loadCurrentUser } from '@/lib/auth/clientSession';
 import { useTheme } from '@/lib/theme/ThemeContext';
 
 interface HeaderToolbarProps {
@@ -40,7 +41,8 @@ interface HeaderToolbarProps {
   onOpenValidationModal?: () => void;
   isSwimlane: boolean;
   onToggleSwimlane: () => void;
-  onSave?: () => void;
+  /** Return false when saving failed so the button shows an error instead of "Saved". */
+  onSave?: () => void | boolean | Promise<boolean>;
 }
 
 export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
@@ -67,17 +69,12 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          setUser(data.user);
-        }
-      })
-      .catch(() => {});
+    loadCurrentUser().then((u) => u && setUser(u));
   }, []);
 
   const handleTitleSubmit = () => {
@@ -89,10 +86,12 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
     }
   };
 
-  const handleSaveClick = () => {
-    if (onSave) {
-      onSave();
-    }
+  const handleSaveClick = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    const ok = onSave ? (await onSave()) !== false : true;
+    setIsSaving(false);
+    setSaveFailed(!ok);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2000);
   };
@@ -289,9 +288,14 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         <button
           onClick={handleSaveClick}
           className="h-7 sm:h-10 px-3.5 sm:px-5 rounded-[20px] border border-[#acacac] dark:border-neutral-700 hover:border-black dark:hover:border-white text-black dark:text-white text-xs sm:text-sm font-medium flex items-center space-x-1.5 sm:space-x-2 transition-colors"
-          title="Simpan dokumen secara lokal"
+          title="Simpan diagram ke server"
+          disabled={isSaving}
         >
-          {savedNotice ? (
+          {savedNotice && saveFailed ? (
+            <span className="text-rose-600 dark:text-rose-400 font-semibold">Gagal menyimpan</span>
+          ) : isSaving ? (
+            <span className="hidden sm:inline">Menyimpan...</span>
+          ) : savedNotice ? (
             <>
               <Check size={15} className="text-emerald-600 dark:text-emerald-400" />
               <span className="text-emerald-700 dark:text-emerald-400 font-semibold hidden sm:inline">Saved</span>
@@ -322,10 +326,10 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
               ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 shadow-xs'
               : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-neutral-700'
           }`}
-          title="Toggle Panel SOP AI"
+          title="Toggle Panel Flowles AI"
         >
           <Sparkles size={15} />
-          <span>{isChatOpen ? 'Close' : 'SOP AI'}</span>
+          <span>{isChatOpen ? 'Close' : 'Flowles AI'}</span>
         </button>
 
         {/* User Profile Avatar with Role & Menu */}

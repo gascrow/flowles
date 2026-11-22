@@ -46,3 +46,5 @@ skills-lock.json
 .antigravity
 CLAUDE.md
 AGENTS.md
+# Compiled unit tests (npm test)
+.test-build/
