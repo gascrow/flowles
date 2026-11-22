@@ -56,7 +56,7 @@ const VERBS = new Set(
     'informasikan beritahu notifikasi konfirmasi koordinasikan jadwalkan survei ukur uji inspeksi kembalikan revisi ' +
     'perbaiki proses lakukan laksanakan buka tutup daftarkan registrasi cari pilih tentukan minta ajukan laporkan ' +
     'publikasikan umumkan teruskan disposisikan agendakan scan pindai salin gandakan ambil antar kirimkan hubungi ' +
-    'wawancarai klarifikasi rekap rekapitulasi monitor pantau audit approve submit'
+    'wawancarai klarifikasi rekap rekapitulasi monitor pantau audit approve submit beri berikan tanggapi balas jawab tunjuk tugaskan alokasikan salurkan kirimkan input-kan siapkan lengkapi tindaklanjuti tindak lanjuti orientasi perkenalkan tutup tagih lunasi sesuaikan negosiasikan nego susun tetapkan pasang perbaiki ganti'
   ).split(/\s+/)
 );
 

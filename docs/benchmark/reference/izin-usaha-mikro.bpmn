@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+  xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+  id="Definitions_SOP2Flow_1"
+  targetNamespace="http://bpmn.io/schema/bpmn"
+  exporter="Flowles AI Modeler"
+  exporterVersion="3.0.0"
+  modeler:executionPlatform="Camunda Platform"
+  modeler:executionPlatformVersion="7.21.0">
+  <bpmn:collaboration id="Collaboration_1">
+    <bpmn:participant id="Participant_1" name="Penerbitan Izin Usaha Mikro" processRef="Process_SOP2Flow_1" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_SOP2Flow_1" name="Penerbitan Izin Usaha Mikro" isExecutable="true" camunda:historyTimeToLive="180">
+  <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="Lane_1" name="Pemohon">
+        <bpmn:flowNodeRef>Start_Permohonan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Ajukan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Lengkapi</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Petugas Loket">
+        <bpmn:flowNodeRef>Gateway_Join_Task_Periksa</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Periksa</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Lengkap</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Kembalikan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Serahkan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_IzinDiterima</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Kepala Seksi Perizinan">
+        <bpmn:flowNodeRef>Task_Verifikasi</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="Kepala Bidang">
+        <bpmn:flowNodeRef>Task_Paraf</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_5" name="Kepala Dinas">
+        <bpmn:flowNodeRef>Task_TandaTangan</bpmn:flowNodeRef>
+      </bpmn:lane>
+  </bpmn:laneSet>
+  <bpmn:startEvent id="Start_Permohonan" name="Permohonan Izin Diajukan">
+    <bpmn:outgoing>Flow_1</bpmn:outgoing>
+  </bpmn:startEvent>
+  <bpmn:userTask id="Task_Ajukan" name="Ajukan Permohonan dan Berkas" camunda:candidateGroups="pemohon">
+    <bpmn:incoming>Flow_1</bpmn:incoming>
+    <bpmn:outgoing>Flow_2</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:exclusiveGateway id="Gateway_Join_Task_Periksa">
+    <bpmn:incoming>Flow_2</bpmn:incoming>
+    <bpmn:incoming>Flow_7</bpmn:incoming>
+    <bpmn:outgoing>Flow_Gateway_Join_Task_Periksa_Task_Periksa</bpmn:outgoing>
+  </bpmn:exclusiveGateway>
+  <bpmn:userTask id="Task_Periksa" name="Periksa Kelengkapan Berkas" camunda:candidateGroups="petugas-loket">
+    <bpmn:documentation>[SLA: 30 menit = PT30M]</bpmn:documentation>
+    <bpmn:extensionElements>
+      <camunda:formData>
+        <camunda:formField id="berkasLengkap" label="Berkas lengkap?" type="enum">
+          <camunda:validation>
+            <camunda:constraint name="required" />
+          </camunda:validation>
+          <camunda:value id="lengkap" name="Lengkap" />
+          <camunda:value id="tidak_lengkap" name="Tidak lengkap" />
+        </camunda:formField>
+      </camunda:formData>
+    </bpmn:extensionElements>
+    <bpmn:incoming>Flow_Gateway_Join_Task_Periksa_Task_Periksa</bpmn:incoming>
+    <bpmn:outgoing>Flow_3</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:exclusiveGateway id="Gateway_Lengkap" name="Berkas lengkap?" default="Flow_5">
+    <bpmn:incoming>Flow_3</bpmn:incoming>
+    <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    <bpmn:outgoing>Flow_5</bpmn:outgoing>
+  </bpmn:exclusiveGateway>
+  <bpmn:userTask id="Task_Kembalikan" name="Kembalikan Berkas ke Pemohon" camunda:candidateGroups="petugas-loket">
+    <bpmn:incoming>Flow_5</bpmn:incoming>
+    <bpmn:outgoing>Flow_6</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:userTask id="Task_Lengkapi" name="Lengkapi Berkas Persyaratan" camunda:candidateGroups="pemohon">
+    <bpmn:incoming>Flow_6</bpmn:incoming>
+    <bpmn:outgoing>Flow_7</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:userTask id="Task_Verifikasi" name="Verifikasi Teknis Permohonan" camunda:candidateGroups="kepala-seksi-perizinan">
+    <bpmn:documentation>[SLA: 2 hari kerja = P2D]</bpmn:documentation>
+    <bpmn:incoming>Flow_4</bpmn:incoming>
+    <bpmn:outgoing>Flow_8</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:userTask id="Task_Paraf" name="Paraf Draf Surat Izin" camunda:candidateGroups="kepala-bidang">
+    <bpmn:incoming>Flow_8</bpmn:incoming>
+    <bpmn:outgoing>Flow_9</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:userTask id="Task_TandaTangan" name="Tanda Tangani Surat Izin Elektronik" camunda:candidateGroups="kepala-dinas">
+    <bpmn:incoming>Flow_9</bpmn:incoming>
+    <bpmn:outgoing>Flow_10</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:userTask id="Task_Serahkan" name="Serahkan Surat Izin" camunda:candidateGroups="petugas-loket">
+    <bpmn:incoming>Flow_10</bpmn:incoming>
+    <bpmn:outgoing>Flow_11</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:endEvent id="End_IzinDiterima" name="Surat Izin Diterima Pemohon">
+    <bpmn:incoming>Flow_11</bpmn:incoming>
+  </bpmn:endEvent>
+  <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_Permohonan" targetRef="Task_Ajukan" />
+  <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Ajukan" targetRef="Gateway_Join_Task_Periksa" />
+  <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Periksa" targetRef="Gateway_Lengkap" />
+  <bpmn:sequenceFlow id="Flow_4" sourceRef="Gateway_Lengkap" targetRef="Task_Verifikasi" name="Lengkap">
+    <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${berkasLengkap == &apos;lengkap&apos;}</bpmn:conditionExpression>
+  </bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="Flow_5" sourceRef="Gateway_Lengkap" targetRef="Task_Kembalikan" name="Tidak lengkap" />
+  <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_Kembalikan" targetRef="Task_Lengkapi" />
+  <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_Lengkapi" targetRef="Gateway_Join_Task_Periksa" />
+  <bpmn:sequenceFlow id="Flow_8" sourceRef="Task_Verifikasi" targetRef="Task_Paraf" />
+  <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_Paraf" targetRef="Task_TandaTangan" />
+  <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_TandaTangan" targetRef="Task_Serahkan" />
+  <bpmn:sequenceFlow id="Flow_11" sourceRef="Task_Serahkan" targetRef="End_IzinDiterima" />
+  <bpmn:sequenceFlow id="Flow_Gateway_Join_Task_Periksa_Task_Periksa" sourceRef="Gateway_Join_Task_Periksa" targetRef="Task_Periksa" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_1">
+    <bpmndi:BPMNShape id="Participant_1_di" bpmnElement="Participant_1" isHorizontal="true">
+      <dc:Bounds x="140" y="120" width="1788" height="800" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+      <dc:Bounds x="170" y="120" width="1758" height="160" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+      <dc:Bounds x="170" y="280" width="1758" height="160" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
+      <dc:Bounds x="170" y="440" width="1758" height="160" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
+      <dc:Bounds x="170" y="600" width="1758" height="160" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_5_di" bpmnElement="Lane_5" isHorizontal="true">
+      <dc:Bounds x="170" y="760" width="1758" height="160" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Start_Permohonan_di" bpmnElement="Start_Permohonan">
+      <dc:Bounds x="242" y="182" width="36" height="36" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="210" y="224" width="100" height="27" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Ajukan_di" bpmnElement="Task_Ajukan">
+      <dc:Bounds x="370" y="160" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Gateway_Join_Task_Periksa_di" bpmnElement="Gateway_Join_Task_Periksa" isMarkerVisible="true">
+      <dc:Bounds x="575" y="335" width="50" height="50" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Periksa_di" bpmnElement="Task_Periksa">
+      <dc:Bounds x="710" y="320" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Gateway_Lengkap_di" bpmnElement="Gateway_Lengkap" isMarkerVisible="true">
+      <dc:Bounds x="915" y="335" width="50" height="50" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="890" y="302" width="100" height="27" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Kembalikan_di" bpmnElement="Task_Kembalikan">
+      <dc:Bounds x="1050" y="320" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Lengkapi_di" bpmnElement="Task_Lengkapi">
+      <dc:Bounds x="1220" y="160" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Verifikasi_di" bpmnElement="Task_Verifikasi">
+      <dc:Bounds x="1050" y="480" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Paraf_di" bpmnElement="Task_Paraf">
+      <dc:Bounds x="1220" y="640" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_TandaTangan_di" bpmnElement="Task_TandaTangan">
+      <dc:Bounds x="1390" y="800" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Serahkan_di" bpmnElement="Task_Serahkan">
+      <dc:Bounds x="1560" y="320" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="End_IzinDiterima_di" bpmnElement="End_IzinDiterima">
+      <dc:Bounds x="1772" y="342" width="36" height="36" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="1740" y="384" width="100" height="27" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+      <di:waypoint x="278" y="200" />
+      <di:waypoint x="370" y="200" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+      <di:waypoint x="490" y="200" />
+      <di:waypoint x="600" y="200" />
+      <di:waypoint x="600" y="335" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+      <di:waypoint x="830" y="360" />
+      <di:waypoint x="915" y="360" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+      <di:waypoint x="940" y="385" />
+      <di:waypoint x="940" y="520" />
+      <di:waypoint x="1050" y="520" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="946" y="446" width="70" height="14" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+      <di:waypoint x="965" y="360" />
+      <di:waypoint x="1050" y="360" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="973" y="342" width="70" height="14" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+      <di:waypoint x="1170" y="360" />
+      <di:waypoint x="1280" y="360" />
+      <di:waypoint x="1280" y="240" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+      <di:waypoint x="1280" y="160" />
+      <di:waypoint x="1280" y="140" />
+      <di:waypoint x="600" y="140" />
+      <di:waypoint x="600" y="335" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+      <di:waypoint x="1170" y="520" />
+      <di:waypoint x="1280" y="520" />
+      <di:waypoint x="1280" y="640" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+      <di:waypoint x="1340" y="680" />
+      <di:waypoint x="1450" y="680" />
+      <di:waypoint x="1450" y="800" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+      <di:waypoint x="1510" y="840" />
+      <di:waypoint x="1620" y="840" />
+      <di:waypoint x="1620" y="400" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+      <di:waypoint x="1680" y="360" />
+      <di:waypoint x="1772" y="360" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_Gateway_Join_Task_Periksa_Task_Periksa_di" bpmnElement="Flow_Gateway_Join_Task_Periksa_Task_Periksa">
+      <di:waypoint x="625" y="360" />
+      <di:waypoint x="710" y="360" />
+    </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

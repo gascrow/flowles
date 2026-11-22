@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     const updated = prepareProcess(result.process);
     return NextResponse.json({
       success: true,
-      engine: llm.modelId,
+      engine: llm.usedModel(),
       processData: updated,
       narrative: result.narrative,
       selfRepair: result.selfRepair,

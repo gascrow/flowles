@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
         const processData = prepareProcess({ ...result.process, sopNarrative: narrative });
         return NextResponse.json({
           success: true,
-          engine: llm.modelId,
+          engine: llm.usedModel(),
           processData,
           selfRepair: {
             rounds: result.rounds,

@@ -6,23 +6,49 @@ import { PROCESS_JSON_SCHEMA } from '../ai/schema';
 const LLM_TIMEOUT_MS = Number(process.env.FLOWLESS_LLM_TIMEOUT_MS) || 180000;
 /** Set FLOWLESS_LLM_JSON_SCHEMA=false for a provider that rejects `response_format: json_schema`. */
 const USE_JSON_SCHEMA = (process.env.FLOWLESS_LLM_JSON_SCHEMA || 'true').toLowerCase() !== 'false';
+/**
+ * Comma-separated backup models, tried in order when the main model is out of quota, busy or
+ * failing (e.g. `models/gemini-3-flash-preview,models/gemini-3.5-flash-lite`). Keeps a live demo
+ * working when a free-tier daily quota runs out.
+ */
+const FALLBACK_MODELS = (process.env.FLOWLESS_FALLBACK_MODELS || '')
+  .split(',')
+  .map((m) => m.trim())
+  .filter(Boolean);
+
+type Attempt = { kind: 'ok'; content: string } | { kind: 'busy' | 'exhausted' | 'failed'; detail: string };
+
+/** Error bodies come as `{error}` or `[{error}]` (Gemini through the backend), sometimes with HTTP 200. */
+function errorOf(data: unknown): { code?: number; message?: string } | null {
+  const first = Array.isArray(data) ? data[0] : data;
+  const err = first && typeof first === 'object' ? (first as any).error : null;
+  return err && typeof err === 'object' ? err : null;
+}
 
 /**
  * Chat-completion client for the Flowles backend. Uses the unified `/api/chat/completions`, which
  * serves every connection (cloud OpenAI-compatible and on-premise Ollama), and falls back to
- * `/openai/chat/completions` for older backends. Returns null when no model is set up.
+ * `/openai/chat/completions` for older backends. Short busy spikes (429/503) are retried; a daily
+ * quota or a failing model moves on to the next model in FLOWLESS_FALLBACK_MODELS.
+ * Returns null when no model is set up. `usedModel()` tells which model answered last.
  */
-export async function createFlowlessLlm(): Promise<{ call: LlmCall; modelId: string } | null> {
+export async function createFlowlessLlm(): Promise<{ call: LlmCall; modelId: string; usedModel: () => string } | null> {
   const { baseUrl, apiToken, modelId } = await readFlowlessConfig();
   if (!baseUrl || !apiToken || !modelId) return null;
   const base = baseUrl.replace(/\/$/, '');
+  const models = [modelId, ...FALLBACK_MODELS.filter((m) => m !== modelId)];
+  let lastUsed = modelId;
+  // A model whose daily quota ran out is skipped for the rest of this process.
+  const exhausted = (globalThis as any).__flowlesExhaustedModels as Map<string, number> | undefined;
+  const exhaustedUntil: Map<string, number> = exhausted || new Map();
+  (globalThis as any).__flowlesExhaustedModels = exhaustedUntil;
 
-  const post = (path: string, messages: LlmMessage[]) =>
+  const post = (path: string, model: string, messages: LlmMessage[]) =>
     fetch(`${base}${path}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: modelId,
+        model,
         stream: false,
         temperature: 0.2,
         messages,
@@ -33,27 +59,52 @@ export async function createFlowlessLlm(): Promise<{ call: LlmCall; modelId: str
       signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
     });
 
-  const call: LlmCall = async (messages) => {
+  const attempt = async (model: string, messages: LlmMessage[]): Promise<Attempt> => {
     try {
-      let res = await post('/api/chat/completions', messages);
-      if (res.status === 404 || res.status === 405) res = await post('/openai/chat/completions', messages);
-      // Cloud models answer 429/503 when busy; these spikes are short, so retry twice with backoff.
-      for (let attempt = 1; attempt <= 2 && (res.status === 429 || res.status === 503); attempt++) {
-        await new Promise((r) => setTimeout(r, attempt * 3000));
-        res = await post('/api/chat/completions', messages);
+      let res = await post('/api/chat/completions', model, messages);
+      if (res.status === 404 || res.status === 405) res = await post('/openai/chat/completions', model, messages);
+      const text = await res.text();
+      let data: unknown = null;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        // Gemini error bodies can contain raw newlines; fall through to the status and text checks.
       }
-      if (!res.ok) {
-        console.warn(`LLM backend returned ${res.status}: ${(await res.text()).slice(0, 200)}`);
-        return null;
+      const err = errorOf(data);
+      const status = err?.code || res.status;
+      const message = err?.message || (res.ok ? '' : text.slice(0, 200));
+      if (/per day|quota|RESOURCE_EXHAUSTED|no longer available/i.test(message || text)) {
+        return { kind: 'exhausted', detail: (message || text).slice(0, 160) };
       }
-      const data = await res.json();
-      const content = data?.choices?.[0]?.message?.content;
-      return typeof content === 'string' ? content : null;
+      if (status === 429 || status === 503) return { kind: 'busy', detail: (message || text).slice(0, 160) };
+      if (!res.ok || err) return { kind: 'failed', detail: `${status}: ${(message || text).slice(0, 160)}` };
+      const content = (data as any)?.choices?.[0]?.message?.content;
+      return typeof content === 'string' ? { kind: 'ok', content } : { kind: 'failed', detail: 'jawaban kosong' };
     } catch (err) {
-      console.warn('LLM backend call failed:', err);
-      return null;
+      return { kind: 'failed', detail: String(err).slice(0, 160) };
     }
   };
 
-  return { call, modelId };
+  const call: LlmCall = async (messages) => {
+    for (const model of models) {
+      if ((exhaustedUntil.get(model) || 0) > Date.now()) continue;
+      for (let i = 0; i < 3; i++) {
+        const r = await attempt(model, messages);
+        if (r.kind === 'ok') {
+          lastUsed = model;
+          return r.content;
+        }
+        console.warn(`LLM ${model}: ${r.kind} (${r.detail})`);
+        if (r.kind === 'exhausted') {
+          exhaustedUntil.set(model, Date.now() + 60 * 60 * 1000); // retry this model in an hour
+          break;
+        }
+        if (r.kind === 'failed') break;
+        await new Promise((res) => setTimeout(res, (i + 1) * 3000)); // busy: short backoff, same model
+      }
+    }
+    return null;
+  };
+
+  return { call, modelId, usedModel: () => lastUsed };
 }

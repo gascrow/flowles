@@ -48,6 +48,17 @@ Hasil pada 12 diagram sampel (`tests/fixtures/sopSamples.ts`, flat + swimlane):
 Catatan: angka versi sebelumnya diukur pada 10 diagram (sampel timer/paralel belum didukung generator lama).
 Tes dan benchmark memerlukan Node.js 22 ke atas (`bpmn-moddle` hanya tersedia sebagai ESM).
 
+### Benchmark dengan LLM sungguhan
+
+Laporan lengkap: [`docs/benchmark/README.md`](docs/benchmark/README.md). Pipeline Flowles lama (commit `83b44f9`) dan pipeline sekarang dijalankan dengan model yang sama (`gemini-3.5-flash`) pada SOP fiktif pemerintah, tabel PermenPAN, korporat, dan informal. Pada SOP yang sudah selesai: galat bpmnlint + kesiapan engine **62 → 0**, cakupan SOP **94,8% → 100%**, akurasi terhadap ground truth **88% → 98%**. Perbandingan waktu manual vs Flowles: [`docs/benchmark/manual-time.md`](docs/benchmark/manual-time.md) (masih estimasi).
+
+```bash
+npm run benchmark:report -- models/gemini-3.5-flash           # semua SOP
+npm run benchmark:report -- models/gemini-3.5-flash --failed  # ulang yang gagal (misalnya setelah kuota pulih)
+```
+
+Bila model utama kehabisan kuota atau sibuk, Flowles otomatis mencoba model di `FLOWLESS_FALLBACK_MODELS` (dipisah koma), dan chat menampilkan model mana yang menjawab.
+
 ### Pemeriksaan kualitas dan AI self-repair
 
 `lib/validation/quality.ts` memeriksa proses dengan aturan katalog [bpmn.id/rules](https://bpmn.id/rules) (start-event-reachable, xor-gateway-has-condition, parallel-gateway-balanced, loop-without-wait-state, boundary-event-*, task-has-incoming/outgoing, lane) dan konvensi penamaan bpmn.id (task = kata kerja + objek, event = objek + kata kerja pasif, gateway = pertanyaan). Setiap temuan punya pesan untuk pengguna non-teknis, saran perbaikan, tautan aturan, skor 0–100, dan siapa yang memperbaikinya: `auto` (normalizer), `ai`, atau `user`.
