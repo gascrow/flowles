@@ -4,13 +4,13 @@ import { FlowlesLogo } from '@/components/layout/FlowlesLogo';
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-neutral-950 text-white pt-16 pb-12 relative z-10 border-t border-neutral-900">
+    <footer className="bg-neutral-950 text-white pt-16 pb-12 relative z-10 ">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-10 pb-12 border-b border-neutral-800">
           {/* Brand & Mission (spans 2 columns) */}
           <div className="lg:col-span-2 space-y-4">
-            <div className="inline-block brightness-200">
-              <FlowlesLogo className="h-8 w-auto shrink-0" />
+            <div className="inline-block">
+              <FlowlesLogo variant="white" className="h-8 w-auto shrink-0" />
             </div>
             <p className="text-xs sm:text-sm text-neutral-400 max-w-sm leading-relaxed">
               Platform cerdas pengubah narasi SOP menjadi diagram visual BPMN 2.0 yang tervalidasi dan siap dieksekusi secara instan.
@@ -28,7 +28,7 @@ export const Footer: React.FC = () => {
                 <a href="#demo" className="hover:text-white transition-colors">Demo Interaktif</a>
               </li>
               <li>
-                <Link href="/tours" className="hover:text-white transition-colors">BPMN 2.0 Editor</Link>
+                <Link href="/demo" className="hover:text-white transition-colors">BPMN 2.0 Editor</Link>
               </li>
               <li>
                 <span className="text-neutral-500">Pembaruan Versi</span>
@@ -88,7 +88,7 @@ export const Footer: React.FC = () => {
                 <Link href="/login" className="hover:text-white transition-colors">Masuk</Link>
               </li>
               <li>
-                <Link href="/tours" className="hover:text-white transition-colors">Coba</Link>
+                <Link href="/demo" className="hover:text-white transition-colors">Coba</Link>
               </li>
             </ul>
           </div>
@@ -97,10 +97,6 @@ export const Footer: React.FC = () => {
         {/* Bottom Bar */}
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
           <p>© {new Date().getFullYear()} Flowles. All rights reserved.</p>
-          <p className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-white" />
-            <span>Memenuhi Standar Resmi OMG BPMN 2.0 & Camunda</span>
-          </p>
         </div>
       </div>
     </footer>

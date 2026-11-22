@@ -30,11 +30,7 @@ export const CurvedFlowLine: React.FC<CurvedFlowLineProps> = ({
 
   // Smooth bezier curve weaving gracefully down the page
   const pathData = `
-    M 500 120
-    C 750 250, 920 450, 850 750
-    C 780 1050, 200 1100, 160 1450
-    C 120 1800, 880 1850, 850 2200
-    C 820 2550, 300 2600, 500 3050
+ M 972 921 C 978 1000 756.99 1038.096 690 1067 C 375 1170 184 1437 598 1638 C 852 1768 858 1773 902 1829
   `;
 
   useEffect(() => {

@@ -7,7 +7,7 @@ Aplikasi MVP berbasis web untuk mentransformasikan narasi Standar Operasional Pr
 ## Fitur Utama
 
 1. **Split Workspace Layout (Figma Aligned):**
-   - **Header Toolbar:** Kontrol status dokumen, judul yang dapat diedit langsung, segmented switcher (`Docs` | `Split` | `Canvas`), tombol `Save` (penyimpanan lokal browser), tombol `Export` (.bpmn XML & SVG), serta tombol `Close` / `SOP AI`.
+   - **Header Toolbar:** Kontrol status dokumen, judul yang dapat diedit langsung, segmented switcher (`Docs` | `Split` | `Canvas`), tombol `Save` (penyimpanan lokal browser), tombol `Export` (.bpmn XML & SVG), serta tombol `Close` / `Flowles AI`.
    - **BPMN Interactive Canvas:** Didukung modul `bpmn-js` dengan kemampuan zoom, pan, navigasi kanvas, serta indikator zoom level persentase dropdown.
    - **Floating Element Palette:** Palet elemen mengambang di sisi kiri kanvas dengan simbol standar BPMN 2.0 (Start Event, Intermediate Event, End Event, Gateway, User Task, Subprocess, Data Store, Pool/Lane).
    - **AI Assistant Chat Panel:** Panel interaksi percakapan di sisi kanan dengan preset SOP cepat, dukungan unggah berkas teks SOP, dan card input modern.

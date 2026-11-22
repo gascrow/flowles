@@ -326,10 +326,10 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
               ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 shadow-xs'
               : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-neutral-700'
           }`}
-          title="Toggle Panel SOP AI"
+          title="Toggle Panel Flowles AI"
         >
           <Sparkles size={15} />
-          <span>{isChatOpen ? 'Close' : 'SOP AI'}</span>
+          <span>{isChatOpen ? 'Close' : 'Flowles AI'}</span>
         </button>
 
         {/* User Profile Avatar with Role & Menu */}

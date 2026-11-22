@@ -154,7 +154,10 @@ function rowToProcess(row: DiagramRow, user: AuthUser): ProcessItem {
 
 const WorkspaceContext = createContext<WorkspaceContextType | undefined>(undefined);
 
-export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: boolean }> = ({
+  children,
+  isDemo = false,
+}) => {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [teams, setTeams] = useState<Team[]>([]);
   const [activeTeamId, setActiveTeamId] = useState<string | null>(null);
@@ -183,8 +186,92 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   };
 
-  // Load user, then their persisted workspace (no dummy data)
+  // Load user, then their persisted workspace (support mode demo murni terisolasi)
   useEffect(() => {
+    if (isDemo) {
+      // Inisialisasi akun demo murni (tidak mereferensikan/menyimpan data user sebelumnya)
+      const demoName = 'Pengguna Demo';
+      const demoEmail = 'demo@flowles.com';
+
+      const demoUser: AuthUser = {
+        id: 'demo-user-guest',
+        name: demoName,
+        email: demoEmail,
+        role: 'user',
+      };
+      setCurrentUser(demoUser);
+
+      const demoTeam: Team = {
+        id: 'team-demo',
+        name: 'Demo Workspace',
+        plan: 'Pro',
+        initial: 'D',
+        color: TEAM_COLORS[0],
+        members: [{ email: demoEmail, name: demoName, role: 'Admin', status: 'active' }],
+        inviteLinkEnabled: true,
+      };
+
+      const demoFolders: Folder[] = [
+        { id: 'f-demo-1', teamId: 'team-demo', name: 'Operasional & Logistik', createdAt: Date.now() - 86400000 * 2 },
+        { id: 'f-demo-2', teamId: 'team-demo', name: 'HRD & SDM', createdAt: Date.now() - 86400000 * 4 },
+      ];
+
+      const demoProcesses: ProcessItem[] = [
+        {
+          id: 'p-demo-1',
+          teamId: 'team-demo',
+          title: 'SOP Pengadaan Barang & Jasa Kantor',
+          description: 'Alur persetujuan pengadaan sarana kerja dari pemohon, verifikasi manajer, penerbitan PO ke keuangan, hingga serah terima logistik.',
+          elementsCount: 14,
+          status: 'completed',
+          isStarred: true,
+          category: 'Operasional',
+          folderId: 'f-demo-1',
+          authorId: 'demo-user-guest',
+          authorName: demoName,
+          updatedAt: Date.now() - 1000 * 60 * 25,
+          createdAt: Date.now() - 86400000 * 2,
+        },
+        {
+          id: 'p-demo-2',
+          teamId: 'team-demo',
+          title: 'SOP Pengajuan & Verifikasi Cuti Karyawan',
+          description: 'Prosedur pengajuan hak cuti tahunan, pengecekan jadwal kerja tim oleh atasan, dan pembaruan database presensi HRD.',
+          elementsCount: 9,
+          status: 'verified',
+          isStarred: false,
+          category: 'Human Resources',
+          folderId: 'f-demo-2',
+          authorId: 'demo-user-guest',
+          authorName: demoName,
+          updatedAt: Date.now() - 1000 * 60 * 120,
+          createdAt: Date.now() - 86400000 * 3,
+        },
+        {
+          id: 'p-demo-3',
+          teamId: 'team-demo',
+          title: 'SOP Klaim Reimbursement Operasional',
+          description: 'Proses validasi kuitansi pengeluaran operasional, verifikasi nominal oleh keuangan, dan transfer kasir.',
+          elementsCount: 11,
+          status: 'draft',
+          isStarred: false,
+          category: 'Keuangan',
+          folderId: null,
+          authorId: 'demo-user-guest',
+          authorName: demoName,
+          updatedAt: Date.now() - 1000 * 60 * 360,
+          createdAt: Date.now() - 86400000 * 5,
+        },
+      ];
+
+      setTeams([demoTeam]);
+      setActiveTeamId('team-demo');
+      setFolders(demoFolders);
+      setProcesses(demoProcesses);
+      loaded.current = true;
+      return;
+    }
+
     loadCurrentUser()
       .then(async (u) => {
         if (!u) return;
@@ -262,9 +349,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Persist workspace per user
+  // Persist workspace per user (abaikan mode demo agar tidak pernah menyimpan ke storage)
   useEffect(() => {
-    if (!loaded.current || !currentUser) return;
+    if (!loaded.current || !currentUser || isDemo) return;
     try {
       localStorage.setItem(
         storageKey(currentUser.id),
@@ -273,7 +360,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch {
       // ignore quota errors
     }
-  }, [teams, folders, processes, presets, activeTeamId, currentUser]);
+  }, [teams, folders, processes, presets, activeTeamId, currentUser, isDemo]);
 
   const activeTeam = teams.find((t) => t.id === activeTeamId) || null;
 
