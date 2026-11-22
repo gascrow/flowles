@@ -34,13 +34,14 @@ export const CurvedFlowRibbon: React.FC<CurvedFlowRibbonProps> = ({
 
   // Kurva bezier berkesinambungan penuh dari Hero (Y:320) meliuk lembut sepanjang halaman hingga mendekati Footer (Y:4500)
   const ribbonCenterPath = `
-   M 8 343 C 907 374 61 538 360 606 S 1152 684 1165.888 832.6 C 1174.527 965.06 756.99 988.096 690 1017 C 470 1068 278 1412 598 1588 C 946 1793 1628 1754 1574 2053
+  M 972 921 C 978 1000 756.99 1038.096 690 1067 C 375 1170 184 1437 598 1638 C 852 1768 858 1773 902 1829
   `;
 
-  // Hilangkan curvedflow jika layar kurang dari 1024 x 934
+  // CurvedFlow aktif pada layar desktop (lebar >= 1024px).
+  // Tinggi layar tidak dibatasi agar tetap aktif saat browser di-zoom in (Command +)
   useEffect(() => {
     const checkViewport = () => {
-      const eligible = window.innerWidth >= 1024 && window.innerHeight >= 934;
+      const eligible = window.innerWidth >= 1024;
       setIsSupportedViewport(eligible);
     };
 
@@ -75,11 +76,13 @@ export const CurvedFlowRibbon: React.FC<CurvedFlowRibbonProps> = ({
       const targetDocY = scrolled + windowHeight * 0.5;
       const targetSvgY = targetDocY / scaleY;
 
-      // Awal kurva berada di Y = 320.
-      // Saat pertama kali dimuat di atas (scroll = 0 dan targetSvgY <= 320), kurva belum muncul sama sekali.
+      // Deteksi titik Y awal kurva secara otomatis
+      const startPt = path.getPointAtLength(0);
+      const startSvgY = startPt ? startPt.y : 0;
+
       let currentLength = 0;
 
-      if (targetSvgY > 320) {
+      if (targetSvgY >= startSvgY) {
         // Binary search presisi tinggi untuk menemukan titik kurva yang Y-nya persis di tengah layar viewport
         let low = 0;
         let high = totalLength;
@@ -163,7 +166,7 @@ export const CurvedFlowRibbon: React.FC<CurvedFlowRibbonProps> = ({
   return (
     <>
       <style>{`
-        @media (max-width: 1023px), (max-height: 933px) {
+        @media (max-width: 1023px) {
           .curved-flow-ribbon-container {
             display: none !important;
           }

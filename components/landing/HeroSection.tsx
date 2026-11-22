@@ -35,9 +35,9 @@ export const HeroSection: React.FC = () => {
           <div className="mt-8 flex justify-center">
             <Link
               href="/demo"
-              className="inline-flex items-center justify-center px-8 py-3 rounded-full text-sm font-semibold text-white bg-neutral-950 hover:bg-neutral-800 shadow-md hover:shadow-lg transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
+              className="inline-flex items-center justify-center px-10 py-4 rounded-full text-sm font-semibold text-white bg-neutral-950 hover:bg-neutral-800 shadow-md hover:shadow-lg transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
             >
-              Coba
+              Coba Sekarang
             </Link>
           </div>
         </div>
