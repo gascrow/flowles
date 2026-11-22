@@ -123,7 +123,12 @@ async function continueRepair(
       rounds.push({ round, kind: 'repair', parseError: parsed.error, issues: [], score: null, accepted: false });
       continue;
     }
-    const candidate = { ...parsed.process, sopNarrative: start.sopNarrative ?? narrative };
+    const candidate: SOPProcessExtraction = {
+      ...parsed.process,
+      sopNarrative: start.sopNarrative ?? narrative,
+      // The repair prompt is about fixing findings; keep the questions from the extraction.
+      clarifications: parsed.process.clarifications?.length ? parsed.process.clarifications : best.clarifications,
+    };
     const report = analyzeProcess(candidate);
     const accepted = isBetter(report, bestReport);
     rounds.push({ round, kind: 'repair', issues: brief(issuesForAi(report)), score: report.score, accepted });
@@ -144,7 +149,7 @@ async function continueRepair(
 }
 
 /** Keep the prompt small: drop the narrative and derived executable fields the generator recomputes. */
-function stripForPrompt(p: SOPProcessExtraction) {
+export function stripForPrompt(p: SOPProcessExtraction) {
   return {
     processName: p.processName,
     elements: p.elements.map(({ formFields, ...e }) => e),

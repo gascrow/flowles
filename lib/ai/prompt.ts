@@ -21,7 +21,8 @@ SKEMA
       "slaDuration": "opsional, batas waktu langkah, contoh: 2 hari",
       "timerDuration": "khusus timer, contoh: 3 hari atau P3D",
       "attachedToRef": "khusus boundaryTimerEvent: id task yang diberi batas waktu",
-      "interrupting": "khusus boundaryTimerEvent: true bila task dibatalkan saat waktu habis, default false"
+      "interrupting": "khusus boundaryTimerEvent: true bila task dibatalkan saat waktu habis, default false",
+      "sourceText": "kutipan PERSIS (salin kata per kata) bagian kalimat SOP asal elemen ini; kosongkan \"\" bila elemen ini asumsi Anda karena tidak disebut SOP"
     }
   ],
   "flows": [
@@ -32,8 +33,21 @@ SKEMA
       "condition": "khusus cabang dari exclusiveGateway: jawaban atas pertanyaan gateway, contoh: Lengkap / Tidak lengkap",
       "isDefault": "true pada tepat SATU cabang setiap exclusiveGateway (jalur 'lainnya' / negatif)"
     }
+  ],
+  "questions": [
+    {
+      "question": "pertanyaan klarifikasi singkat dalam bahasa awam",
+      "elementId": "id elemen asumsi yang ditanyakan",
+      "options": ["2-3 jawaban singkat yang paling mungkin"]
+    }
   ]
 }
+
+KETERLACAKAN DAN PERTANYAAN
+- Setiap elemen yang berasal dari SOP WAJIB punya "sourceText" berisi kutipan persis dari SOP.
+- Bila SOP tidak menjelaskan hal penting (misalnya apa yang terjadi bila ditolak, siapa pelaksananya, batas waktunya),
+  buat asumsi paling wajar di diagram, kosongkan "sourceText" elemen asumsi itu, lalu tulis pertanyaan di "questions".
+- Maksimal 3 pertanyaan, hanya untuk hal yang benar-benar tidak disebut SOP. Bila SOP sudah lengkap, "questions": [].
 
 ATURAN JENIS ELEMEN
 - userTask: pekerjaan orang melalui aplikasi (memeriksa, menyetujui, mengisi formulir).
@@ -89,6 +103,37 @@ ATURAN PERBAIKAN
   tambahkan jalur yang paling wajar dan beri nama yang jelas.
 - Ikuti aturan penamaan: task = kata kerja + objek, event = objek + kata kerja pasif, gateway = pertanyaan diakhiri "?".
 - Tepat satu cabang setiap exclusiveGateway diberi "isDefault": true.
+- Pertahankan "sourceText" (kutipan persis dari SOP) pada setiap elemen; kosongkan hanya untuk elemen asumsi.
+${sop}
+JSON SAAT INI
+${currentJson}`;
+}
+
+/**
+ * Refine prompt: apply the process owner's answer to a clarification question.
+ * The answer is also added to the SOP text, so new elements quote it as their source.
+ */
+export function buildRefinePrompt(
+  narrative: string | undefined,
+  currentJson: string,
+  question: string,
+  answer: string,
+  clarificationLine: string
+): string {
+  const sop = narrative ? `\nSOP\n"""\n${narrative}\n"""\n` : '';
+  return `Anda adalah Business Process Analyst ahli BPMN 2.0 (ISO/IEC 19510).
+Pemilik proses menjawab pertanyaan klarifikasi tentang SOP. Perbarui JSON proses sesuai jawabannya.
+
+PERTANYAAN: ${question}
+JAWABAN PEMILIK PROSES: ${answer}
+
+ATURAN
+- Kembalikan JSON LENGKAP dengan skema yang sama, HANYA JSON murni.
+- Ubah hanya bagian yang terkait jawaban. Pertahankan id elemen dan flow lain.
+- Elemen baru atau elemen yang berubah karena jawaban ini memakai "sourceText": "${clarificationLine.replace(/"/g, "'")}".
+- Ikuti aturan BPMN dan penamaan bpmn.id (task = kata kerja + objek, gateway = pertanyaan diakhiri "?",
+  tepat satu cabang default per exclusiveGateway).
+- "questions": [] kecuali jawaban ini memunculkan hal baru yang benar-benar belum jelas.
 ${sop}
 JSON SAAT INI
 ${currentJson}`;

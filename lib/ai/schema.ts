@@ -34,6 +34,7 @@ export const PROCESS_JSON_SCHEMA = {
           timerDuration: { type: 'string' },
           attachedToRef: { type: 'string' },
           interrupting: { type: 'boolean' },
+          sourceText: { type: 'string' },
         },
         required: ['id', 'type', 'name', 'actor'],
       },
@@ -50,6 +51,18 @@ export const PROCESS_JSON_SCHEMA = {
           isDefault: { type: 'boolean' },
         },
         required: ['id', 'sourceRef', 'targetRef'],
+      },
+    },
+    questions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          question: { type: 'string' },
+          elementId: { type: 'string' },
+          options: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['question'],
       },
     },
   },

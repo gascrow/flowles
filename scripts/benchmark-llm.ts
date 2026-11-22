@@ -86,6 +86,11 @@ async function main() {
           `accepted=${round.accepted} score=${round.score} issues=[${round.issues.map((i) => i.rule).join(', ')}]`
       );
     }
+    console.log(`  SOP coverage: ${quality.coverage?.covered}/${quality.coverage?.steps} sentences (${quality.coverage?.percent}%)`);
+    for (const q of prepared.clarifications || []) console.log(`  question: ${q.question} [${(q.options || []).join(' | ')}]`);
+    for (const i of quality.issues.filter((x) => x.rule === 'sop-sentence-not-modeled' || x.rule === 'element-not-in-sop')) {
+      console.log(`  ${i.rule}: ${i.message}`);
+    }
     console.log('  tasks:', prepared.elements.filter((e) => e.type.endsWith('Task')).map((e) => `${e.name} (${e.actor})`).join(' | '));
   }
 }

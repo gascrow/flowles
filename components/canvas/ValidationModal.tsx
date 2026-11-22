@@ -176,6 +176,11 @@ export const ValidationModal: React.FC<ValidationModalProps> = ({
                 <p className="mt-0.5 tabular-nums">
                   {report.errors} galat · {report.warnings} peringatan · {report.infos} saran
                 </p>
+                {report.coverage && (
+                  <p className="mt-0.5 tabular-nums">
+                    Cakupan SOP: {report.coverage.covered}/{report.coverage.steps} kalimat ({report.coverage.percent}%)
+                  </p>
+                )}
               </div>
             </div>
             <div className="p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 flex items-center space-x-3">

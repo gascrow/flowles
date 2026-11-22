@@ -35,6 +35,21 @@ export default function WorkspacePage() {
   const [activeProcess, setActiveProcess] = useState<SOPProcessExtraction | null>(null);
   const [bpmnXml, setBpmnXml] = useState<string | null>(null);
   const [sopDocumentText, setSopDocumentText] = useState<string>('');
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+
+  // Docs → canvas: select (and scroll to) the element a clicked SOP sentence maps to.
+  const selectElementOnCanvas = useCallback((elementId: string) => {
+    const modeler = modelerRef.current;
+    if (!modeler) return;
+    try {
+      const el = modeler.get('elementRegistry').get(elementId);
+      if (!el) return;
+      modeler.get('selection').select(el);
+      modeler.get('canvas').scrollToElement(el);
+    } catch (err) {
+      console.warn('Could not select element on canvas:', err);
+    }
+  }, []);
   
   // Resizable panel widths
   const [docsWidth, setDocsWidth] = useState<number>(360);
@@ -167,7 +182,11 @@ export default function WorkspacePage() {
 
     try {
       const { processData: extracted, engine, selfRepair, quality } = await parseSopNarrativeToProcess(narrativeText);
-      const qualityLine = describeQuality({ selfRepair, quality });
+      const qualityLine = describeQuality({
+        selfRepair,
+        quality,
+        questions: (extracted.clarifications || []).filter((q) => !q.answer).length,
+      });
       const useSwimlane = swimlaneSetting !== undefined ? swimlaneSetting : isSwimlane;
       const xml = generateBpmnXml(extracted, { isSwimlane: useSwimlane });
 
@@ -202,6 +221,55 @@ export default function WorkspacePage() {
     } catch (err: any) {
       console.error('Extraction error:', err);
       pushAssistantError(`Gagal mengekstrak proses: ${err.message || 'Format tidak valid'}`);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  // Apply the user's answer to an AI clarification question: updates the diagram and the SOP text.
+  const handleAnswerClarification = async (questionId: string, answer: string) => {
+    if (!activeProcess) return;
+    const question = activeProcess.clarifications?.find((q) => q.id === questionId);
+    const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setMessages((prev) => [
+      ...prev,
+      { id: `msg_${Date.now()}_user`, sender: 'user', content: `${question?.question || 'Klarifikasi'}\n→ ${answer}`, timestamp: now() },
+    ]);
+    setIsProcessing(true);
+    try {
+      const res = await fetch('/api/refine-bpmn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ processData: activeProcess, narrative: sopDocumentText, questionId, answer }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Gagal menerapkan jawaban.');
+      const updated: SOPProcessExtraction = json.processData;
+      const added = updated.elements.length - activeProcess.elements.length;
+      setActiveProcess(updated);
+      setBpmnXml(generateBpmnXml(updated, { isSwimlane }));
+      setSopDocumentText(json.narrative);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `msg_${Date.now()}_assistant`,
+          sender: 'assistant',
+          content:
+            `[${json.engine}]\nDiagram diperbarui sesuai jawaban Anda` +
+            (added !== 0 ? ` (${added > 0 ? '+' : ''}${added} elemen)` : '') +
+            `. Jawaban juga ditambahkan ke SOP sebagai baris "Klarifikasi".` +
+            (json.quality ? `\nSkor kualitas: ${json.quality.score}/100` : '') +
+            (json.quality?.coverage ? `, cakupan SOP ${json.quality.coverage.percent}%.` : '.'),
+          timestamp: now(),
+          processData: updated,
+          status: 'success',
+        },
+      ]);
+    } catch (err: any) {
+      setMessages((prev) => [
+        ...prev,
+        { id: `msg_${Date.now()}_error`, sender: 'assistant', content: err?.message || 'Gagal menerapkan jawaban.', timestamp: now(), status: 'error' },
+      ]);
     } finally {
       setIsProcessing(false);
     }
@@ -381,6 +449,9 @@ export default function WorkspacePage() {
               }}
               title={fileName}
               onTitleChange={setFileName}
+              process={activeProcess}
+              selectedElementId={selectedElementId}
+              onSelectElement={selectElementOnCanvas}
             />
           </div>
         )}
@@ -398,6 +469,7 @@ export default function WorkspacePage() {
               activeProcessElements={activeProcess?.elements || []}
               onElementUpdated={handleElementUpdated}
               onImportError={handleImportError}
+              onSelectionChange={setSelectedElementId}
             />
           </main>
         )}
@@ -418,6 +490,9 @@ export default function WorkspacePage() {
                 }}
                 title={fileName}
                 onTitleChange={setFileName}
+                process={activeProcess}
+                selectedElementId={selectedElementId}
+                onSelectElement={selectElementOnCanvas}
               />
             </div>
 
@@ -443,6 +518,7 @@ export default function WorkspacePage() {
                 activeProcessElements={activeProcess?.elements || []}
                 onElementUpdated={handleElementUpdated}
                 onImportError={handleImportError}
+                onSelectionChange={setSelectedElementId}
               />
             </main>
           </>
@@ -472,6 +548,7 @@ export default function WorkspacePage() {
               onNewChat={handleNewChat}
               isProcessing={isProcessing}
               activeProcess={activeProcess}
+              onAnswerClarification={handleAnswerClarification}
             />
           </div>
         )}

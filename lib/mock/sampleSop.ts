@@ -14,7 +14,9 @@ export interface GenerationQualityInfo {
     scoreBefore: number | null;
     scoreAfter: number | null;
   };
-  quality?: { score: number; errors: number; warnings: number; infos: number };
+  quality?: { score: number; errors: number; warnings: number; infos: number; coverage?: { steps: number; covered: number; percent: number } };
+  /** Open clarification questions from the AI. */
+  questions?: number;
 }
 
 export async function parseSopNarrativeToProcess(
@@ -72,6 +74,12 @@ export function describeQuality(info: GenerationQualityInfo): string {
     parts.push(
       `Skor kualitas: ${info.quality.score}/100 (${info.quality.errors} galat, ${info.quality.warnings} peringatan, ${info.quality.infos} saran).`
     );
+    if (info.quality.coverage) {
+      parts.push(`Cakupan SOP: ${info.quality.coverage.covered}/${info.quality.coverage.steps} kalimat tergambar (${info.quality.coverage.percent}%).`);
+    }
+  }
+  if (info.questions) {
+    parts.push(`AI punya ${info.questions} pertanyaan tentang hal yang tidak dijelaskan SOP (lihat di bawah).`);
   }
   return parts.join(' ');
 }

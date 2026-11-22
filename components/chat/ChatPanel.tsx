@@ -18,6 +18,8 @@ interface ChatPanelProps {
   onNewChat: () => void;
   isProcessing: boolean;
   activeProcess: SOPProcessExtraction | null;
+  /** Answer one of the AI's clarification questions; the diagram and SOP are updated. */
+  onAnswerClarification?: (questionId: string, answer: string) => void;
 }
 
 const DEMO_PRESETS = [
@@ -61,8 +63,12 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onSendMessage,
   onNewChat,
   isProcessing,
+  activeProcess,
+  onAnswerClarification,
 }) => {
   const [inputText, setInputText] = useState('');
+  const [draftAnswers, setDraftAnswers] = useState<Record<string, string>>({});
+  const openQuestions = (activeProcess?.clarifications || []).filter((q) => !q.answer);
   const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [uploadError, setUploadError] = useState('');
@@ -259,6 +265,65 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               <span className="text-[10px] text-neutral-400 mt-1 px-1">{msg.timestamp}</span>
             </div>
           ))
+        )}
+
+        {openQuestions.length > 0 && onAnswerClarification && (
+          <div className="rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/30 p-3 space-y-3 text-xs">
+            <div className="flex items-center space-x-1.5 font-semibold text-blue-900 dark:text-blue-100">
+              <Sparkles size={13} />
+              <span>AI butuh klarifikasi ({openQuestions.length})</span>
+            </div>
+            <p className="text-[11px] text-blue-900/80 dark:text-blue-100/80 leading-relaxed">
+              Hal berikut tidak dijelaskan SOP, jadi AI memakai asumsi. Jawaban Anda akan memperbarui diagram dan
+              ditambahkan ke SOP.
+            </p>
+            {openQuestions.map((q) => (
+              <div key={q.id} className="rounded-xl bg-white dark:bg-neutral-900 border border-blue-100 dark:border-blue-900/60 p-2.5 space-y-2">
+                <p className="font-medium text-neutral-900 dark:text-neutral-100 leading-relaxed">{q.question}</p>
+                {q.options && q.options.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {q.options.map((opt) => (
+                      <button
+                        key={opt}
+                        disabled={isProcessing}
+                        onClick={() => onAnswerClarification(q.id, opt)}
+                        className="px-2.5 py-1 rounded-full border border-blue-300 dark:border-blue-800 text-blue-800 dark:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-900/40 disabled:opacity-50 text-[11px] text-left"
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <form
+                  className="flex items-center gap-1.5"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const answer = (draftAnswers[q.id] || '').trim();
+                    if (!answer) return;
+                    onAnswerClarification(q.id, answer);
+                    setDraftAnswers((d) => ({ ...d, [q.id]: '' }));
+                  }}
+                >
+                  <input
+                    value={draftAnswers[q.id] || ''}
+                    onChange={(e) => setDraftAnswers((d) => ({ ...d, [q.id]: e.target.value }))}
+                    placeholder="Atau tulis jawaban sendiri..."
+                    maxLength={500}
+                    disabled={isProcessing}
+                    className="flex-1 min-w-0 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-transparent px-2 py-1 text-[11px] outline-none focus:border-blue-400"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isProcessing || !(draftAnswers[q.id] || '').trim()}
+                    aria-label="Kirim jawaban"
+                    className="p-1.5 rounded-lg bg-blue-600 text-white disabled:opacity-40"
+                  >
+                    <Send size={12} />
+                  </button>
+                </form>
+              </div>
+            ))}
+          </div>
         )}
 
         {isProcessing && (

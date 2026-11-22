@@ -113,11 +113,25 @@ export function parseLlmProcessJsonDetailed(
     flows.push({ ...f, id, isDefault: f.isDefault === true ? true : undefined });
   });
 
+  // Clarification questions (optional, at most 3, plain strings only).
+  const clarifications = (Array.isArray(data.questions) ? data.questions : [])
+    .filter((q: any) => q && typeof q.question === 'string' && q.question.trim())
+    .slice(0, 3)
+    .map((q: any, i: number) => ({
+      id: `Q${i + 1}`,
+      question: q.question.trim(),
+      ...(typeof q.elementId === 'string' && ids.has(q.elementId) ? { elementId: q.elementId } : {}),
+      ...(Array.isArray(q.options)
+        ? { options: q.options.filter((o: unknown) => typeof o === 'string' && o.trim()).slice(0, 4) }
+        : {}),
+    }));
+
   return {
     process: {
       processName: typeof data.processName === 'string' && data.processName ? data.processName : 'Proses SOP',
       elements,
       flows,
+      ...(clarifications.length ? { clarifications } : {}),
     },
     ...(dropped.length ? { dropped } : {}),
   };

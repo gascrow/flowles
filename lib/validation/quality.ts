@@ -1,4 +1,5 @@
 import type { ProcessElement, ProcessFlow, SOPProcessExtraction } from '../types/process';
+import { traceProcess } from '../ai/trace';
 
 /**
  * Process quality check on the process data, following the bpmn.id rule catalog
@@ -28,6 +29,8 @@ export interface QualityIssue {
 
 export interface QualityReport {
   score: number;
+  /** SOP coverage: step sentences of the SOP that have at least one element in the diagram. */
+  coverage?: { steps: number; covered: number; percent: number };
   errors: number;
   warnings: number;
   infos: number;
@@ -406,6 +409,39 @@ export function analyzeProcess(data: SOPProcessExtraction): QualityReport {
     });
   }
 
+  // --- Traceability: SOP sentences not in the diagram, diagram steps not in the SOP --------------
+  let coverage: QualityReport['coverage'];
+  if (narrative.trim()) {
+    const trace = traceProcess(data, narrative);
+    coverage = trace.coverage;
+    const missing = trace.sentences.filter((s) => s.isStep && s.elementIds.length === 0);
+    for (const s of missing.slice(0, 5)) {
+      add({
+        rule: 'sop-sentence-not-modeled',
+        severity: 'warning',
+        message: `Kalimat SOP belum tergambar di diagram: "${s.text.slice(0, 90)}${s.text.length > 90 ? '…' : ''}"`,
+        hint: 'Tambahkan langkah, keputusan, atau event yang mewakili kalimat ini.',
+        fixableBy: 'ai',
+        docUrl: MISTAKES_URL,
+      });
+    }
+    const asked = new Set((data.clarifications || []).filter((c) => !c.answer).map((c) => c.elementId));
+    for (const id of trace.inferredElementIds) {
+      const el = byId.get(id)!;
+      add({
+        rule: 'element-not-in-sop',
+        severity: 'info',
+        message: `"${label(el)}" tidak disebut di SOP (asumsi AI).`,
+        hint: asked.has(id)
+          ? 'AI sudah mengajukan pertanyaan klarifikasi tentang langkah ini. Jawab di panel chat.'
+          : 'Pastikan langkah ini sesuai praktik, atau lengkapi SOP-nya.',
+        elementId: id,
+        fixableBy: 'user',
+        docUrl: MISTAKES_URL,
+      });
+    }
+  }
+
   // --- Naming (common mistake #10) ---------------------------------------------------------------
   const actors = new Set(elements.map((e) => (e.actor || '').trim().toLowerCase()).filter(Boolean));
   for (const el of elements) {
@@ -539,7 +575,7 @@ export function analyzeProcess(data: SOPProcessExtraction): QualityReport {
     }
   }
 
-  return summarize(dedupe(issues));
+  return { ...summarize(dedupe(issues)), ...(coverage ? { coverage } : {}) };
 }
 
 export function summarize(issues: QualityIssue[]): QualityReport {

@@ -26,6 +26,8 @@ interface BpmnCanvasProps {
   onElementUpdated?: (element: ProcessElement) => void;
   /** Fired when an XML cannot be rendered, so the page can tell the user. */
   onImportError?: (message: string) => void;
+  /** Fired when the selected element changes (null when nothing is selected). */
+  onSelectionChange?: (elementId: string | null) => void;
 }
 
 type ShapeType = 'startEvent' | 'userTask' | 'exclusiveGateway' | 'endEvent';
@@ -54,10 +56,11 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
   activeProcessElements = [],
   onElementUpdated,
   onImportError,
+  onSelectionChange,
 }) => {
   // Latest props for listeners registered once at modeler init.
-  const callbacksRef = useRef({ onImportError, activeProcessElements });
-  callbacksRef.current = { onImportError, activeProcessElements };
+  const callbacksRef = useRef({ onImportError, activeProcessElements, onSelectionChange });
+  callbacksRef.current = { onImportError, activeProcessElements, onSelectionChange };
   const containerRef = useRef<HTMLDivElement>(null);
   const modelerRef = useRef<any>(null);
 
@@ -233,6 +236,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
         modeler.on('selection.changed', (event: any) => {
           const newSelection = event.newSelection?.[0] || null;
           setSelectedElement(newSelection);
+          callbacksRef.current.onSelectionChange?.(newSelection ? newSelection.id : null);
           if (newSelection) {
             const found = callbacksRef.current.activeProcessElements.find((e) => e.id === newSelection.id) || {
               id: newSelection.id,

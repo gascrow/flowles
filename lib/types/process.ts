@@ -36,6 +36,23 @@ export interface ProcessElement {
   attachedToRef?: string;
   /** boundaryTimerEvent: true cancels the task when the timer fires (default false: escalation only). */
   interrupting?: boolean;
+  /**
+   * Traceability: the SOP sentence (verbatim quote) this element comes from. Empty when the element was
+   * inferred because the SOP does not say it (such elements become clarification questions).
+   */
+  sourceText?: string;
+}
+
+/** A question the AI asks the process owner about something the SOP leaves open. */
+export interface ClarificationQuestion {
+  id: string;
+  question: string;
+  /** Element the question is about (often an assumed branch). */
+  elementId?: string;
+  /** Suggested answers the user can pick with one click. */
+  options?: string[];
+  /** Filled in once the user answered and the diagram was updated. */
+  answer?: string;
 }
 
 export interface ProcessFlow {
@@ -63,6 +80,7 @@ export interface SOPProcessExtraction {
   flows: ProcessFlow[];
   lanes?: ProcessLane[];
   sopNarrative?: string;
+  clarifications?: ClarificationQuestion[];
 }
 
 // Matching the screenshot: Document | Both | Canvas

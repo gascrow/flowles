@@ -56,6 +56,12 @@ Tes dan benchmark memerlukan Node.js 22 ke atas (`bpmn-moddle` hanya tersedia se
 
 Loop ini hanya aktif bila model AI dikonfigurasi (`FLOWLESS_MODEL_ID` atau pengaturan admin); tanpa model, aplikasi memakai parser lokal.
 
+### Keterlacakan SOP dan pertanyaan klarifikasi
+
+- **Keterlacakan** (`lib/ai/trace.ts`): setiap elemen membawa `sourceText`, yaitu kutipan kalimat SOP asalnya. Pencocokan ke SOP memahami imbuhan bahasa Indonesia ("memeriksa" ↔ "periksa"). Pilih elemen di kanvas untuk menyorot kalimat sumbernya di panel Docs; klik kalimat untuk memilih elemennya.
+- **Cakupan SOP**: persentase kalimat langkah SOP yang tergambar di diagram, tampil di panel Docs, chat, dan modal kualitas. Kalimat yang belum tergambar menjadi temuan `sop-sentence-not-modeled` untuk AI; elemen yang tidak ada di SOP ditandai sebagai asumsi AI (`element-not-in-sop`).
+- **AI bertanya balik**: bila SOP tidak menjelaskan hal penting (jalur penolakan, pelaksana, batas waktu), AI membuat asumsi, mengosongkan `sourceText` elemen itu, dan mengajukan maksimal 3 pertanyaan dengan pilihan jawaban di panel chat. Jawaban dikirim ke `POST /api/refine-bpmn` (`lib/ai/refine.ts`): diagram diperbarui, dan jawabannya ditambahkan ke SOP sebagai baris "Klarifikasi: … Jawaban: …" sehingga elemen baru tetap terlacak.
+
 ### Model AI on-premise (Ollama)
 
 Flowles bisa berjalan sepenuhnya di mesin sendiri tanpa API publik. Backend otomatis mendeteksi Ollama di `localhost:11434`.
