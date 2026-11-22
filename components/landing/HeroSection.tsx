@@ -9,7 +9,7 @@ export const HeroSection: React.FC = () => {
   return (
     <section className="relative pt-12 pb-20 md:pt-16 md:pb-28 overflow-hidden bg-transparent z-10 ">
       {/* Background Hero Grid SVG (Paling Belakang Section Hero) */}
-      <div className="absolute top-10 sm:top-15 left-1/2 -translate-x-1/2 w-full max-w-[1800px] px-4 pointer-events-none select-none -z-10 flex justify-center opacity-40">
+      <div className="absolute top-5 sm:top-5 left-1/2 -translate-x-1/2 w-full max-w-[1800px] px-4 pointer-events-none select-none -z-10 flex justify-center opacity-40">
         <Image
           src="/image/grid-hero.svg"
           alt="Hero Grid Background"
@@ -34,10 +34,10 @@ export const HeroSection: React.FC = () => {
           {/* Centered Pill Button: Coba */}
           <div className="mt-8 flex justify-center">
             <Link
-              href="/tours"
-              className="inline-flex items-center justify-center px-8 py-3 rounded-full text-sm font-semibold text-white bg-neutral-950 hover:bg-neutral-800 shadow-md hover:shadow-lg transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
+              href="/demo"
+              className="inline-flex items-center justify-center px-10 py-4 rounded-full text-sm font-semibold text-white bg-neutral-950 hover:bg-neutral-800 shadow-md hover:shadow-lg transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0"
             >
-              Coba
+              Coba Sekarang
             </Link>
           </div>
         </div>

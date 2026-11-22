@@ -120,6 +120,7 @@ html.dark .flowles-logo,
 
 interface FlowlesLogoProps {
   className?: string;
+  variant?: 'black' | 'white' | 'auto';
   ink?: string;
   shine?: string;
   sq?: string;
@@ -129,6 +130,7 @@ interface FlowlesLogoProps {
 
 export const FlowlesLogo: React.FC<FlowlesLogoProps> = ({
   className = 'h-8 w-auto',
+  variant = 'auto',
   ink,
   shine,
   sq,
@@ -141,6 +143,24 @@ export const FlowlesLogo: React.FC<FlowlesLogoProps> = ({
 
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const id = (name: string) => `flw-${name}-${uid}`;
+
+  // Tentukan warna berdasarkan variant jika diberikan
+  let resolvedInk = ink;
+  let resolvedSq = sq;
+  let resolvedIc = ic;
+  let resolvedShine = shine;
+
+  if (variant === 'black') {
+    resolvedInk = ink ?? '#0a0a0a';
+    resolvedSq = sq ?? '#0a0a0a';
+    resolvedIc = ic ?? '#ffffff';
+    resolvedShine = shine ?? '#737373';
+  } else if (variant === 'white') {
+    resolvedInk = ink ?? '#ffffff';
+    resolvedSq = sq ?? '#ffffff';
+    resolvedIc = ic ?? '#0a0a0a';
+    resolvedShine = shine ?? '#d4d4d4';
+  }
 
   const play = useCallback(() => {
     const L = svgRef.current;
@@ -246,10 +266,10 @@ export const FlowlesLogo: React.FC<FlowlesLogoProps> = ({
   const dynamicStyle: Record<string, string | undefined> = {
     cursor: replayOnClick ? 'pointer' : undefined,
   };
-  if (ink) dynamicStyle['--ink'] = ink;
-  if (shine) dynamicStyle['--shine'] = shine;
-  if (sq) dynamicStyle['--sq'] = sq;
-  if (ic) dynamicStyle['--ic'] = ic;
+  if (resolvedInk) dynamicStyle['--ink'] = resolvedInk;
+  if (resolvedShine) dynamicStyle['--shine'] = resolvedShine;
+  if (resolvedSq) dynamicStyle['--sq'] = resolvedSq;
+  if (resolvedIc) dynamicStyle['--ic'] = resolvedIc;
 
   return (
     <>

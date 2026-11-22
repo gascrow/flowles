@@ -155,7 +155,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               <Sparkles size={22} />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-semibold text-neutral-900 dark:text-white">SOP AI Assistant</h3>
+              <h3 className="text-sm sm:text-base font-semibold text-neutral-900 dark:text-white">Flowles AI Assistant</h3>
               <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 max-w-[280px] leading-relaxed">
                 Tuliskan prosedur naratif SOP untuk mengekstrak alur proses dan merender diagram BPMN 2.0.
               </p>
