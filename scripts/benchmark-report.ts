@@ -220,14 +220,37 @@ async function main() {
         : BENCHMARK_SOPS.map((s) => s.name)
   );
   const rows: Row[] = BENCHMARK_SOPS.map((s) => previous.find((r) => r.sop === s.name)).filter(Boolean) as Row[];
+  // Check the quota before touching anything, so a run with no quota does not overwrite results.
+  if (wanted.size > 0 && !(wanted.size === 1 && wanted.has(''))) {
+    const probe = makeLlm(false);
+    const pong = await probe([{ role: 'user', content: 'Balas: ok' }]);
+    if (pong === null && /kuota/.test(probe.lastError)) {
+      console.log(`\nKuota API harian ${model} masih habis. Tidak ada yang dijalankan dan hasil lama tidak diubah.`);
+      console.log('Coba lagi setelah kuota pulih (Gemini free tier: reset harian), atau aktifkan paid tier.');
+      return;
+    }
+  }
+
+  let quotaHit = false;
   for (const sop of BENCHMARK_SOPS) {
-    if (!wanted.has(sop.name)) continue;
+    if (!wanted.has(sop.name) || quotaHit) continue;
     const before = await runBefore(sop);
     const after = await runAfter(sop);
-    const row = { sop: sop.name, kind: sop.kind, before, after };
     const at = rows.findIndex((r) => r.sop === sop.name);
+    const old = at >= 0 ? rows[at] : null;
+    // Never replace a usable result with a failed one: keep each side's earlier result if it was usable.
+    const row = {
+      sop: sop.name,
+      kind: sop.kind,
+      before: !before.usable && old?.before.usable ? old.before : before,
+      after: !after.usable && old?.after.usable ? old.after : after,
+    };
     if (at >= 0) rows[at] = row;
     else rows.push(row);
+    if (/kuota/.test(`${before.error || ''} ${after.error || ''}`)) {
+      quotaHit = true;
+      console.log(`Kuota habis saat ${sop.name}; SOP berikutnya dilewati dan hasil lamanya dipertahankan.`);
+    }
     console.log(
       `${sop.name.padEnd(24)} before: usable=${before.usable} lint=${before.lintErrors}e/${before.lintWarnings}w ` +
         `score=${before.qualityScore} cov=${before.coverage}% acc=${pct(before.accuracy)} | ` +
@@ -253,7 +276,7 @@ async function main() {
       qualityAvg: avg(usedBefore.map((r) => r.before.qualityScore)),
       coverageAvg: avg(usedBefore.map((r) => r.before.coverage)),
       accuracyAvg: avg(usedBefore.map((r) => r.before.accuracy)),
-      secondsAvg: avg(rows.map((r) => r.before.seconds)),
+      secondsAvg: avg(usedBefore.map((r) => r.before.seconds)),
     },
     after: {
       usable: usedAfter.length,
@@ -263,7 +286,7 @@ async function main() {
       qualityAvg: avg(usedAfter.map((r) => r.after.qualityScore)),
       coverageAvg: avg(usedAfter.map((r) => r.after.coverage)),
       accuracyAvg: avg(usedAfter.map((r) => r.after.accuracy)),
-      secondsAvg: avg(rows.map((r) => r.after.seconds)),
+      secondsAvg: avg(usedAfter.map((r) => r.after.seconds)),
       repairedSops: rows.filter((r) => r.after.repairRounds > 0).length,
       aiIssuesFirstTotal: rows.reduce((a, r) => a + (r.after.aiIssuesFirst || 0), 0),
       aiIssuesFinalTotal: rows.reduce((a, r) => a + (r.after.aiIssuesFinal || 0), 0),
@@ -315,7 +338,7 @@ ${quotaNote(rows)}
 | Skor kualitas bpmn.id (rata-rata) | ${r1(b.qualityAvg)} | ${r1(a.qualityAvg)} |
 | Cakupan SOP (rata-rata) | ${r1(b.coverageAvg)}% | ${r1(a.coverageAvg)}% |
 | Akurasi terhadap ground truth (rata-rata) | ${pct(b.accuracyAvg)} | ${pct(a.accuracyAvg)} |
-| Waktu per SOP (rata-rata) | ${r1(b.secondsAvg)} s | ${r1(a.secondsAvg)} s |
+| Waktu per SOP (rata-rata, SOP yang selesai) | ${r1(b.secondsAvg)} s | ${r1(a.secondsAvg)} s |
 
 Sesudah, loop perbaikan AI berjalan pada ${a.repairedSops} SOP (temuan yang perlu AI: ${a.aiIssuesFirstTotal} → ${a.aiIssuesFinalTotal}), dan AI mengajukan ${a.questionsTotal} pertanyaan klarifikasi untuk hal yang tidak dijelaskan SOP.
 

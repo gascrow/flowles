@@ -19,7 +19,7 @@ Ulangi dengan: `npm run benchmark:report -- models/gemini-3.5-flash`
 | Skor kualitas bpmn.id (rata-rata) | 96 | 99.2 |
 | Cakupan SOP (rata-rata) | 94.8% | 100% |
 | Akurasi terhadap ground truth (rata-rata) | 88% | 98% |
-| Waktu per SOP (rata-rata) | 19 s | 20.3 s |
+| Waktu per SOP (rata-rata, SOP yang selesai) | 14.6 s | 13.9 s |
 
 Sesudah, loop perbaikan AI berjalan pada 0 SOP (temuan yang perlu AI: 0 → 0), dan AI mengajukan 8 pertanyaan klarifikasi untuk hal yang tidak dijelaskan SOP.
 
