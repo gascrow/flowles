@@ -16,6 +16,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { narrative } = body;
+    const orgType = body.orgType === 'pemerintah' || body.orgType === 'perusahaan' ? body.orgType : undefined;
 
     if (!narrative || typeof narrative !== 'string') {
       return NextResponse.json(
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
 
     const llm = await createFlowlessLlm();
     if (llm) {
-      const result = await extractWithSelfRepair(narrative, llm.call, { maxRepairs: 2 });
+      const result = await extractWithSelfRepair(narrative, llm.call, { maxRepairs: 2, orgType });
       if (result.process) {
         const processData = prepareProcess({ ...result.process, sopNarrative: narrative });
         return NextResponse.json({

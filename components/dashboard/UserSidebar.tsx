@@ -203,9 +203,6 @@ export const UserSidebar: React.FC = () => {
                       {t.initial}
                     </div>
                     <span className="flex-1 truncate text-neutral-800 dark:text-neutral-200">{t.name}</span>
-                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 shrink-0">
-                      {t.plan}
-                    </span>
                   </button>
                 ))}
                 <button
@@ -225,7 +222,7 @@ export const UserSidebar: React.FC = () => {
                 <button
                   onClick={() => {
                     setIsTeamMenuOpen(false);
-                    openSettings('members');
+                    openSettings('profile');
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200"
                 >
@@ -294,8 +291,6 @@ export const UserSidebar: React.FC = () => {
       {/* 4. Bottom tools */}
       <nav className="mt-4 space-y-0.5">
         <NavButton view="presets" label="AI Presets" icon={Sparkles} />
-        <NavButton view="styles" label="Custom Styles" icon={Palette} />
-        <NavButton view="models" label="Models" icon={Database} />
       </nav>
 
       {/* 5. New File (split button) */}

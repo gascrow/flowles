@@ -48,15 +48,32 @@ Hasil pada 12 diagram sampel (`tests/fixtures/sopSamples.ts`, flat + swimlane):
 Catatan: angka versi sebelumnya diukur pada 10 diagram (sampel timer/paralel belum didukung generator lama).
 Tes dan benchmark memerlukan Node.js 22 ke atas (`bpmn-moddle` hanya tersedia sebagai ESM).
 
-### Dokumen SOP format PermenPAN-RB (PDF)
+### Dokumen SOP (PermenPAN-RB atau format umum) dengan isi otomatis AI
 
-Tombol **Dokumen SOP** di header user tools membuka editor dokumen SOP Administrasi Pemerintahan (`lib/sop/document.ts`, `components/sop/SopDocumentModal.tsx`):
+Tombol **Dokumen SOP** di header user tools membuka editor dokumen (`lib/sop/`, `components/sop/SopDocumentModal.tsx`) dengan dua template:
 
-- **Halaman identitas**: logo dan nama instansi, unit kerja, nomor dan tanggal SOP, pengesah (jabatan, nama, NIP), dasar hukum, kualifikasi pelaksana, keterkaitan, peralatan, peringatan, pencatatan.
-- **Halaman prosedur** (lanskap): langkah dan pelaksana diambil otomatis dari diagram (simbol kegiatan dan keputusan per kolom pelaksana, keputusan menyebut langkah tujuan tiap jawaban), mutu baku kelengkapan/waktu/output diisi pengguna; SLA elemen menjadi waktu.
-- **Halaman diagram** BPMN 2.0.
+- **SOP AP (PermenPAN-RB No. 35/2012)**: halaman identitas (logo, instansi, nomor dan tanggal, pengesah dengan NIP, dasar hukum, kualifikasi, keterkaitan, peralatan, peringatan, pencatatan), halaman prosedur lanskap (kolom per pelaksana, simbol kegiatan/keputusan, mutu baku), dan diagram BPMN.
+- **Format Umum (gaya ISO 9001)**: Tujuan, Ruang Lingkup, Definisi, Tanggung Jawab (disusun otomatis dari diagram), Prosedur, Diagram, Rekaman, Referensi, Riwayat Revisi, dan blok persetujuan.
 
-Pratinjau sama dengan hasil cetak; **Unduh PDF** membuka dialog cetak browser (pilih "Simpan sebagai PDF"). Data instansi, logo, dan pengesah diingat di browser untuk SOP berikutnya.
+**Isi otomatis (AI)** (`POST /api/sop-document/autofill`) mengisi kolom yang masih kosong dari naskah SOP tanpa menimpa isian pengguna. Dasar hukum hanya diterima bila peraturan itu disebut di naskah SOP (nomor dan judulnya dicek oleh kode); usulan AI di luar itu dibuang dan ditampilkan sebagai catatan. Tab **Periksa** menjalankan pemeriksaan silang: batas waktu yang disebut SOP tetapi kolom waktunya kosong, waktu yang berbeda dengan SLA di diagram, output/waktu yang belum diisi, dan identitas yang belum lengkap, ditambah catatan ketidaksesuaian dari AI.
+
+Pratinjau sama dengan hasil cetak; **Unduh PDF** membuka dialog cetak browser (pilih "Simpan sebagai PDF").
+
+### Personalisasi: instansi pemerintah atau perusahaan
+
+Saat pertama dipakai, pengguna memilih jenis organisasi (bisa diubah di Pengaturan > Profile). Pilihan ini (`lib/persona.ts`) mengatur contoh SOP di chat dan preset dashboard, konteks prompt AI (jabatan resmi vs peran/divisi), dan template dokumen SOP default.
+
+### Hubungan dengan AlurKerja / Camunda
+
+Flowles adalah lapisan pemodelan: SOP → BPMN 2.0 yang valid dan executable. Flowles tidak menjalankan proses. XML yang diunduh lewat **Unduh .bpmn (AlurKerja / Camunda 7)** memakai dialek Camunda 7 (penanggung jawab dari lane sebagai `candidateGroups`, form keputusan, ekspresi kondisi, timer SLA, `historyTimeToLive`), sehingga bisa diimpor ke Camunda Modeler atau AlurKerja Studio untuk dilengkapi integrasi dan di-deploy.
+
+### Akun juri / demo
+
+Halaman `/demo` hanya tur tampilan dashboard; fitur AI di user tools butuh login. Untuk penilaian, siapkan akun yang sudah disetujui admin:
+
+1. Daftar akun di `/register`, lalu setujui di **Admin → User Management** (ubah peran ke User).
+2. Pastikan model AI aktif dan kuotanya cukup (Gemini paid tier disarankan), dan isi `FLOWLESS_FALLBACK_MODELS`.
+3. Berikan email dan sandi akun itu kepada juri lewat kanal resmi panitia.
 
 ### Benchmark dengan LLM sungguhan
 

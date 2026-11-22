@@ -52,9 +52,10 @@ function isBetter(a: QualityReport, b: QualityReport): boolean {
 export async function extractWithSelfRepair(
   narrative: string,
   llm: LlmCall,
-  options: { maxRepairs?: number } = {}
+  options: { maxRepairs?: number; orgType?: 'pemerintah' | 'perusahaan' } = {}
 ): Promise<SelfRepairResult> {
-  const raw = await llm([{ role: 'user', content: buildExtractionPrompt(narrative) }]);
+  const prompt = buildExtractionPrompt(narrative, options.orgType);
+  const raw = await llm([{ role: 'user', content: prompt }]);
   const first = parseLlmProcessJsonDetailed(raw);
   const rounds: RepairRound[] = [];
 
@@ -63,7 +64,7 @@ export async function extractWithSelfRepair(
     // One retry that only asks for valid JSON before giving up.
     if (raw !== null) {
       const retry = await llm([
-        { role: 'user', content: buildExtractionPrompt(narrative) },
+        { role: 'user', content: prompt },
         { role: 'assistant', content: raw },
         { role: 'user', content: `Jawaban tersebut tidak dapat dipakai: ${first.error} Kembalikan JSON lengkap sesuai skema, tanpa teks lain.` },
       ]);

@@ -615,7 +615,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
         searchQuery,
         setSearchQuery,
         settingsSection,
-        openSettings: (s = 'members') => setSettingsSection(s),
+        openSettings: (s = 'profile') => setSettingsSection(s),
         closeSettings: () => setSettingsSection(null),
       }}
     >

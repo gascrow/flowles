@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Printer, ImagePlus, Trash2, FileText, Loader2 } from 'lucide-react';
+import { X, Printer, ImagePlus, Trash2, FileText, Loader2, Sparkles, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
 import type { SOPProcessExtraction } from '@/lib/types/process';
-import { buildSopRows, renderSopHtml, EMPTY_IDENTITY, SopIdentity, SopRow } from '@/lib/sop/document';
+import { buildSopRows, renderSopHtml, EMPTY_IDENTITY, SopIdentity, SopRow, SopTemplate } from '@/lib/sop/document';
+import { applyAutofill, checkSopDocument, AutofillResult } from '@/lib/sop/autofill';
 
 interface SopDocumentModalProps {
   isOpen: boolean;
@@ -11,6 +12,10 @@ interface SopDocumentModalProps {
   process: SOPProcessExtraction | null;
   /** Current diagram as SVG (from the canvas), for the diagram page. */
   getDiagramSvg: () => Promise<string | undefined>;
+  /** SOP text (Docs panel), used by the AI autofill and the cross-check. */
+  narrative: string;
+  /** Template to start with (from the user's organisation type). */
+  defaultTemplate?: SopTemplate;
 }
 
 /** Institution-level fields are remembered in this browser, so the next SOP starts pre-filled. */
@@ -25,6 +30,7 @@ const REMEMBERED: Array<keyof SopIdentity> = [
   'dasarHukum',
   'peralatan',
   'pencatatan',
+  'disiapkanOleh',
 ];
 const MAX_LOGO_BYTES = 1024 * 1024;
 
@@ -49,9 +55,20 @@ function saveRemembered(identity: SopIdentity) {
 const today = () =>
   new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 
-type Tab = 'identitas' | 'langkah' | 'pendukung';
+type Tab = 'identitas' | 'langkah' | 'pendukung' | 'periksa';
 
-export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({ isOpen, onClose, process, getDiagramSvg }) => {
+export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
+  isOpen,
+  onClose,
+  process,
+  getDiagramSvg,
+  narrative,
+  defaultTemplate = 'permenpan',
+}) => {
+  const [template, setTemplate] = useState<SopTemplate>(defaultTemplate);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiMessage, setAiMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [aiNotes, setAiNotes] = useState<string[]>([]);
   const [identity, setIdentity] = useState<SopIdentity>(EMPTY_IDENTITY);
   const [rows, setRows] = useState<SopRow[]>([]);
   const [svg, setSvg] = useState<string | undefined>();
@@ -82,12 +99,12 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({ isOpen, onCl
       namaSop: process.processName || '',
       tanggalPembuatan: today(),
       tanggalEfektif: today(),
-      kualifikasiPelaksana: Array.from(new Set(process.elements.filter((e) => e.type.endsWith('Task')).map((e) => e.actor).filter(Boolean)))
-        .map((a) => `${a} yang memahami prosedur ini`)
-        .join('\n'),
     });
     setRows(buildSopRows(process));
     setTab('identitas');
+    setTemplate(defaultTemplate);
+    setAiMessage(null);
+    setAiNotes([]);
     setLoadingSvg(true);
     getDiagramSvg()
       .then(setSvg)
@@ -100,7 +117,11 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({ isOpen, onCl
     if (isOpen) saveRemembered(identity);
   }, [identity, isOpen]);
 
-  const html = useMemo(() => renderSopHtml(identity, rows, svg), [identity, rows, svg]);
+  const html = useMemo(() => renderSopHtml(identity, rows, svg, template), [identity, rows, svg, template]);
+  const checks = useMemo(
+    () => (process ? checkSopDocument(identity, rows, process, narrative, template) : []),
+    [identity, rows, process, narrative, template]
+  );
   const previewHtml = useMemo(
     () => html.replace('</head>', `<style>@media screen { body { zoom: ${previewZoom.toFixed(3)}; padding: 12px 0; } }</style></head>`),
     [html, previewZoom]
@@ -130,6 +151,39 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({ isOpen, onCl
     const reader = new FileReader();
     reader.onload = () => setIdentity((prev) => ({ ...prev, logoDataUrl: String(reader.result) }));
     reader.readAsDataURL(file);
+  };
+
+  /** Ask the AI to fill empty fields from the SOP text; user edits are never overwritten. */
+  const handleAutofill = async () => {
+    setAiLoading(true);
+    setAiMessage(null);
+    try {
+      const res = await fetch('/api/sop-document/autofill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ narrative, rows, template }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Isi otomatis gagal.');
+      const result = json as AutofillResult & { engine: string };
+      const applied = applyAutofill(identity, rows, result);
+      setIdentity(applied.identity);
+      setRows(applied.rows);
+      const notes = [
+        ...result.notes,
+        ...result.droppedReferences.map((r) => `Rujukan "${r}" diusulkan AI tetapi tidak disebut di naskah SOP, jadi tidak dimasukkan.`),
+      ];
+      setAiNotes(notes);
+      setAiMessage({
+        ok: true,
+        text: `AI (${result.engine}) mengisi ${applied.filled} kolom yang masih kosong${notes.length ? ` dan memberi ${notes.length} catatan` : ''}. Periksa hasilnya sebelum diunduh.`,
+      });
+      if (notes.length) setTab('periksa');
+    } catch (err: any) {
+      setAiMessage({ ok: false, text: err?.message || 'Isi otomatis gagal.' });
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   const handlePrint = () => {
@@ -163,13 +217,43 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({ isOpen, onCl
           <div className="flex items-center gap-2 min-w-0">
             <FileText size={18} className="text-blue-600 dark:text-blue-400 flex-shrink-0" />
             <div className="min-w-0">
-              <p className="font-bold text-sm text-neutral-900 dark:text-white truncate">Dokumen SOP (format PermenPAN-RB)</p>
+              <p className="font-bold text-sm text-neutral-900 dark:text-white truncate">Dokumen SOP</p>
               <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                Lengkapi identitas, periksa langkah, lalu unduh sebagai PDF.
+                Pilih template, isi otomatis dengan AI, periksa, lalu unduh sebagai PDF.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="hidden sm:flex rounded-lg border border-neutral-200 dark:border-neutral-700 p-0.5 text-[11px] font-medium" role="group" aria-label="Template dokumen">
+              {(
+                [
+                  ['permenpan', 'SOP AP (PermenPAN-RB)'],
+                  ['global', 'Format Umum (ISO 9001)'],
+                ] as Array<[SopTemplate, string]>
+              ).map(([id, text]) => (
+                <button
+                  key={id}
+                  onClick={() => setTemplate(id)}
+                  aria-pressed={template === id}
+                  className={`px-2.5 py-1.5 rounded-md transition-colors ${
+                    template === id
+                      ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
+                      : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                  }`}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={handleAutofill}
+              disabled={aiLoading || !narrative.trim()}
+              className="h-9 px-3 rounded-lg border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-semibold flex items-center gap-1.5 hover:bg-blue-50 dark:hover:bg-blue-950/40 disabled:opacity-50"
+              title={narrative.trim() ? 'AI mengisi kolom yang masih kosong dari naskah SOP' : 'Naskah SOP di panel Docs masih kosong'}
+            >
+              {aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+              <span>{aiLoading ? 'AI mengisi...' : 'Isi otomatis (AI)'}</span>
+            </button>
             <button
               onClick={handlePrint}
               className="h-9 px-3.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-semibold flex items-center gap-1.5 hover:bg-neutral-800 dark:hover:bg-neutral-100"
@@ -188,6 +272,18 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({ isOpen, onCl
           </div>
         </div>
 
+        {aiMessage && (
+          <div
+            className={`px-4 sm:px-5 py-2 text-[11px] border-b ${
+              aiMessage.ok
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-100 border-emerald-100 dark:border-emerald-900'
+                : 'bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-100 border-rose-100 dark:border-rose-900'
+            }`}
+          >
+            {aiMessage.text}
+          </div>
+        )}
+
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
           {/* Editor */}
           <div className="lg:w-[400px] lg:flex-shrink-0 border-b lg:border-b-0 lg:border-r border-neutral-100 dark:border-neutral-800 flex flex-col min-h-0 max-h-[45vh] lg:max-h-none">
@@ -196,7 +292,8 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({ isOpen, onCl
                 [
                   ['identitas', 'Identitas'],
                   ['langkah', `Langkah (${rows.length})`],
-                  ['pendukung', 'Informasi Pendukung'],
+                  ['pendukung', template === 'global' ? 'Isi Dokumen' : 'Pendukung'],
+                  ['periksa', `Periksa (${checks.length + aiNotes.length})`],
                 ] as Array<[Tab, string]>
               ).map(([id, text]) => (
                 <button
@@ -244,19 +341,23 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({ isOpen, onCl
                     </div>
                     {logoError && <p className="text-[11px] text-rose-600 mt-1">{logoError}</p>}
                   </div>
-                  {field('instansi', 'Nama instansi', 'Pemerintah Kabupaten ... / PT ...')}
+                  {field('instansi', template === 'global' ? 'Nama organisasi' : 'Nama instansi', 'Pemerintah Kabupaten ... / PT ...')}
                   {field('unitKerja', 'Unit kerja', 'Dinas Penanaman Modal dan PTSP')}
                   {field('namaSop', 'Nama SOP')}
-                  {field('nomorSop', 'Nomor SOP', '800/123/DPMPTSP/2026')}
+                  {field('nomorSop', template === 'global' ? 'Nomor dokumen' : 'Nomor SOP', template === 'global' ? 'SOP-FIN-001' : '800/123/DPMPTSP/2026')}
+                  {template === 'global' && field('versi', 'Revisi / versi', '1.0')}
                   <div className="grid grid-cols-3 gap-2">
                     {field('tanggalPembuatan', 'Tgl. pembuatan')}
                     {field('tanggalRevisi', 'Tgl. revisi', '-')}
                     {field('tanggalEfektif', 'Tgl. efektif')}
                   </div>
-                  <p className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-200 pt-1">Disahkan oleh</p>
-                  {field('disahkanJabatan', 'Jabatan', 'Kepala Dinas')}
+                  {template === 'global' && field('disiapkanOleh', 'Disiapkan oleh', 'Nama dan jabatan penyusun')}
+                  <p className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-200 pt-1">
+                    {template === 'global' ? 'Disetujui oleh' : 'Disahkan oleh'}
+                  </p>
+                  {field('disahkanJabatan', 'Jabatan', template === 'global' ? 'Direktur Operasional' : 'Kepala Dinas')}
                   {field('disahkanNama', 'Nama')}
-                  {field('disahkanNip', 'NIP')}
+                  {template === 'permenpan' && field('disahkanNip', 'NIP')}
                   <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
                     Data instansi, logo, dan pengesah diingat di browser ini untuk SOP berikutnya.
                   </p>
@@ -286,7 +387,7 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({ isOpen, onCl
                 </>
               )}
 
-              {tab === 'pendukung' && (
+              {tab === 'pendukung' && template === 'permenpan' && (
                 <>
                   {area('dasarHukum', 'Dasar hukum (satu per baris)', 'Peraturan Pemerintah Nomor 5 Tahun 2021 ...')}
                   {area('kualifikasiPelaksana', 'Kualifikasi pelaksana')}
@@ -294,6 +395,53 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({ isOpen, onCl
                   {area('peralatan', 'Peralatan / perlengkapan', 'Komputer\nAplikasi perizinan')}
                   {area('peringatan', 'Peringatan', 'Apabila SOP ini tidak dilaksanakan, ...')}
                   {area('pencatatan', 'Pencatatan dan pendataan', 'Buku register permohonan')}
+                </>
+              )}
+
+              {tab === 'pendukung' && template === 'global' && (
+                <>
+                  {area('tujuan', 'Tujuan')}
+                  {area('ruangLingkup', 'Ruang lingkup')}
+                  {area('definisi', 'Definisi (satu istilah per baris)', 'PO: Purchase Order, dokumen pemesanan ke vendor')}
+                  {area('pencatatan', 'Catatan dan rekaman')}
+                  {area('referensi', 'Referensi (satu per baris)', 'ISO 9001:2015 klausul 8.4')}
+                  {area('dasarHukum', 'Regulasi terkait (opsional)')}
+                </>
+              )}
+
+              {tab === 'periksa' && (
+                <>
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
+                    Pemeriksaan otomatis terhadap diagram dan naskah SOP. Catatan AI muncul setelah menekan
+                    &quot;Isi otomatis (AI)&quot;.
+                  </p>
+                  {checks.length === 0 && aiNotes.length === 0 && (
+                    <div className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 p-3 text-xs text-emerald-900 dark:text-emerald-100 flex items-center gap-2">
+                      <CheckCircle2 size={14} /> Tidak ada temuan. Dokumen siap diunduh.
+                    </div>
+                  )}
+                  {checks.map((c, i) => (
+                    <div
+                      key={`c${i}`}
+                      className={`rounded-xl border p-2.5 text-xs flex items-start gap-2 ${
+                        c.severity === 'warning'
+                          ? 'border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-100'
+                          : 'border-sky-200 dark:border-sky-900 bg-sky-50 dark:bg-sky-950/30 text-sky-900 dark:text-sky-100'
+                      }`}
+                    >
+                      {c.severity === 'warning' ? <AlertTriangle size={13} className="mt-0.5 flex-shrink-0" /> : <Info size={13} className="mt-0.5 flex-shrink-0" />}
+                      <span className="leading-relaxed">{c.message}</span>
+                    </div>
+                  ))}
+                  {aiNotes.length > 0 && (
+                    <p className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-200 pt-1">Catatan AI</p>
+                  )}
+                  {aiNotes.map((n, i) => (
+                    <div key={`n${i}`} className="rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30 p-2.5 text-xs text-blue-900 dark:text-blue-100 flex items-start gap-2">
+                      <Sparkles size={13} className="mt-0.5 flex-shrink-0" />
+                      <span className="leading-relaxed">{n}</span>
+                    </div>
+                  ))}
                 </>
               )}
             </div>

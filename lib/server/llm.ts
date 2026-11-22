@@ -32,7 +32,11 @@ function errorOf(data: unknown): { code?: number; message?: string } | null {
  * quota or a failing model moves on to the next model in FLOWLESS_FALLBACK_MODELS.
  * Returns null when no model is set up. `usedModel()` tells which model answered last.
  */
-export async function createFlowlessLlm(): Promise<{ call: LlmCall; modelId: string; usedModel: () => string } | null> {
+export async function createFlowlessLlm(
+  options: { schema?: Record<string, unknown>; schemaName?: string } = {}
+): Promise<{ call: LlmCall; modelId: string; usedModel: () => string } | null> {
+  const schema = options.schema || (PROCESS_JSON_SCHEMA as unknown as Record<string, unknown>);
+  const schemaName = options.schemaName || 'process';
   const { baseUrl, apiToken, modelId } = await readFlowlessConfig();
   if (!baseUrl || !apiToken || !modelId) return null;
   const base = baseUrl.replace(/\/$/, '');
@@ -53,7 +57,7 @@ export async function createFlowlessLlm(): Promise<{ call: LlmCall; modelId: str
         temperature: 0.2,
         messages,
         ...(USE_JSON_SCHEMA
-          ? { response_format: { type: 'json_schema', json_schema: { name: 'process', schema: PROCESS_JSON_SCHEMA } } }
+          ? { response_format: { type: 'json_schema', json_schema: { name: schemaName, schema } } }
           : {}),
       }),
       signal: AbortSignal.timeout(LLM_TIMEOUT_MS),

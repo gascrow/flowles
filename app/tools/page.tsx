@@ -8,6 +8,8 @@ import { DocsPanel } from '@/components/docs/DocsPanel';
 import { SimulationModal } from '@/components/canvas/SimulationModal';
 import { ValidationModal } from '@/components/canvas/ValidationModal';
 import { SopDocumentModal } from '@/components/sop/SopDocumentModal';
+import { OrgTypeModal } from '@/components/onboarding/OrgTypeModal';
+import { useOrgType } from '@/lib/persona';
 import { ViewMode, SOPProcessExtraction, ChatMessage, ProcessElement } from '@/lib/types/process';
 import { parseSopNarrativeToProcess, describeQuality } from '@/lib/mock/sampleSop';
 import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
@@ -62,6 +64,7 @@ export default function WorkspacePage() {
   const [isSimulationModalOpen, setIsSimulationModalOpen] = useState<boolean>(false);
   const [isValidationModalOpen, setIsValidationModalOpen] = useState<boolean>(false);
   const [isSopDocumentOpen, setIsSopDocumentOpen] = useState<boolean>(false);
+  const { orgType } = useOrgType();
 
   const modelerRef = useRef<any>(null);
   // Backend diagram being edited (from ?id=); null until the first save of an unsaved session.
@@ -194,7 +197,7 @@ export default function WorkspacePage() {
     setSopDocumentText(narrativeText);
 
     try {
-      const { processData: extracted, engine, selfRepair, quality } = await parseSopNarrativeToProcess(narrativeText);
+      const { processData: extracted, engine, selfRepair, quality } = await parseSopNarrativeToProcess(narrativeText, orgType);
       const qualityLine = describeQuality({
         selfRepair,
         quality,
@@ -569,10 +572,14 @@ export default function WorkspacePage() {
 
       {/* 3. Pasca-MVP Modals */}
 
+      <OrgTypeModal />
+
       <SopDocumentModal
         isOpen={isSopDocumentOpen}
         onClose={() => setIsSopDocumentOpen(false)}
         process={activeProcess}
+        narrative={sopDocumentText}
+        defaultTemplate={orgType === 'perusahaan' ? 'global' : 'permenpan'}
         getDiagramSvg={async () => {
           try {
             const res = await modelerRef.current?.saveSVG();

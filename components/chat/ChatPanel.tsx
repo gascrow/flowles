@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { ChatMessage, SOPProcessExtraction } from '@/lib/types/process';
+import { STARTER_SOPS, ORG_LABEL, useOrgType } from '@/lib/persona';
 import { Send, Plus, Sparkles, CheckCircle2, RefreshCw, Upload, Loader2 } from 'lucide-react';
 
 interface ChatPanelProps {
@@ -14,41 +15,6 @@ interface ChatPanelProps {
   onAnswerClarification?: (questionId: string, answer: string) => void;
 }
 
-const DEMO_PRESETS = [
-  {
-    title: '🏛️ SOP Pemerintah (PermenPAN-RB)',
-    desc: 'Alur perizinan dengan 4 peran: Pemohon, Petugas Loket, Kasi, Kadis',
-    prompt: `SOP Penerbitan Izin Usaha Terpadu
-1. Pemohon mengajukan berkas permohonan izin ke loket pelayanan.
-2. Petugas Loket memeriksa kelengkapan administrasi berkas.
-3. Jika dokumen lengkap, berkas diteruskan ke Kepala Seksi untuk verifikasi teknis; jika tidak, berkas dikembalikan ke pemohon untuk revisi.
-4. Kepala Seksi melakukan evaluasi teknis dan menerbitkan rekomendasi persetujuan.
-5. Kepala Dinas menandatangani secara elektronik surat izin usaha.
-6. Petugas Loket menyerahkan sertifikat izin usaha kepada Pemohon.`,
-  },
-  {
-    title: '📊 Matriks SOP AP (Format Tabel)',
-    desc: 'Format tabel PermenPAN-RB dengan Kegiatan, Pelaksana, SLA, dan Output',
-    prompt: `SOP Pengurusan Dokumen Kependudukan
-| No | Kegiatan | Pelaksana | Waktu | Output |
-|---|---|---|---|---|
-| 1 | Mengajukan berkas permohonan | Pemohon | 15 menit | Berkas Permohonan |
-| 2 | Verifikasi kelengkapan berkas fisik | Petugas Loket | 30 menit | Tanda Terima Berkas |
-| 3 | Periksa kesesuaian data kependudukan | Kepala Seksi | 1 jam | Draft Dokumen Valid |
-| 4 | Validasi & tanda tangan digital | Kepala Dinas | 1 hari | Dokumen Resmi Terbit |`,
-  },
-  {
-    title: '💼 SOP Pengadaan Enterprise',
-    desc: 'Pengadaan barang operasional dengan 3 tingkat approval lintas divisi',
-    prompt: `SOP Pengadaan Barang dan Jasa Enterprise
-1. Karyawan membuat pengajuan pengadaan barang kebutuhan operasional.
-2. Manajer Divisi melakukan tinjauan urgensi anggaran operasional.
-3. Jika anggaran disetujui, pengajuan dikirim ke Divisi Keuangan; jika ditolak, pengajuan dihentikan.
-4. Divisi Keuangan memvalidasi saldo dan memproses pembayaran PO.
-5. Vendor mengirimkan barang pesanan ke kantor.
-6. Karyawan menandatangani berita acara penerimaan barang.`,
-  },
-];
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
   messages,
@@ -60,6 +26,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 }) => {
   const [inputText, setInputText] = useState('');
   const [draftAnswers, setDraftAnswers] = useState<Record<string, string>>({});
+  const { orgType } = useOrgType();
+  const starters = STARTER_SOPS[orgType || 'pemerintah'];
   const openQuestions = (activeProcess?.clarifications || []).filter((q) => !q.answer);
   const [uploadError, setUploadError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
@@ -197,9 +165,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
             <div className="space-y-2 pt-1">
               <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider px-1">
-                Preset Studi Kasus Cepat:
+                Contoh SOP · {ORG_LABEL[orgType || 'pemerintah']}
               </span>
-              {DEMO_PRESETS.map((preset, idx) => (
+              {starters.map((preset, idx) => (
                 <button
                   key={idx}
                   onClick={() => onSendMessage(preset.prompt)}

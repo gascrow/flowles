@@ -26,7 +26,17 @@ export interface SopIdentity {
   peralatan: string;
   peringatan: string;
   pencatatan: string;
+  /** Global (ISO 9001 style) template fields. */
+  tujuan: string;
+  ruangLingkup: string;
+  definisi: string;
+  referensi: string;
+  disiapkanOleh: string;
+  versi: string;
 }
+
+/** Document templates: Indonesian government SOP AP, or a general/industry (ISO 9001 style) SOP. */
+export type SopTemplate = 'permenpan' | 'global';
 
 export interface SopRow {
   /** Element the row comes from. */
@@ -58,6 +68,12 @@ export const EMPTY_IDENTITY: SopIdentity = {
   peralatan: '',
   peringatan: '',
   pencatatan: '',
+  tujuan: '',
+  ruangLingkup: '',
+  definisi: '',
+  referensi: '',
+  disiapkanOleh: '',
+  versi: '1.0',
 };
 
 const isTask = (e?: ProcessElement) => !!e && e.type.endsWith('Task');
@@ -178,7 +194,13 @@ const safeImage = (url?: string) => (url && /^data:image\/(png|jpe?g|svg\+xml|we
  * Standalone, print-ready HTML of the SOP document (A4; the procedure page is landscape).
  * Every user value is escaped. `diagramSvg` is the BPMN diagram as exported by bpmn-js.
  */
-export function renderSopHtml(identity: SopIdentity, rows: SopRow[], diagramSvg?: string): string {
+export function renderSopHtml(
+  identity: SopIdentity,
+  rows: SopRow[],
+  diagramSvg?: string,
+  template: SopTemplate = 'permenpan'
+): string {
+  if (template === 'global') return renderGlobalSopHtml(identity, rows, diagramSvg);
   const cols = pelaksanaColumns(rows);
   const logo = safeImage(identity.logoDataUrl);
   const svgImg = diagramSvg
@@ -293,5 +315,104 @@ ${
 </section>`
     : ''
 }
+</body></html>`;
+}
+
+function svgDataUrl(svg?: string): string {
+  if (!svg) return '';
+  const b64 = typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(svg))) : Buffer.from(svg).toString('base64');
+  return `data:image/svg+xml;base64,${b64}`;
+}
+
+/** Responsibilities per role, derived from the procedure: which steps each role performs. */
+export function responsibilities(rows: SopRow[]): Array<{ role: string; steps: string[] }> {
+  return pelaksanaColumns(rows).map((role) => ({
+    role,
+    steps: rows.filter((r) => r.pelaksana.trim() === role).map((r) => `${r.no}. ${r.kegiatan}`),
+  }));
+}
+
+/** General / industry SOP in an ISO 9001 style document layout. */
+export function renderGlobalSopHtml(identity: SopIdentity, rows: SopRow[], diagramSvg?: string): string {
+  const logo = safeImage(identity.logoDataUrl);
+  const svgImg = svgDataUrl(diagramSvg);
+  const dash = '<span class="muted">-</span>';
+  const v = (s: string) => esc(s) || dash;
+  const header = `<table class="hdr">
+    <tr>
+      <td class="logo" rowspan="3">${logo ? `<img src="${logo}" alt="Logo">` : ''}</td>
+      <td class="org" rowspan="3"><div class="inst">${esc(identity.instansi) || '<span class="muted">Nama Organisasi</span>'}</div><div class="unit">${esc(identity.unitKerja)}</div><div class="kind">STANDARD OPERATING PROCEDURE</div><div class="title">${esc(identity.namaSop)}</div></td>
+      <th>No. Dokumen</th><td>${v(identity.nomorSop)}</td>
+    </tr>
+    <tr><th>Revisi / Versi</th><td>${v(identity.versi)}</td></tr>
+    <tr><th>Tanggal Efektif</th><td>${v(identity.tanggalEfektif)}</td></tr>
+  </table>`;
+
+  const section = (n: number, title: string, body: string) => `<h3>${n}. ${title}</h3><div class="body">${body}</div>`;
+  const resp = responsibilities(rows)
+    .map((r) => `<tr><td><b>${esc(r.role)}</b></td><td>${r.steps.map((s) => esc(s)).join('<br>')}</td></tr>`)
+    .join('');
+
+  return `<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title>${esc(identity.namaSop || 'SOP')}</title>
+<style>
+  @page { size: A4 portrait; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #111; margin: 0; background: #e5e5e5; }
+  .page { background: #fff; width: 210mm; min-height: 297mm; margin: 0 auto 12px; padding: 14mm; }
+  @media print { body { background: #fff; } .page { margin: 0; width: auto; min-height: 0; padding: 0; break-after: page; } .page:last-child { break-after: auto; } }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { border: 1px solid #333; padding: 4px 6px; vertical-align: top; text-align: left; }
+  .hdr th { width: 22%; background: #f3f4f6; font-weight: 600; font-size: 9pt; }
+  .hdr td { font-size: 9pt; }
+  .hdr .logo { width: 70px; text-align: center; vertical-align: middle; }
+  .hdr .logo img { max-width: 60px; max-height: 60px; }
+  .hdr .org { text-align: center; vertical-align: middle; }
+  .org .inst { font-weight: 700; font-size: 11pt; text-transform: uppercase; }
+  .org .unit { font-size: 9pt; color: #444; }
+  .org .kind { font-size: 8.5pt; letter-spacing: .08em; color: #555; margin-top: 6px; }
+  .org .title { font-weight: 700; font-size: 11pt; margin-top: 2px; }
+  h3 { font-size: 10.5pt; margin: 14px 0 4px; border-bottom: 1px solid #333; padding-bottom: 2px; }
+  .body { margin-left: 2px; }
+  ol { margin: 0; padding-left: 16px; } li { margin: 1px 0; }
+  .muted { color: #777; }
+  .proc th { background: #f3f4f6; font-size: 9pt; text-align: center; }
+  .proc td { font-size: 9pt; }
+  .proc td.c { text-align: center; }
+  .diagram img { width: 100%; height: auto; border: 1px solid #ccc; margin-top: 4px; }
+  .sign td { border: 1px solid #333; height: 70px; text-align: center; vertical-align: bottom; font-size: 9pt; }
+  .sign th { background: #f3f4f6; text-align: center; font-size: 9pt; }
+</style></head><body>
+<section class="page">
+  ${header}
+  ${section(1, 'Tujuan', block(identity.tujuan))}
+  ${section(2, 'Ruang Lingkup', block(identity.ruangLingkup))}
+  ${section(3, 'Definisi', block(identity.definisi))}
+  ${section(4, 'Tanggung Jawab', resp ? `<table><tr><th style="width:30%">Peran</th><th>Langkah yang menjadi tanggung jawab</th></tr>${resp}</table>` : dash)}
+  ${section(
+    5,
+    'Prosedur',
+    `<table class="proc"><thead><tr><th style="width:28px">No</th><th>Langkah</th><th>Penanggung Jawab</th><th>Waktu</th><th>Output / Rekaman</th><th>Keterangan</th></tr></thead><tbody>${rows
+      .map(
+        (r) =>
+          `<tr><td class="c">${r.no}</td><td>${r.kind === 'keputusan' ? '<i>Keputusan:</i> ' : ''}${esc(r.kegiatan)}</td><td>${esc(r.pelaksana)}</td><td>${esc(r.waktu)}</td><td>${esc(r.output)}</td><td>${esc(r.keterangan)}</td></tr>`
+      )
+      .join('')}</tbody></table>`
+  )}
+</section>
+<section class="page">
+  ${header}
+  ${svgImg ? section(6, 'Diagram Alur (BPMN 2.0)', `<div class="diagram"><img src="${svgImg}" alt="Diagram BPMN"></div>`) : section(6, 'Diagram Alur (BPMN 2.0)', dash)}
+  ${section(7, 'Catatan dan Rekaman', block(identity.pencatatan))}
+  ${section(8, 'Referensi', block([identity.dasarHukum, identity.referensi].filter(Boolean).join('\n')))}
+  ${section(
+    9,
+    'Riwayat Revisi',
+    `<table><tr><th style="width:15%">Versi</th><th style="width:25%">Tanggal</th><th>Keterangan</th></tr><tr><td>${v(identity.versi)}</td><td>${v(identity.tanggalRevisi || identity.tanggalPembuatan)}</td><td>${identity.tanggalRevisi ? 'Revisi dokumen' : 'Penerbitan pertama'}</td></tr></table>`
+  )}
+  <table class="sign" style="margin-top:16px"><tr><th>Disiapkan oleh</th><th>Disetujui oleh</th></tr>
+    <tr><td>${esc(identity.disiapkanOleh) || '&nbsp;'}</td><td>${esc(identity.disahkanNama) || '&nbsp;'}${identity.disahkanJabatan ? `<br>${esc(identity.disahkanJabatan)}` : ''}</td></tr>
+  </table>
+</section>
 </body></html>`;
 }

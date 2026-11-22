@@ -3,8 +3,14 @@
  * (https://bpmn.id/docs/referensi/kesalahan-umum-bpmn and the gateway naming rules), written so a
  * smaller on-premise model can follow them too.
  */
-export function buildExtractionPrompt(narrative: string): string {
-  return `Anda adalah Business Process Analyst ahli BPMN 2.0 (ISO/IEC 19510).
+export function buildExtractionPrompt(narrative: string, orgType?: 'pemerintah' | 'perusahaan'): string {
+  const context =
+    orgType === 'pemerintah'
+      ? `\nKONTEKS: SOP instansi pemerintah (SOP Administrasi Pemerintahan, PermenPAN-RB). Gunakan nama jabatan resmi sebagai actor (misalnya Pemohon, Petugas Loket, Kepala Seksi, Kepala Bidang, Kepala Dinas) dan istilah layanan publik.\n`
+      : orgType === 'perusahaan'
+        ? `\nKONTEKS: SOP perusahaan/organisasi. Gunakan peran atau divisi sebagai actor (misalnya Staf, Manajer Divisi, Finance, HRD, Procurement, Sistem).\n`
+        : '';
+  return `Anda adalah Business Process Analyst ahli BPMN 2.0 (ISO/IEC 19510).${context}
 Ubah SOP berikut menjadi JSON proses BPMN 2.0 yang benar dan dapat dieksekusi oleh BPMS.
 Kembalikan HANYA JSON murni, tanpa markdown dan tanpa penjelasan.
 

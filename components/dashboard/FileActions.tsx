@@ -5,13 +5,13 @@ import { useRouter } from 'next/navigation';
 import { Sparkles, X, ArrowRight, Loader2 } from 'lucide-react';
 import { useWorkspace, ProcessItem } from './WorkspaceContext';
 import { useToast } from '@/components/ui/Toast';
+import { DASHBOARD_PRESETS, useOrgType } from '@/lib/persona';
 
-export const BUILTIN_PRESETS = [
-  { id: 'b1', title: 'Persetujuan Pengadaan', prompt: 'Alur persetujuan pengadaan barang dengan 3 level approval' },
-  { id: 'b2', title: 'Komplain Pelanggan', prompt: 'Penanganan komplain pelanggan e-commerce via customer service' },
-  { id: 'b3', title: 'Audit Internal', prompt: 'Prosedur audit internal kepatuhan data ISO 27001' },
-  { id: 'b4', title: 'Onboarding Karyawan', prompt: 'Alur onboarding karyawan baru & setup perangkat IT' },
-];
+/** Built-in presets follow the organisation type chosen at onboarding. */
+export function useBuiltinPresets() {
+  const { orgType } = useOrgType();
+  return DASHBOARD_PRESETS[orgType || 'pemerintah'];
+}
 
 const ACCEPT = '.txt,.md,.sop,.pdf,.docx';
 
@@ -28,6 +28,7 @@ const FileActionsContext = createContext<FileActionsContextType | undefined>(und
 export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const router = useRouter();
   const toast = useToast();
+  const builtinPresets = useBuiltinPresets();
   const { addProcess, touchProcess, activeView, setActiveView } = useWorkspace();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isImporting, setIsImporting] = useState(false);
@@ -160,7 +161,7 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
               className="w-full resize-none rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 p-3 text-xs outline-none focus:border-neutral-400 text-neutral-900 dark:text-white"
             />
             <div className="flex flex-wrap gap-1.5">
-              {BUILTIN_PRESETS.map((p) => (
+              {builtinPresets.map((p) => (
                 <button
                   key={p.id}
                   type="button"

@@ -20,7 +20,8 @@ export interface GenerationQualityInfo {
 }
 
 export async function parseSopNarrativeToProcess(
-  text: string
+  text: string,
+  orgType?: 'pemerintah' | 'perusahaan' | null
 ): Promise<{ processData: SOPProcessExtraction; engine: string } & GenerationQualityInfo> {
   try {
     // Attempt to invoke Next.js API route
@@ -28,7 +29,7 @@ export async function parseSopNarrativeToProcess(
       const res = await fetch('/api/generate-bpmn', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ narrative: text }),
+        body: JSON.stringify({ narrative: text, orgType: orgType || undefined }),
       });
 
       if (res.ok) {

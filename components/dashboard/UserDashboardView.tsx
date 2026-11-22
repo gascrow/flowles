@@ -36,7 +36,7 @@ import {
   formatRelativeTime,
 } from '@/components/dashboard/WorkspaceContext';
 import { useUserNav } from '@/components/dashboard/UserNavContext';
-import { useFileActions, BUILTIN_PRESETS } from '@/components/dashboard/FileActions';
+import { useFileActions, useBuiltinPresets } from '@/components/dashboard/FileActions';
 import { UserAvatar } from '@/components/dashboard/UserSidebar';
 import { useToast } from '@/components/ui/Toast';
 
@@ -63,6 +63,7 @@ export function UserDashboardView() {
   const toast = useToast();
   const { toggleMobileSidebar } = useUserNav();
   const { newBlankFile, importSop, openAiDialog, openFile } = useFileActions();
+  const builtinPresets = useBuiltinPresets();
   const {
     currentUser,
     activeTeam,
@@ -889,30 +890,7 @@ export function UserDashboardView() {
               Kosongkan Trash
             </button>
           ) : (
-            <>
-              <button
-                onClick={() => openSettings('members')}
-                className="hidden sm:flex items-center -space-x-1.5"
-                title={`${members.length} anggota`}
-              >
-                {members.slice(0, 3).map((m) => (
-                  <span key={m.email} className="ring-2 ring-[#fafbfc] dark:ring-neutral-950 rounded-full">
-                    <UserAvatar
-                      name={m.name}
-                      image={m.email === currentUser?.email ? currentUser?.profile_image_url : undefined}
-                      size="w-6 h-6 text-[10px]"
-                    />
-                  </span>
-                ))}
-              </button>
-              <button
-                onClick={() => openSettings('members')}
-                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-semibold hover:bg-neutral-800 dark:hover:bg-neutral-100 shadow-2xs"
-              >
-                <Send size={13} />
-                Invite
-              </button>
-            </>
+            null
           )}
         </div>
       </header>
@@ -980,7 +958,7 @@ export function UserDashboardView() {
             </form>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {[...presets.map((p) => ({ ...p, custom: true })), ...BUILTIN_PRESETS.map((p) => ({ ...p, custom: false }))].map(
+              {[...presets.map((p) => ({ ...p, custom: true })), ...builtinPresets.map((p) => ({ ...p, custom: false }))].map(
                 (p) => (
                   <div
                     key={p.id}
@@ -1019,23 +997,6 @@ export function UserDashboardView() {
           </div>
         )}
 
-        {(activeView === 'styles' || activeView === 'models') && (
-          <div className="py-20 text-center space-y-2">
-            {activeView === 'styles' ? (
-              <Palette size={28} className="mx-auto text-neutral-400" />
-            ) : (
-              <Database size={28} className="mx-auto text-neutral-400" />
-            )}
-            <p className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">
-              {activeView === 'styles' ? 'Custom Styles' : 'Models'}
-            </p>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              {activeView === 'styles'
-                ? 'Pengaturan gaya diagram BPMN (warna, font, swimlane) segera hadir.'
-                : 'Pemilihan model AI untuk ekstraksi SOP segera hadir.'}
-            </p>
-          </div>
-        )}
       </main>
 
       {/* Help button */}

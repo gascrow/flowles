@@ -7,6 +7,7 @@ import { WorkspaceProvider } from '@/components/dashboard/WorkspaceContext';
 import { FileActionsProvider } from '@/components/dashboard/FileActions';
 import { SettingsModal } from '@/components/dashboard/SettingsModal';
 import { ToastProvider } from '@/components/ui/Toast';
+import { OrgTypeModal } from '@/components/onboarding/OrgTypeModal';
 
 export default function UserDashboardLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -21,6 +22,7 @@ export default function UserDashboardLayout({ children }: { children: React.Reac
               </div>
             </div>
             <SettingsModal />
+            <OrgTypeModal />
           </UserNavProvider>
         </FileActionsProvider>
       </WorkspaceProvider>

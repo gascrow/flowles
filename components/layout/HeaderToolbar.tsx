@@ -170,7 +170,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                     className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2 disabled:opacity-40"
                   >
                     <Download size={14} className="text-neutral-500" />
-                    <span>Unduh .bpmn (XML)</span>
+                    <span>Unduh .bpmn (AlurKerja / Camunda 7)</span>
                   </button>
                   {onExportSvg && (
                     <button

@@ -18,13 +18,12 @@ import { useWorkspace, SettingsSection } from './WorkspaceContext';
 import { UserAvatar } from './UserSidebar';
 import { useTheme } from '@/lib/theme/ThemeContext';
 import { useToast } from '@/components/ui/Toast';
+import { ORG_LABEL, OrgType, useOrgType } from '@/lib/persona';
 
 const NAV: { group: string; items: { id: SettingsSection; label: string; icon: React.ElementType }[] }[] = [
   {
     group: 'Team',
     items: [
-      { id: 'members', label: 'Team Members', icon: Users },
-      { id: 'api', label: 'API Tokens', icon: KeyRound },
       { id: 'team', label: 'Team Settings', icon: SettingsIcon },
     ],
   },
@@ -45,6 +44,7 @@ const selectCls =
 export const SettingsModal: React.FC = () => {
   const toast = useToast();
   const { theme, setTheme } = useTheme();
+  const { orgType, setOrgType } = useOrgType();
   const {
     settingsSection,
     openSettings,
@@ -441,6 +441,26 @@ export const SettingsModal: React.FC = () => {
                     </div>
 
                     <div>
+                      <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 block mb-1.5">
+                        Jenis organisasi
+                      </label>
+                      <select
+                        value={orgType || ''}
+                        onChange={(e) => e.target.value && setOrgType(e.target.value as OrgType)}
+                        className={inputCls}
+                      >
+                        <option value="" disabled>
+                          Pilih jenis organisasi
+                        </option>
+                        <option value="pemerintah">{ORG_LABEL.pemerintah}</option>
+                        <option value="perusahaan">{ORG_LABEL.perusahaan}</option>
+                      </select>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1">
+                        Menyesuaikan contoh SOP, istilah yang dipakai AI, dan template dokumen SOP.
+                      </p>
+                    </div>
+
+                    <div>
                       <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 block mb-1">
                         Email
                       </label>
@@ -521,64 +541,8 @@ export const SettingsModal: React.FC = () => {
             )}
 
             {/* 3. TEAM MEMBERS */}
-            {settingsSection === 'members' && (
-              <div className="grid grid-cols-1 gap-6">
-                <div className="space-y-4">
-                  {/* shortcut: teams live only in this browser; enable invites once the backend stores teams. */}
-                  <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed rounded-lg border border-dashed border-neutral-300 dark:border-neutral-700 p-3">
-                    Undangan anggota tim segera hadir. Saat ini file dan folder hanya terlihat oleh pemiliknya.
-                  </p>
-                  <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                    {members.map((m) => {
-                      const isMe = m.email === currentUser?.email;
-                      return (
-                        <li key={m.email} className="flex items-center gap-3 py-2.5">
-                          <UserAvatar
-                            name={m.name}
-                            image={isMe ? currentUser?.profile_image_url : undefined}
-                            size="w-8 h-8 text-xs"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-semibold truncate">
-                              {m.name} {isMe && <span className="font-normal text-neutral-500">(You)</span>}
-                            </p>
-                            <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">{m.email}</p>
-                          </div>
-                          {m.status === 'invited' && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">
-                              Diundang
-                            </span>
-                          )}
-                          <span className="text-xs text-neutral-600 dark:text-neutral-400 w-14 text-right">{m.role}</span>
-                          {!isMe && (
-                            <button
-                              onClick={() => {
-                                removeMember(m.email);
-                                toast.success('Anggota dihapus', m.email);
-                              }}
-                              className="p-1 rounded-md text-neutral-400 hover:text-rose-600"
-                              title="Hapus anggota"
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              </div>
-            )}
 
             {/* 4. API TOKENS */}
-            {settingsSection === 'api' && (
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold">API Tokens</h3>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                  Token API untuk integrasi eksternal belum tersedia. Fitur ini segera hadir.
-                </p>
-              </div>
-            )}
 
             {/* 5. APPEARANCE */}
             {settingsSection === 'appearance' && (
