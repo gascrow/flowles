@@ -35,7 +35,7 @@ export default function DemoPage() {
       />
 
       {/* 2. Banner Informasi Mode Demo Ringan di Header */}
-      <div className="bg-neutral-950 text-white text-xs px-4 py-2 flex items-center justify-between border-b border-neutral-800 shrink-0 z-20">
+      <div className="bg-neutral-950 text-white text-xs px-4 py-2 flex items-center justify-between border-b border-neutral-800 shrink-0 z-0">
         <div className="flex items-center gap-2">
           <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 font-bold border border-blue-500/30 text-[10px] uppercase tracking-wider">
             Demo Mode

@@ -107,7 +107,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
   };
 
   return (
-    <header className="h-[50px] border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between px-3 sm:px-6 select-none relative z-30 transition-colors">
+    <header className="h-[50px] border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between px-3 sm:px-6 select-none relative z-50 transition-colors">
       {/* Left: Brand Logo + File Title + Options */}
       <div className="flex items-center space-x-4 min-w-[280px]">
         <Link href="/" title="Flowles" className="inline-flex items-center shrink-0">
@@ -129,12 +129,12 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                   setIsEditingTitle(false);
                 }
               }}
-              className="text-base font-medium text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-600 rounded-lg px-3 py-1 outline-none bg-neutral-50 dark:bg-neutral-800"
+              className="text-base font-sm text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-600 rounded-lg px-3 py-1 outline-none bg-neutral-50 dark:bg-neutral-800"
             />
           ) : (
             <h1
               onClick={() => setIsEditingTitle(true)}
-              className="text-base font-medium text-neutral-900 dark:text-white cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-800 px-3 py-1 rounded-lg transition-colors"
+              className="text-base font-sm text-neutral-900 dark:text-white cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-800 px-3 py-1 rounded-lg transition-colors"
               title="Klik untuk mengubah nama dokumen"
             >
               {fileName}
@@ -153,9 +153,9 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
 
             {isMoreMenuOpen && (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setIsMoreMenuOpen(false)} />
+                <div className="fixed inset-0 z-40 bg-transparent" onClick={() => setIsMoreMenuOpen(false)} />
                 <div
-                  className="absolute top-full left-0 mt-2 w-56 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-xl py-2 z-50 text-xs text-neutral-800 dark:text-neutral-200 animate-in fade-in zoom-in-95"
+                  className="absolute top-full left-0 mt-2 w-56 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-2xl py-2 z-50 text-xs text-neutral-800 dark:text-neutral-200 animate-in fade-in zoom-in-95"
                 >
                   <div className="px-3 py-1 text-[10px] uppercase font-bold text-neutral-400 dark:text-neutral-500">
                     Ekspor & Unduhan
@@ -253,7 +253,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
             onClick={() => onViewModeChange('document')}
             className={`px-5 py-1 text-sm rounded-full transition-all ${
               viewMode === 'document'
-                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium shadow-xs'
+                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-sm shadow-xs'
                 : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-normal'
             }`}
           >
@@ -263,7 +263,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
             onClick={() => onViewModeChange('both')}
             className={`px-5 py-1 text-sm rounded-full transition-all ${
               viewMode === 'both'
-                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium shadow-xs'
+                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-sm shadow-xs'
                 : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-normal'
             }`}
           >
@@ -273,7 +273,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
             onClick={() => onViewModeChange('canvas')}
             className={`px-5 py-1 text-sm rounded-full transition-all ${
               viewMode === 'canvas'
-                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium shadow-xs'
+                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-sm shadow-xs'
                 : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-normal'
             }`}
           >
@@ -287,7 +287,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         {/* Save Button from Figma: outline pill border-[#acacac] rounded-[20px] */}
         <button
           onClick={handleSaveClick}
-          className="h-7 sm:h-10 px-3.5 sm:px-5 rounded-[20px] border border-[#acacac] dark:border-neutral-700 hover:border-black dark:hover:border-white text-black dark:text-white text-xs sm:text-sm font-medium flex items-center space-x-1.5 sm:space-x-2 transition-colors"
+          className="h-5 sm:h-8 px-3 sm:px-5 rounded-[20px] border border-[#acacac] dark:border-neutral-700 hover:border-black dark:hover:border-white text-black dark:text-white text-xs sm:text-sm font-sm flex items-center space-x-1.5 sm:space-x-2 transition-colors"
           title="Simpan diagram ke server"
           disabled={isSaving}
         >
@@ -298,12 +298,12 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           ) : savedNotice ? (
             <>
               <Check size={15} className="text-emerald-600 dark:text-emerald-400" />
-              <span className="text-emerald-700 dark:text-emerald-400 font-semibold hidden sm:inline">Saved</span>
+              <span className="text-emerald-700 dark:text-emerald-400 font-semibold hidden sm:inline">Menyimpan</span>
             </>
           ) : (
             <>
               <SaveIcon size={15} />
-              <span className="hidden sm:inline">Save</span>
+              <span className="hidden sm:inline">Simpan</span>
             </>
           )}
         </button>
@@ -312,7 +312,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         <button
           type="button"
           onClick={toggleTheme}
-          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 flex items-center justify-center text-neutral-700 dark:text-neutral-300 transition-colors"
+          className="w-5 h-5 sm:w-8 sm:h-8   rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 flex items-center justify-center text-neutral-700 dark:text-neutral-300 transition-colors"
           title={theme === 'dark' ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Gelap'}
         >
           {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
@@ -321,7 +321,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         {/* Close Button from Figma: black pill rounded-[20px] with Sparkle */}
         <button
           onClick={onToggleChat}
-          className={`h-9 sm:h-10 px-3.5 sm:px-5 rounded-[20px] text-xs sm:text-sm font-medium flex items-center space-x-1.5 sm:space-x-2 transition-all ${
+          className={`h-5 sm:h-8 px-3 sm:px-5 rounded-[20px] text-xs sm:text-sm font-sm flex items-center space-x-1.5 sm:space-x-2 transition-all ${
             isChatOpen
               ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 shadow-xs'
               : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-neutral-700'
@@ -329,14 +329,14 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           title="Toggle Panel Flowles AI"
         >
           <Sparkles size={15} />
-          <span>{isChatOpen ? 'Close' : 'Flowles AI'}</span>
+          <span>{isChatOpen ? 'Tutup' : 'Flowles AI'}</span>
         </button>
 
         {/* User Profile Avatar with Role & Menu */}
         <div className="relative pl-1">
           <button
             onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-            className="w-10 h-10 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold text-sm shadow-sm hover:ring-2 hover:ring-neutral-200 transition-all overflow-hidden"
+            className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold text-sm shadow-sm hover:ring-2 hover:ring-neutral-200 transition-all overflow-hidden"
             title="Menu Akun"
           >
             {user?.name ? user.name.slice(0, 2).toUpperCase() : <User size={18} />}
@@ -360,7 +360,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                     onClick={() => setIsProfileMenuOpen(false)}
                   >
                     <Shield size={14} className="text-neutral-900 dark:text-white" />
-                    <span className="font-medium">Dashboard Admin</span>
+                    <span className="font-sm">Dashboard Admin</span>
                   </Link>
                 ) : (
                   <Link
@@ -369,13 +369,13 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                     onClick={() => setIsProfileMenuOpen(false)}
                   >
                     <LayoutGrid size={14} className="text-neutral-900 dark:text-white" />
-                    <span className="font-medium">Dashboard User</span>
+                    <span className="font-sm">Dashboard User</span>
                   </Link>
                 )}
 
                 <button
                   onClick={handleLogout}
-                  className="w-full flex items-center space-x-2 px-3.5 py-2.5 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-left transition font-medium"
+                  className="w-full flex items-center space-x-2 px-3.5 py-2.5 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-left transition font-sm"
                 >
                   <LogOut size={14} />
                   <span>Keluar (Logout)</span>

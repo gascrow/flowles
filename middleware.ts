@@ -60,11 +60,8 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 5. Auth pages: redirect if already authenticated (except /login so users can always see login page)
-  if (
-    pathname === '/register' ||
-    pathname === '/forgot-password'
-  ) {
+  // 5. Auth pages: redirect if already authenticated (except /login and /register so users can always see register/login page)
+  if (pathname === '/forgot-password') {
     if (token) {
       if (role === 'admin') {
         return NextResponse.redirect(new URL('/admin', req.url));

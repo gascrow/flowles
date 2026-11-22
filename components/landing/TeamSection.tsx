@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Code2, Palette, ShieldCheck, Sparkles, Terminal, Cpu, Scissors } from 'lucide-react';
+import Image from 'next/image';
+import { Scissors } from 'lucide-react';
 
 export const TeamSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
@@ -11,34 +12,40 @@ export const TeamSection: React.FC = () => {
 
   const teamMembers = [
     {
-      name: 'Aidil Saputra Kirsan',
-      role: 'Lead Architect & AI Engineer',
-      icon: Cpu,
+      name: 'Aidil saputra Kirsan',
+      role: 'Ketua Tim / Riset & Regulasi',
+      image: '/image/team-aidil.png',
+      ribbonPath: 'M 0 180 C 40 180 80 120 120 80 C 150 50 170 60 180 70',
     },
     {
-      name: 'Sallie Trixie ',
-      role: 'Frontend & BPMN Specialist',
-      icon: Code2,
+      name: 'Sallie Trixie Z. M.',
+      role: 'Business & Downstreaming',
+      image: '/image/team-eky.png',
+      ribbonPath: 'M 0 70 C 40 110 80 190 130 190 C 160 190 175 200 180 210',
     },
     {
       name: 'Dyno Fadillah Ramadhani',
-      role: 'Backend Integration Lead',
-      icon: Terminal,
+      role: 'AI Specialist',
+      image: '/image/team-dyno.png',
+      ribbonPath: 'M 0 170 C 50 170 100 120 130 90 C 150 70 160 100 160 150 L 160 260',
     },
     {
       name: 'Muhammad Bagas Setiawan',
-      role: 'UI/UX & Product Designer',
-      icon: Palette,
-    },
-    {
-      name: 'Putu Ngurah Semara',
-      role: 'Process & Workflow Analyst',
-      icon: Sparkles,
+      role: 'Frontend & UI/UX Specialist',
+      image: '/image/team-bagas.png',
+      ribbonPath: 'M 0 140 C 40 140 70 210 120 210 C 150 210 170 180 180 170',
     },
     {
       name: 'Jonathan Cristopher Jetro',
-      role: 'QA & Security Engineer',
-      icon: ShieldCheck,
+      role: 'User Validation & Testing',
+      image: '/image/team-jetro.png',
+      ribbonPath: 'M 0 180 C 50 180 100 130 140 80 C 160 55 175 45 180 40',
+    },
+    {
+      name: 'Putu Ngurah Semara',
+      role: 'Backend & BPMN Integration',
+      image: '/image/team-putu.png',
+      ribbonPath: 'M 0 50 C 60 50 110 50 140 80 C 160 110 155 170 155 260',
     },
   ];
 
@@ -102,11 +109,11 @@ export const TeamSection: React.FC = () => {
             </linearGradient>
 
             {/* Pattern Grid Patah untuk mengisi seluruh lebar layar secara fleksibel */}
-            
+
           </defs>
 
           {/* Lapisan background pattern patah yang mengisi 100% lebar viewport */}
-         
+
 
           {/* 1. BAGIAN GARIS BELUM DIGUNTING (Sebelah kiri gunting: 0% -> cutPercent%): Garis pudar putus-putus */}
           <line
@@ -162,7 +169,7 @@ export const TeamSection: React.FC = () => {
             </>
           )}
         </svg>
-       
+
         {/* 3. IKON GUNTING DINAMIS: Berjalan dari Kanan ke Kiri Linear Lurus Seiring Scroll */}
         <div
           className="absolute top-[90px] -translate-y-1/2 -translate-x-1/2 z-20 pointer-events-none transition-all duration-75 ease-out flex items-center justify-center"
@@ -172,9 +179,8 @@ export const TeamSection: React.FC = () => {
         >
           {/* Efek Snip / Menggunting halus saat digerakkan */}
           <div
-            className={`transition-transform duration-150 filter drop-shadow-md flex items-center justify-center ${
-              isSnipping ? 'scale-110 -rotate-[15deg]' : 'scale-100 rotate-0'
-            }`}
+            className={`transition-transform duration-150 filter drop-shadow-md flex items-center justify-center ${isSnipping ? 'scale-110 -rotate-[15deg]' : 'scale-100 rotate-0'
+              }`}
           >
             {/* Gunting kustom presisi tinggi menghadap ke KIRI lurus */}
             <svg
@@ -185,9 +191,8 @@ export const TeamSection: React.FC = () => {
             >
               {/* Bilah Atas */}
               <g
-                className={`transition-transform duration-100 origin-[18px_16px] ${
-                  isSnipping ? 'rotate-[-8deg]' : 'rotate-0'
-                }`}
+                className={`transition-transform duration-100 origin-[18px_16px] ${isSnipping ? 'rotate-[-8deg]' : 'rotate-0'
+                  }`}
               >
                 <path
                   d="M 18 16 L 2 13 L 18 16 Z"
@@ -213,9 +218,8 @@ export const TeamSection: React.FC = () => {
 
               {/* Bilah Bawah */}
               <g
-                className={`transition-transform duration-100 origin-[18px_16px] ${
-                  isSnipping ? 'rotate-[8deg]' : 'rotate-0'
-                }`}
+                className={`transition-transform duration-100 origin-[18px_16px] ${isSnipping ? 'rotate-[8deg]' : 'rotate-0'
+                  }`}
               >
                 <path
                   d="M 18 16 L 2 19 L 18 16 Z"
@@ -259,65 +263,59 @@ export const TeamSection: React.FC = () => {
             Dibalik Flowles
           </h2>
           <p className="mt-3 text-base text-neutral-600">
-            Para inovator di balik mesin konversi SOP ke BPMN 2.0 tercepat dan terandal.
+            Para inovator di balik mesin konversi SOP ke BPMN 2.0
           </p>
         </div>
 
         {/* 6 Team Member Cards in 2x3 Grid matching Figma screenshot */}
         <div className="mt-16 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-          {teamMembers.map((member, idx) => {
-            const Icon = member.icon;
-            return (
-              <div
-                key={idx}
-                className="group relative rounded-3xl overflow-hidden border border-neutral-200 bg-white shadow-sm hover:shadow-xl transition-all duration-300 flex items-stretch min-h-[300px]"
-              >
-                {/* Left Half: Solid Black Section with White Text */}
-                <div className="w-1/2 bg-neutral-950 text-white p-5 flex flex-col justify-between">
-                  <div className="w-8 h-8 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-center text-white">
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold tracking-tight text-white group-hover:text-white transition-colors">
-                      {member.name}
-                    </h3>
-                    <p className="text-xs text-neutral-400 font-medium leading-tight mt-1">
-                      {member.role}
-                    </p>
-                  </div>
-                </div>
+          {teamMembers.map((member, idx) => (
+            <div
+              key={idx}
+              className="group relative rounded-3xl overflow-hidden border border-neutral-800 bg-black shadow-sm hover:shadow-xl transition-all duration-300 flex items-stretch h-[260px] sm:h-[280px]"
+            >
+              {/* Bagian Kiri: Full Hitam dengan Nama dan Role */}
+              <div className="w-1/2 bg-black text-white p-5 sm:p-6 flex flex-col justify-end z-10">
+                <h3 className="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
+                  {member.name}
+                </h3>
+                <p className="mt-1.5 text-xs sm:text-sm text-neutral-400 font-normal leading-snug">
+                  {member.role}
+                </p>
+              </div>
 
-                {/* Right Half: Stylized Vector Illustration / Avatar */}
-                <div className="w-1/2 bg-neutral-50 p-4 flex items-center justify-center relative overflow-hidden">
-                  {/* Vector Line Art Avatar */}
-                  <svg
-                    viewBox="0 0 100 100"
-                    className="w-20 h-20 text-neutral-800 transition-transform duration-300 group-hover:scale-105"
+              {/* Bagian Kanan: Background Hitam dengan Stroke Dekorasi di Belakang & Foto di Depan */}
+              <div className="w-1/2 relative bg-black flex items-end justify-center overflow-hidden">
+                {/* Stroke Dekorasi Paling Belakang */}
+                <svg
+                  viewBox="0 0 180 260"
+                  className="absolute inset-0 w-full h-full pointer-events-none select-none z-0"
+                  preserveAspectRatio="none"
+                >
+                  <path
+                    d={member.ribbonPath}
                     fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
+                    stroke="#ffffff"
+                    strokeWidth="50"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                  >
-                    {/* Head & hair */}
-                    <path d="M 35 30 Q 50 15 65 30 Q 70 45 65 55 Q 50 65 35 55 Z" fill="#ffffff" />
-                    {/* Eyes & smile */}
-                    <circle cx="43" cy="38" r="2.5" fill="currentColor" stroke="none" />
-                    <circle cx="57" cy="38" r="2.5" fill="currentColor" stroke="none" />
-                    <path d="M 45 48 Q 50 53 55 48" />
-                    {/* Glasses */}
-                    <circle cx="43" cy="38" r="6" />
-                    <circle cx="57" cy="38" r="6" />
-                    <line x1="49" y1="38" x2="51" y2="38" />
-                    {/* Shoulders & body with collar */}
-                    <path d="M 20 85 Q 25 65 40 62 L 50 72 L 60 62 Q 75 65 80 85" fill="#f8fafc" />
-                    {/* Laptop / work asset */}
-                    <path d="M 30 85 L 70 85 L 65 78 L 35 78 Z" fill="#0f172a" stroke="none" />
-                  </svg>
+                  />
+                </svg>
+
+                {/* Foto Anggota Tim di Depan (Grayscale, Aligned to Bottom, Tidak Terpotong) */}
+                <div className="relative z-10 w-full h-[95%] flex items-end justify-center pointer-events-none">
+                  <Image
+                    src={member.image}
+                    alt={member.name}
+                    width={400}
+                    height={500}
+                    className="h-full w-auto max-w-full object-contain object-bottom filter grayscale contrast-110 drop-shadow-md transition-transform duration-300 group-hover:scale-105"
+                    priority
+                  />
                 </div>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       </div>
     </section>
