@@ -9,7 +9,7 @@ import { RawJsonModal } from '@/components/canvas/RawJsonModal';
 import { SimulationModal } from '@/components/canvas/SimulationModal';
 import { ValidationModal } from '@/components/canvas/ValidationModal';
 import { ViewMode, SOPProcessExtraction, ChatMessage, ProcessElement } from '@/lib/types/process';
-import { parseSopNarrativeToProcess } from '@/lib/mock/sampleSop';
+import { parseSopNarrativeToProcess, describeQuality } from '@/lib/mock/sampleSop';
 import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
 import { processFromCanvas, readCanvas } from '@/lib/bpmn/fromCanvas';
 import { DiagramFields, createDiagram, getDiagram, updateDiagram } from '@/lib/api/diagrams';
@@ -166,7 +166,8 @@ export default function WorkspacePage() {
     setSopDocumentText(narrativeText);
 
     try {
-      const { processData: extracted, engine } = await parseSopNarrativeToProcess(narrativeText);
+      const { processData: extracted, engine, selfRepair, quality } = await parseSopNarrativeToProcess(narrativeText);
+      const qualityLine = describeQuality({ selfRepair, quality });
       const useSwimlane = swimlaneSetting !== undefined ? swimlaneSetting : isSwimlane;
       const xml = generateBpmnXml(extracted, { isSwimlane: useSwimlane });
 
@@ -180,7 +181,7 @@ export default function WorkspacePage() {
       const assistantMsg: ChatMessage = {
         id: `msg_${Date.now()}_assistant`,
         sender: 'assistant',
-        content: `[${engine}]\nAlur proses "${extracted.processName}" diekstrak secara dinamis menjadi diagram BPMN 2.0 (${extracted.elements.length} entitas, ${extracted.flows.length} alur).${useSwimlane ? ' (Multi-Lane Swimlane Aktif)' : ''}`,
+        content: `[${engine}]\nAlur proses "${extracted.processName}" diekstrak secara dinamis menjadi diagram BPMN 2.0 (${extracted.elements.length} entitas, ${extracted.flows.length} alur).${useSwimlane ? ' (Multi-Lane Swimlane Aktif)' : ''}${qualityLine ? `\n${qualityLine}` : ''}`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         processData: extracted,
         status: 'success',

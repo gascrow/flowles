@@ -62,3 +62,34 @@ SOP
 ${narrative}
 """`;
 }
+
+/**
+ * Repair prompt for the self-repair loop: the SOP, the current JSON and the quality findings.
+ * Asks for the complete corrected JSON so the answer goes through the same parser and checks.
+ */
+export function buildRepairPrompt(
+  narrative: string | undefined,
+  currentJson: string,
+  findings: Array<{ rule: string; message: string; hint: string; elementId?: string }>
+): string {
+  const list = findings
+    .map((f, i) => `${i + 1}. [${f.rule}] ${f.message}${f.elementId ? ` (elemen: ${f.elementId})` : ''}\n   Saran: ${f.hint}`)
+    .join('\n');
+  const sop = narrative ? `\nSOP ASLI\n"""\n${narrative}\n"""\n` : '';
+  return `Anda adalah Business Process Analyst ahli BPMN 2.0 (ISO/IEC 19510).
+JSON proses di bawah ini hasil ekstraksi SOP, tetapi pemeriksaan kualitas bpmn.id menemukan masalah.
+Perbaiki SEMUA masalah berikut dengan tetap setia pada isi SOP:
+
+${list}
+
+ATURAN PERBAIKAN
+- Kembalikan JSON LENGKAP dengan skema yang sama (processName, elements, flows), HANYA JSON murni.
+- Pertahankan id elemen dan flow yang tidak bermasalah.
+- Jangan menghapus langkah yang ada di SOP. Bila SOP tidak menyebut jalur tertentu (misalnya jalur penolakan),
+  tambahkan jalur yang paling wajar dan beri nama yang jelas.
+- Ikuti aturan penamaan: task = kata kerja + objek, event = objek + kata kerja pasif, gateway = pertanyaan diakhiri "?".
+- Tepat satu cabang setiap exclusiveGateway diberi "isDefault": true.
+${sop}
+JSON SAAT INI
+${currentJson}`;
+}

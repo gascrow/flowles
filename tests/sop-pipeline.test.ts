@@ -37,9 +37,10 @@ test('LLM output wrapped in ```json fences is accepted', () => {
   assert.equal(parsed?.elements.length, 3);
 });
 
-test('LLM output with a flow to an unknown element is rejected', () => {
+test('LLM output with a flow to an unknown element keeps the graph and drops that flow', () => {
   const broken = { ...graph, flows: [...graph.flows, { id: 'F3', sourceRef: 'T', targetRef: 'Missing' }] };
-  assert.equal(parseLlmProcessJson(JSON.stringify(broken)), null);
+  const parsed = parseLlmProcessJson(JSON.stringify(broken));
+  assert.deepEqual(parsed?.flows.map((f) => f.id), ['F1', 'F2']);
 });
 
 test('LLM output that is not JSON is rejected', () => {

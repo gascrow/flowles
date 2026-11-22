@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseDynamicSopNarrative } from '@/lib/ai/dynamicParser';
-import { parseLlmProcessJson } from '@/lib/ai/llmOutput';
-import { buildExtractionPrompt } from '@/lib/ai/prompt';
+import { extractWithSelfRepair } from '@/lib/ai/repair';
 import { prepareProcess } from '@/lib/bpmn/executable';
-import { readFlowlessConfig } from '@/lib/server/flowlessConfig';
+import { createFlowlessLlm } from '@/lib/server/llm';
+import { analyzeProcess } from '@/lib/validation/quality';
 import { requireUser } from '@/lib/auth/session';
 
-const LLM_TIMEOUT_MS = 45000;
+export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   // Uses the admin's stored LLM token, so only approved users may call it.
@@ -24,54 +24,36 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { baseUrl, apiToken: token, modelId } = await readFlowlessConfig();
-    const prompt = buildExtractionPrompt(narrative);
-
-    if (baseUrl && token && modelId) {
-      try {
-        const upstream = await fetch(
-          `${baseUrl.replace(/\/$/, '')}/openai/chat/completions`,
-          {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              model: modelId,
-              stream: false,
-              temperature: 0.2,
-              messages: [{ role: 'user', content: prompt }],
-            }),
-            signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
-          }
-        );
-        if (upstream.ok) {
-          const upstreamData = await upstream.json();
-          const parsed = parseLlmProcessJson(upstreamData.choices?.[0]?.message?.content);
-          if (parsed) {
-            parsed.sopNarrative = narrative;
-            return NextResponse.json({
-              success: true,
-              engine: modelId,
-              processData: prepareProcess(parsed),
-            });
-          }
-          console.warn('LLM output was not a valid process graph, falling back to local parser.');
-        } else {
-          console.warn(`Backend /openai/chat/completions returned ${upstream.status}, falling back.`);
-        }
-      } catch (upErr: any) {
-        console.warn('Backend /openai/chat/completions failed, falling back:', upErr);
+    const llm = await createFlowlessLlm();
+    if (llm) {
+      const result = await extractWithSelfRepair(narrative, llm.call, { maxRepairs: 2 });
+      if (result.process) {
+        const processData = prepareProcess({ ...result.process, sopNarrative: narrative });
+        return NextResponse.json({
+          success: true,
+          engine: llm.modelId,
+          processData,
+          selfRepair: {
+            rounds: result.rounds,
+            issuesBefore: result.issuesBefore,
+            issuesAfter: result.issuesAfter,
+            scoreBefore: result.scoreBefore,
+            scoreAfter: result.scoreAfter,
+          },
+          quality: analyzeProcess(processData),
+        });
       }
+      console.warn('LLM output was not a valid process graph after repair, falling back to local parser.');
     }
 
     const dynamicResult = prepareProcess(parseDynamicSopNarrative(narrative));
+    const quality = analyzeProcess(dynamicResult);
 
     return NextResponse.json({
       success: true,
       engine: 'SOP2Flow Dynamic NLU Engine (Semantic Parsing)',
       processData: dynamicResult,
+      quality,
     });
   } catch (err: any) {
     return NextResponse.json(

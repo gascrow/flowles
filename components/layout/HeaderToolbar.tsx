@@ -223,7 +223,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                       className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
                     >
                       <ShieldCheck size={14} className="text-blue-600 dark:text-blue-400" />
-                      <span>Validasi Skema XSD BPMN</span>
+                      <span>Periksa Kualitas BPMN</span>
                     </button>
                   )}
 

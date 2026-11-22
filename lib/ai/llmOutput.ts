@@ -47,11 +47,19 @@ function normalizeType(raw: unknown): BpmnElementType | null {
 /**
  * Parse the LLM's answer into a process graph the XML generator can render.
  * Strips ```json fences (models add them despite the prompt) and returns null when the graph is
- * unusable: missing arrays, unknown types, duplicate ids, flows pointing at unknown elements, or a
- * boundary timer that is not attached to a task.
+ * unusable: missing arrays, unknown types, duplicate element ids, or a boundary timer that is not
+ * attached to a task. Flows pointing at unknown elements are dropped (see `dropped`).
  */
 export function parseLlmProcessJson(raw: unknown): SOPProcessExtraction | null {
-  if (typeof raw !== 'string') return null;
+  return parseLlmProcessJsonDetailed(raw).process;
+}
+
+/** Same as `parseLlmProcessJson`, with the reason in Indonesian when it fails (fed back to the LLM). */
+export function parseLlmProcessJsonDetailed(
+  raw: unknown
+): { process: SOPProcessExtraction | null; error?: string; dropped?: string[] } {
+  const fail = (error: string) => ({ process: null, error });
+  if (typeof raw !== 'string') return fail('Jawaban kosong.');
   const text = raw
     .trim()
     .replace(/^```(?:json)?\s*/i, '')
@@ -61,18 +69,20 @@ export function parseLlmProcessJson(raw: unknown): SOPProcessExtraction | null {
   try {
     data = JSON.parse(text);
   } catch {
-    return null;
+    return fail('Jawaban bukan JSON yang valid.');
   }
   if (!data || !Array.isArray(data.elements) || !Array.isArray(data.flows) || data.elements.length === 0) {
-    return null;
+    return fail('JSON harus punya array "elements" (tidak kosong) dan array "flows".');
   }
 
   const ids = new Set<string>();
   const elements = [];
   for (const el of data.elements) {
-    if (!el || typeof el.id !== 'string' || !el.id || ids.has(el.id)) return null;
+    if (!el || typeof el.id !== 'string' || !el.id) return fail('Ada elemen tanpa "id".');
+    if (ids.has(el.id)) return fail(`Id elemen "${el.id}" dipakai lebih dari sekali.`);
     const type = normalizeType(el.type);
-    if (!type || typeof el.name !== 'string') return null;
+    if (!type) return fail(`Elemen "${el.id}" punya type "${el.type}" yang tidak dikenal.`);
+    if (typeof el.name !== 'string') return fail(`Elemen "${el.id}" tidak punya "name".`);
     ids.add(el.id);
     elements.push({ ...el, type });
   }
@@ -81,19 +91,34 @@ export function parseLlmProcessJson(raw: unknown): SOPProcessExtraction | null {
   for (const el of elements) {
     if (el.type !== 'boundaryTimerEvent') continue;
     const host = typeOf.get(el.attachedToRef);
-    if (host !== 'userTask' && host !== 'serviceTask' && host !== 'manualTask') return null;
+    if (host !== 'userTask' && host !== 'serviceTask' && host !== 'manualTask') {
+      return fail(`boundaryTimerEvent "${el.id}" harus punya attachedToRef ke id sebuah task.`);
+    }
   }
 
+  // Small (on-premise) models sometimes emit one broken flow. Drop it instead of rejecting the whole
+  // graph: the quality check then reports the step it disconnected and the repair loop reconnects it.
   const flowIds = new Set<string>();
-  for (const f of data.flows) {
-    if (!f || typeof f.id !== 'string' || !f.id || flowIds.has(f.id) || ids.has(f.id)) return null;
-    if (!ids.has(f.sourceRef) || !ids.has(f.targetRef)) return null;
-    flowIds.add(f.id);
-  }
+  const flows: any[] = [];
+  const dropped: string[] = [];
+  data.flows.forEach((f: any, i: number) => {
+    if (!f || typeof f !== 'object') return;
+    if (!ids.has(f.sourceRef) || !ids.has(f.targetRef)) {
+      dropped.push(`Flow "${f.id ?? i}" menunjuk ke elemen yang tidak ada (${f.sourceRef} -> ${f.targetRef}).`);
+      return;
+    }
+    let id = typeof f.id === 'string' && f.id ? f.id : `Flow_auto_${i + 1}`;
+    while (flowIds.has(id) || ids.has(id)) id = `${id}_${i + 1}`;
+    flowIds.add(id);
+    flows.push({ ...f, id, isDefault: f.isDefault === true ? true : undefined });
+  });
 
   return {
-    processName: typeof data.processName === 'string' && data.processName ? data.processName : 'Proses SOP',
-    elements,
-    flows: data.flows.map((f: any) => ({ ...f, isDefault: f.isDefault === true ? true : undefined })),
+    process: {
+      processName: typeof data.processName === 'string' && data.processName ? data.processName : 'Proses SOP',
+      elements,
+      flows,
+    },
+    ...(dropped.length ? { dropped } : {}),
   };
 }

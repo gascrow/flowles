@@ -5,9 +5,21 @@ import { parseDynamicSopNarrative } from '../ai/dynamicParser';
  * Parses arbitrary narrative text 100% dynamically via API or local dynamic parser.
  * NO HARDCODED KEYWORD MAPPINGS!
  */
+export interface GenerationQualityInfo {
+  /** Self-repair loop stats when the LLM was used. */
+  selfRepair?: {
+    rounds: Array<{ round: number; kind: string; accepted: boolean; parseError?: string; issues: unknown[] }>;
+    issuesBefore: number | null;
+    issuesAfter: number | null;
+    scoreBefore: number | null;
+    scoreAfter: number | null;
+  };
+  quality?: { score: number; errors: number; warnings: number; infos: number };
+}
+
 export async function parseSopNarrativeToProcess(
   text: string
-): Promise<{ processData: SOPProcessExtraction; engine: string }> {
+): Promise<{ processData: SOPProcessExtraction; engine: string } & GenerationQualityInfo> {
   try {
     // Attempt to invoke Next.js API route
     if (typeof window !== 'undefined') {
@@ -23,6 +35,8 @@ export async function parseSopNarrativeToProcess(
           return {
             processData: json.processData,
             engine: json.engine || 'Dynamic AI Engine',
+            selfRepair: json.selfRepair,
+            quality: json.quality,
           };
         }
       }
@@ -37,4 +51,27 @@ export async function parseSopNarrativeToProcess(
     processData,
     engine: 'SOP2Flow Dynamic NLU Engine',
   };
+}
+
+/** One line for the chat: what the quality check and the AI self-repair did. */
+export function describeQuality(info: GenerationQualityInfo): string {
+  const parts: string[] = [];
+  const sr = info.selfRepair;
+  if (sr && sr.issuesBefore !== null && sr.issuesAfter !== null) {
+    const repairs = sr.rounds.filter((r) => r.kind === 'repair').length;
+    if (sr.issuesBefore === 0) {
+      parts.push('AI memeriksa hasilnya dengan aturan bpmn.id: tidak ada masalah yang perlu diperbaiki.');
+    } else {
+      parts.push(
+        `AI memeriksa hasilnya dengan aturan bpmn.id, menemukan ${sr.issuesBefore} masalah, dan memperbaikinya dalam ${repairs} putaran` +
+          (sr.issuesAfter > 0 ? ` (tersisa ${sr.issuesAfter}).` : ' (tersisa 0).')
+      );
+    }
+  }
+  if (info.quality) {
+    parts.push(
+      `Skor kualitas: ${info.quality.score}/100 (${info.quality.errors} galat, ${info.quality.warnings} peringatan, ${info.quality.infos} saran).`
+    );
+  }
+  return parts.join(' ');
 }

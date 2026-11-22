@@ -67,6 +67,28 @@ export interface BpmnLintResult {
   parseWarnings: string[];
 }
 
+/** Indonesian messages for bpmnlint rules, for non-technical users. Unknown rules keep the original text. */
+const MESSAGES_ID: Record<string, string> = {
+  'conditional-flows': 'Cabang keputusan belum punya kondisi.',
+  'end-event-required': 'Proses belum punya titik akhir (End Event).',
+  'start-event-required': 'Proses belum punya titik mulai (Start Event).',
+  'fake-join': 'Beberapa alur masuk ke langkah ini tanpa gateway penggabung.',
+  'label-required': 'Elemen belum punya nama.',
+  'no-disconnected': 'Elemen tidak terhubung ke alur proses.',
+  'no-duplicate-sequence-flows': 'Ada alur ganda di antara dua langkah yang sama.',
+  'no-gateway-join-fork': 'Gateway sekaligus menggabung dan memecah alur.',
+  'no-implicit-split': 'Langkah bercabang tanpa gateway.',
+  'no-implicit-end': 'Alur berhenti di langkah ini tanpa End Event.',
+  'no-implicit-start': 'Langkah ini tidak didahului apa pun (tanpa Start Event).',
+  'no-overlapping-elements': 'Elemen saling bertumpuk di diagram.',
+  'single-blank-start-event': 'Ada lebih dari satu Start Event.',
+  'superfluous-gateway': 'Gateway hanya punya satu jalur masuk dan satu keluar.',
+  'superfluous-label': 'Label pada alur ini tidak diperlukan.',
+  'no-complex-gateway': 'Complex gateway sebaiknya tidak dipakai.',
+  'no-inclusive-gateway': 'Inclusive gateway sulit dibaca; pertimbangkan exclusive atau parallel gateway.',
+  'no-bpmndi': 'Elemen tidak punya posisi gambar di diagram.',
+};
+
 const cache: Record<string, unknown> = {};
 for (const [name, rule] of Object.entries(RULES)) cache[`rule:bpmnlint/${name}`] = rule;
 
@@ -87,7 +109,7 @@ export async function lintBpmnXml(xml: string): Promise<BpmnLintResult> {
       issues.push({
         rule,
         elementId: e.id,
-        message: e.message,
+        message: MESSAGES_ID[rule] || e.message,
         severity: e.category === 'error' ? 'error' : 'warning',
       });
     }

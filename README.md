@@ -1,4 +1,4 @@
-# SOP2Flow - AI-Powered SOP to Executable BPMN 2.0 Diagram
+# Flowles- AI-Powered SOP to Executable BPMN 2.0 Diagram
 
 Aplikasi MVP berbasis web untuk mentransformasikan narasi Standar Operasional Prosedur (SOP) berbahasa Indonesia menjadi diagram visual **BPMN 2.0** interaktif secara instan menggunakan pipeline JSON perantara dan pustaka `bpmn-js`.
 
@@ -47,6 +47,31 @@ Hasil pada 12 diagram sampel (`tests/fixtures/sopSamples.ts`, flat + swimlane):
 
 Catatan: angka versi sebelumnya diukur pada 10 diagram (sampel timer/paralel belum didukung generator lama).
 Tes dan benchmark memerlukan Node.js 22 ke atas (`bpmn-moddle` hanya tersedia sebagai ESM).
+
+### Pemeriksaan kualitas dan AI self-repair
+
+`lib/validation/quality.ts` memeriksa proses dengan aturan katalog [bpmn.id/rules](https://bpmn.id/rules) (start-event-reachable, xor-gateway-has-condition, parallel-gateway-balanced, loop-without-wait-state, boundary-event-*, task-has-incoming/outgoing, lane) dan konvensi penamaan bpmn.id (task = kata kerja + objek, event = objek + kata kerja pasif, gateway = pertanyaan). Setiap temuan punya pesan untuk pengguna non-teknis, saran perbaikan, tautan aturan, skor 0–100, dan siapa yang memperbaikinya: `auto` (normalizer), `ai`, atau `user`.
+
+`lib/ai/repair.ts` menjalankan loop: LLM mengekstrak SOP → temuan `ai` dikirim balik ke LLM → jawaban baru dipakai hanya bila lebih baik (maksimal 2 putaran). Jawaban yang bukan JSON mendapat satu kali coba ulang dengan alasannya. Statistik putaran dikembalikan oleh `POST /api/generate-bpmn` (`selfRepair`, `quality`) dan ditampilkan di chat. Tombol "Perbaiki dengan AI" di modal validasi memanggil `POST /api/repair-bpmn` untuk diagram yang sudah diedit.
+
+Loop ini hanya aktif bila model AI dikonfigurasi (`FLOWLESS_MODEL_ID` atau pengaturan admin); tanpa model, aplikasi memakai parser lokal.
+
+### Model AI on-premise (Ollama)
+
+Flowles bisa berjalan sepenuhnya di mesin sendiri tanpa API publik. Backend otomatis mendeteksi Ollama di `localhost:11434`.
+
+```bash
+brew install ollama
+ollama serve
+ollama pull qwen2.5:3b
+```
+
+Lalu isi `FLOWLESS_MODEL_ID=qwen2.5:3b` di `.env` (atau pilih modelnya di Admin → Settings) dan restart backend serta `npm run dev`.
+
+- Flowles memanggil endpoint gabungan backend `/api/chat/completions`, yang melayani model cloud maupun Ollama.
+- Output dibatasi dengan JSON Schema (`lib/ai/schema.ts`, dikirim sebagai `response_format: json_schema`, diteruskan ke Ollama sebagai `format`), sehingga model kecil tetap menghasilkan JSON dengan bentuk yang benar. Matikan dengan `FLOWLESS_LLM_JSON_SCHEMA=false` bila penyedia menolaknya.
+- Model lokal lebih lambat: batas waktu per panggilan diatur dengan `FLOWLESS_LLM_TIMEOUT_MS` (bawaan 180000).
+- Ukuran model: `qwen2.5:3b` (~1,9 GB) cocok untuk laptop RAM 8 GB; `qwen2.5:7b` (~4,7 GB) lebih akurat untuk RAM 16 GB ke atas.
 
 ## Struktur Berkas Proyek
 
