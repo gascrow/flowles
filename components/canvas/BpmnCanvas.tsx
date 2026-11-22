@@ -22,6 +22,10 @@ interface BpmnCanvasProps {
   onTriggerAi?: () => void;
   isProcessing?: boolean;
   activeProcessElements?: ProcessElement[];
+  /** Fired after the Property Inspector changes an element (name is already on the canvas). */
+  onElementUpdated?: (element: ProcessElement) => void;
+  /** Fired when an XML cannot be rendered, so the page can tell the user. */
+  onImportError?: (message: string) => void;
 }
 
 type ShapeType = 'startEvent' | 'userTask' | 'exclusiveGateway' | 'endEvent';
@@ -48,7 +52,12 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
   onTriggerAi,
   isProcessing = false,
   activeProcessElements = [],
+  onElementUpdated,
+  onImportError,
 }) => {
+  // Latest props for listeners registered once at modeler init.
+  const callbacksRef = useRef({ onImportError, activeProcessElements });
+  callbacksRef.current = { onImportError, activeProcessElements };
   const containerRef = useRef<HTMLDivElement>(null);
   const modelerRef = useRef<any>(null);
 
@@ -60,6 +69,10 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
     y: 0,
     scale: 0.57,
   });
+
+  // Latest xml prop for the async init: xml may arrive before bpmn-js finishes loading.
+  const latestXmlRef = useRef(xml);
+  latestXmlRef.current = xml;
 
   // Active Tool state: only selection and modeling tools (grab/hand tool removed)
   const [activeTool, setActiveTool] = useState<'space' | 'connect' | 'pointer'>('pointer');
@@ -132,6 +145,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
 
         modelerRef.current = modeler;
         onViewerReady?.(modeler);
+
 
         // Viewbox change listener (tracks zoom and pan movements)
         modeler.on('canvas.viewbox.changed', (event: any) => {
@@ -220,7 +234,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
           const newSelection = event.newSelection?.[0] || null;
           setSelectedElement(newSelection);
           if (newSelection) {
-            const found = activeProcessElements.find((e) => e.id === newSelection.id) || {
+            const found = callbacksRef.current.activeProcessElements.find((e) => e.id === newSelection.id) || {
               id: newSelection.id,
               type: newSelection.type?.replace('bpmn:', '') || 'userTask',
               name: newSelection.businessObject?.name || newSelection.id,
@@ -234,8 +248,8 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
         });
 
         // Import diagram: if xml is provided, import it; otherwise initialize empty process
-        if (xml) {
-          await modeler.importXML(xml);
+        if (latestXmlRef.current) {
+          await importDiagram(modeler, latestXmlRef.current);
         } else {
           await modeler.importXML(EMPTY_BPMN_DIAGRAM);
           try {
@@ -269,6 +283,12 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
     if (!modeler || !diagramXml) return;
     try {
       await modeler.importXML(diagramXml);
+    } catch (err: any) {
+      callbacksRef.current.onImportError?.(err?.message || 'XML BPMN tidak valid.');
+      return;
+    }
+    // Fitting can fail while the container has no size yet (hidden panel); the diagram is still loaded.
+    try {
       const canvas = modeler.get('canvas');
       canvas.zoom('fit-viewport');
       const viewbox = canvas.viewbox();
@@ -280,8 +300,8 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
           scale: viewbox.scale || 1,
         });
       }
-    } catch (err: any) {
-      // silent
+    } catch {
+      // keep the current zoom
     }
   }, []);
 
@@ -701,6 +721,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
                 name: updated.name,
               });
             }
+            onElementUpdated?.(updated);
           }}
         />
       )}

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
+import { requireUser } from '@/lib/auth/session';
 
 const ALLOWED_EXT = new Set(['.txt', '.md', '.sop']);
 const MAX_BYTES = 1 * 1024 * 1024; // 1 MB
@@ -10,6 +11,9 @@ function extensionOf(name: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const form = await req.formData();
     const file = form.get('file');

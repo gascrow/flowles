@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseDynamicSopNarrative } from '@/lib/ai/dynamicParser';
-import { SOPProcessExtraction } from '@/lib/types/process';
+import { parseLlmProcessJson } from '@/lib/ai/llmOutput';
 import { readFlowlessConfig } from '@/lib/server/flowlessConfig';
+import { requireUser } from '@/lib/auth/session';
+
+const LLM_TIMEOUT_MS = 45000;
 
 export async function POST(req: NextRequest) {
+  // Uses the admin's stored LLM token, so only approved users may call it.
+  const auth = await requireUser(req);
+  if (auth instanceof NextResponse) return auth;
+
   try {
     const body = await req.json();
     const { narrative } = body;
@@ -63,14 +70,13 @@ ${narrative}
               temperature: 0.2,
               messages: [{ role: 'user', content: prompt }],
             }),
-            signal: AbortSignal.timeout(15000),
+            signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
           }
         );
         if (upstream.ok) {
           const upstreamData = await upstream.json();
-          const rawOutput = upstreamData.choices?.[0]?.message?.content;
-          if (typeof rawOutput === 'string') {
-            const parsed = JSON.parse(rawOutput) as SOPProcessExtraction;
+          const parsed = parseLlmProcessJson(upstreamData.choices?.[0]?.message?.content);
+          if (parsed) {
             parsed.sopNarrative = narrative;
             return NextResponse.json({
               success: true,
@@ -78,13 +84,15 @@ ${narrative}
               processData: parsed,
             });
           }
+          console.warn('LLM output was not a valid process graph, falling back to local parser.');
+        } else {
+          console.warn(`Backend /openai/chat/completions returned ${upstream.status}, falling back.`);
         }
       } catch (upErr: any) {
         console.warn('Backend /openai/chat/completions failed, falling back:', upErr);
       }
     }
 
-    // 2. Dynamic Semantic NLU Pipeline (100% Dynamic, No Hardcoding)
     const dynamicResult = parseDynamicSopNarrative(narrative);
 
     return NextResponse.json({

@@ -36,18 +36,11 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const currentFolderId = activeView.startsWith('folder:') ? activeView.slice(7) : null;
 
-  const goToEditor = (text?: string, title?: string) => {
-    try {
-      if (text) sessionStorage.setItem('flowles_initial_prompt', text);
-      if (title) sessionStorage.setItem('flowles_initial_title', title);
-    } catch {
-      // ignore
-    }
-    router.push('/tools');
-  };
+  // The editor loads the file (narrative, XML) from the backend by id.
+  const goToEditor = (id: string) => router.push(`/tools?id=${encodeURIComponent(id)}`);
 
-  const newBlankFile = () => {
-    const created = addProcess({
+  const newBlankFile = async () => {
+    const created = await addProcess({
       title: 'Untitled File',
       description: '',
       elementsCount: 0,
@@ -56,17 +49,14 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
       category: 'Diagram BPMN',
       folderId: currentFolderId,
     });
-    if (!created) {
-      toast.error('Gagal membuat file', 'Tim aktif belum siap. Coba lagi.');
-      return;
-    }
+    if (!created) return;
     toast.success('File baru dibuat', 'Membuka editor BPMN...');
-    goToEditor(undefined, created.title);
+    goToEditor(created.id);
   };
 
   const openFile = (item: ProcessItem) => {
     touchProcess(item.id);
-    goToEditor(item.content, item.title);
+    goToEditor(item.id);
   };
 
   const openAiDialog = (prompt = '') => {
@@ -74,7 +64,7 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setAiOpen(true);
   };
 
-  const submitAi = (e: React.FormEvent) => {
+  const submitAi = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = aiPrompt.trim();
     if (!text) {
@@ -82,7 +72,7 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return;
     }
     const title = text.length > 60 ? `${text.slice(0, 57)}...` : text;
-    const created = addProcess({
+    const created = await addProcess({
       title,
       description: text,
       content: text,
@@ -92,13 +82,10 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
       category: 'AI Diagram',
       folderId: currentFolderId,
     });
-    if (!created) {
-      toast.error('Gagal membuat file', 'Tim aktif belum siap. Coba lagi.');
-      return;
-    }
+    if (!created) return;
     setAiOpen(false);
     toast.success('Membuat diagram dengan AI', `"${title}"`);
-    goToEditor(text, title);
+    goToEditor(created.id);
   };
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -113,7 +100,7 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'Gagal mengimpor file.');
       const content: string = data.content || '';
-      const created = addProcess({
+      const created = await addProcess({
         title: file.name.replace(/\.[^.]+$/, ''),
         description: content.slice(0, 140).replace(/\s+/g, ' '),
         content,
@@ -123,7 +110,7 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
         category: 'Dokumen SOP',
         folderId: currentFolderId,
       });
-      if (!created) throw new Error('Tim aktif belum siap. Coba lagi.');
+      if (!created) return; // addProcess already reported the error
       if (!currentFolderId) setActiveView('all');
       toast.success('Dokumen SOP diimpor', `"${file.name}" berhasil ditambahkan.`);
     } catch (err) {

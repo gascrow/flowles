@@ -1,89 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getFlowlessBaseUrl } from '@/lib/server/flowlessConfig';
-import { getTokenFromRequest, fetchCurrentUser } from '@/lib/auth/session';
+import { requireUser } from '@/lib/auth/session';
+import { backendFetch, backendError } from '@/lib/server/backendProxy';
 
-export async function POST(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  const token = getTokenFromRequest(req);
-  if (!token) {
-    return NextResponse.json({ error: 'Tidak terautentikasi' }, { status: 401 });
-  }
+type Ctx = { params: { id: string } };
 
-  const currentUser = await fetchCurrentUser(token);
-  if (!currentUser || currentUser.role !== 'admin') {
-    return NextResponse.json({ error: 'Akses ditolak. Khusus Administrator.' }, { status: 403 });
-  }
+export async function POST(req: NextRequest, { params }: Ctx) {
+  const auth = await requireUser(req, { admin: true });
+  if (auth instanceof NextResponse) return auth;
 
-  const userId = params.id;
-  try {
-    const body = await req.json().catch(() => ({}));
-    const base = getFlowlessBaseUrl().replace(/\/$/, '');
-
-    const upstream = await fetch(`${base}/api/v1/users/${userId}/update`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(10000),
-    });
-
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      return NextResponse.json(
-        { error: data.detail || 'Gagal memperbarui pengguna.' },
-        { status: upstream.status }
-      );
-    }
-
-    return NextResponse.json({ success: true, user: data });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Terjadi kesalahan internal.';
-    return NextResponse.json({ error: message }, { status: 500 });
-  }
+  const body = await req.json().catch(() => ({}));
+  const r = await backendFetch(`/api/v1/users/${encodeURIComponent(params.id)}/update`, {
+    method: 'POST',
+    token: auth.token,
+    body,
+    timeoutMs: 10000,
+  });
+  if (!r.ok) return backendError(r, 'Gagal memperbarui pengguna.');
+  return NextResponse.json({ success: true, user: r.data });
 }
 
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  const token = getTokenFromRequest(req);
-  if (!token) {
-    return NextResponse.json({ error: 'Tidak terautentikasi' }, { status: 401 });
-  }
+export async function DELETE(req: NextRequest, { params }: Ctx) {
+  const auth = await requireUser(req, { admin: true });
+  if (auth instanceof NextResponse) return auth;
 
-  const currentUser = await fetchCurrentUser(token);
-  if (!currentUser || currentUser.role !== 'admin') {
-    return NextResponse.json({ error: 'Akses ditolak. Khusus Administrator.' }, { status: 403 });
-  }
-
-  const userId = params.id;
-  try {
-    const base = getFlowlessBaseUrl().replace(/\/$/, '');
-
-    const upstream = await fetch(`${base}/api/v1/users/${userId}`, {
-      method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      signal: AbortSignal.timeout(10000),
-    });
-
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      return NextResponse.json(
-        { error: data.detail || 'Gagal menghapus pengguna.' },
-        { status: upstream.status }
-      );
-    }
-
-    return NextResponse.json({ success: true });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Terjadi kesalahan internal.';
-    return NextResponse.json({ error: message }, { status: 500 });
-  }
+  const r = await backendFetch(`/api/v1/users/${encodeURIComponent(params.id)}`, {
+    method: 'DELETE',
+    token: auth.token,
+    timeoutMs: 10000,
+  });
+  if (!r.ok) return backendError(r, 'Gagal menghapus pengguna.');
+  return NextResponse.json({ success: true });
 }
-

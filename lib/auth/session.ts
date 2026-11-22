@@ -62,6 +62,30 @@ export async function fetchCurrentUser(token: string): Promise<AuthUser | null> 
   }
 }
 
+/**
+ * Guard for API routes (middleware only covers pages). Verifies the session with the backend.
+ * Returns the caller, or a 401/403 response to return as-is. Pending accounts are rejected.
+ */
+export async function requireUser(
+  req: NextRequest,
+  opts: { admin?: boolean } = {}
+): Promise<{ token: string; user: AuthUser } | NextResponse> {
+  const token = getTokenFromRequest(req);
+  if (!token) {
+    return NextResponse.json({ error: 'Tidak terautentikasi' }, { status: 401 });
+  }
+  const user = await fetchCurrentUser(token);
+  if (!user) {
+    return NextResponse.json({ error: 'Sesi tidak valid atau telah berakhir' }, { status: 401 });
+  }
+  const allowed = opts.admin ? user.role === 'admin' : user.role === 'admin' || user.role === 'user';
+  if (!allowed) {
+    const error = opts.admin ? 'Akses ditolak. Khusus Administrator.' : 'Akun belum disetujui Administrator.';
+    return NextResponse.json({ error }, { status: 403 });
+  }
+  return { token, user };
+}
+
 export function setSessionCookies(
   res: NextResponse,
   token: string,
