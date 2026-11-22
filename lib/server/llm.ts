@@ -1,6 +1,7 @@
 import { readFlowlessConfig } from './flowlessConfig';
 import type { LlmCall, LlmMessage } from '../ai/repair';
 import { PROCESS_JSON_SCHEMA } from '../ai/schema';
+import { recordAiEvent } from './aiEvents';
 
 /** Local models on a laptop are slow; override with FLOWLESS_LLM_TIMEOUT_MS. */
 const LLM_TIMEOUT_MS = Number(process.env.FLOWLESS_LLM_TIMEOUT_MS) || 180000;
@@ -90,23 +91,33 @@ export async function createFlowlessLlm(
   };
 
   const call: LlmCall = async (messages) => {
+    let lastProblem = '';
     for (const model of models) {
       if ((exhaustedUntil.get(model) || 0) > Date.now()) continue;
       for (let i = 0; i < 3; i++) {
         const r = await attempt(model, messages);
         if (r.kind === 'ok') {
           lastUsed = model;
+          if (model !== modelId) {
+            recordAiEvent({ kind: 'fallback', model, detail: `Model utama ${modelId} tidak tersedia; dijawab oleh model cadangan.` });
+          }
           return r.content;
         }
         console.warn(`LLM ${model}: ${r.kind} (${r.detail})`);
+        lastProblem = r.detail;
         if (r.kind === 'exhausted') {
           exhaustedUntil.set(model, Date.now() + 60 * 60 * 1000); // retry this model in an hour
+          recordAiEvent({ kind: 'exhausted', model, detail: r.detail });
           break;
         }
-        if (r.kind === 'failed') break;
+        if (r.kind === 'failed') {
+          recordAiEvent({ kind: 'failed', model, detail: r.detail });
+          break;
+        }
         await new Promise((res) => setTimeout(res, (i + 1) * 3000)); // busy: short backoff, same model
       }
     }
+    recordAiEvent({ kind: 'unavailable', model: modelId, detail: lastProblem || 'Semua model sedang tidak tersedia.' });
     return null;
   };
 

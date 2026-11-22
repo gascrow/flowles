@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Bell, Sun, Moon, LogOut, Wrench, Shield, ChevronDown, Menu as MenuIcon } from 'lucide-react';
 import { AuthUser } from '@/lib/auth/session';
 import { loadCurrentUser } from '@/lib/auth/clientSession';
+import { NotificationBell } from '@/components/admin/NotificationBell';
 import { useTheme } from '@/lib/theme/ThemeContext';
 import { useAdminNav } from './AdminNavContext';
 
@@ -55,14 +56,8 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({ currentPage = 'Admin' 
 
       {/* Right: Actions */}
       <div className="flex items-center space-x-2.5 sm:space-x-3.5">
-        {/* Notification Button */}
-        <button
-          type="button"
-          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 flex items-center justify-center text-neutral-700 dark:text-neutral-300 transition-colors"
-          title="Notifikasi"
-        >
-          <Bell size={17} />
-        </button>
+        {/* Notifications: pending accounts, AI configuration, AI quota/fallback events */}
+        <NotificationBell />
 
         {/* Theme Toggle Button */}
         <button
