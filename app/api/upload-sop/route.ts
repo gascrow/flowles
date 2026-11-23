@@ -11,6 +11,18 @@ function extensionOf(name: string): string {
   return i >= 0 ? name.slice(i).toLowerCase() : '';
 }
 
+/** Text of a PDF with pdf-parse v2 (pdfjs-dist). Page footers like "-- 1 of 3 --" are removed. */
+async function extractPdfText(buffer: Buffer): Promise<string> {
+  const { PDFParse } = await import('pdf-parse');
+  const parser = new PDFParse({ data: buffer });
+  try {
+    const res = await parser.getText();
+    return (res.text || '').replace(/^\s*--\s*\d+\s+of\s+\d+\s*--\s*$/gim, '').replace(/\n{3,}/g, '\n\n');
+  } finally {
+    await parser.destroy().catch(() => undefined);
+  }
+}
+
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
@@ -47,20 +59,22 @@ export async function POST(req: NextRequest) {
 
     if (ext === '.pdf') {
       try {
-        const { PDFParse } = await import('pdf-parse');
-        if (typeof PDFParse === 'function') {
-          const parser = new (PDFParse as any)({ data: buffer });
-          const res = await parser.getText();
-          content = res.text || '';
-        } else {
-          const pdfModule = await import('pdf-parse');
-          const pdfFunc = (pdfModule as any).default || pdfModule;
-          const res = await pdfFunc(buffer);
-          content = res.text || '';
-        }
+        content = await extractPdfText(buffer);
       } catch (pdfErr: any) {
+        const msg = String(pdfErr?.message || '');
+        const friendly = /password/i.test(msg)
+          ? 'Berkas PDF dilindungi kata sandi. Buka proteksinya terlebih dahulu.'
+          : /invalid|corrupt|structure/i.test(msg)
+            ? 'Berkas PDF rusak atau bukan PDF yang valid.'
+            : `Gagal membaca isi berkas PDF: ${msg || 'format tidak didukung'}`;
+        return NextResponse.json({ error: friendly }, { status: 400 });
+      }
+      if (!content.trim()) {
         return NextResponse.json(
-          { error: `Gagal membaca isi berkas PDF: ${pdfErr.message || 'Format tidak didukung'}` },
+          {
+            error:
+              'PDF tidak berisi teks yang bisa dibaca (kemungkinan hasil scan/gambar). Gunakan PDF yang teksnya bisa diseleksi, atau salin teks SOP ke panel chat.',
+          },
           { status: 400 }
         );
       }
