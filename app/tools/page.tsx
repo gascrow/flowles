@@ -39,6 +39,8 @@ export default function WorkspacePage() {
   const [bpmnXml, setBpmnXml] = useState<string | null>(null);
   const [sopDocumentText, setSopDocumentText] = useState<string>('');
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [isStartingNewChat, setIsStartingNewChat] = useState(false);
+  const [chatNotice, setChatNotice] = useState<string | null>(null);
 
   // Docs → canvas: select (and scroll to) the element a clicked SOP sentence maps to.
   const selectElementOnCanvas = useCallback((elementId: string) => {
@@ -149,14 +151,24 @@ export default function WorkspacePage() {
     ]);
 
   // Write to the backend; creates the diagram on first save when the editor was opened without an id.
+  const creatingRef = useRef<Promise<void> | null>(null);
   const persistDiagram = async (fields: DiagramFields & { title: string }) => {
+    // A create still in flight (auto-save right after generation): wait for its id instead of creating a duplicate.
+    if (!diagramIdRef.current && creatingRef.current) await creatingRef.current.catch(() => undefined);
     if (diagramIdRef.current) {
       await updateDiagram(diagramIdRef.current, fields);
       return;
     }
-    const created = await createDiagram({ ...fields, id: crypto.randomUUID(), category: 'Diagram BPMN' });
-    diagramIdRef.current = created.id;
-    window.history.replaceState(null, '', `/tools?id=${encodeURIComponent(created.id)}`);
+    const creating = createDiagram({ ...fields, id: crypto.randomUUID(), category: 'Diagram BPMN' }).then((created) => {
+      diagramIdRef.current = created.id;
+      window.history.replaceState(null, '', `/tools?id=${encodeURIComponent(created.id)}`);
+    });
+    creatingRef.current = creating;
+    try {
+      await creating;
+    } finally {
+      creatingRef.current = null;
+    }
   };
 
   // Handle panel resizing via mouse drag
@@ -227,16 +239,15 @@ export default function WorkspacePage() {
 
       setMessages((prev) => [...prev, assistantMsg]);
 
-      // Auto-save generated diagrams of an existing file so leaving the page does not lose them.
-      if (diagramIdRef.current) {
-        persistDiagram({
-          title: nextTitle,
-          content: narrativeText,
-          xml,
-          process: extracted,
-          elementsCount: extracted.elements.length,
-        }).catch((saveErr) => console.error('Auto-save failed:', saveErr));
-      }
+      // Auto-save every generated diagram (the first one of a chat creates its file), so leaving the
+      // page or starting a new chat never loses it.
+      persistDiagram({
+        title: nextTitle,
+        content: narrativeText,
+        xml,
+        process: extracted,
+        elementsCount: extracted.elements.length,
+      }).catch((saveErr) => console.error('Auto-save failed:', saveErr));
     } catch (err: any) {
       console.error('Extraction error:', err);
       pushAssistantError(`Gagal mengekstrak proses: ${err.message || 'Format tidak valid'}`);
@@ -301,6 +312,7 @@ export default function WorkspacePage() {
       content: text,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
+    setChatNotice(null);
     setMessages((prev) => [...prev, userMsg]);
     processSopNarrative(text);
   };
@@ -366,12 +378,36 @@ export default function WorkspacePage() {
     }
   };
 
-  const handleNewChat = () => {
-    setMessages([]);
+  /**
+   * New chat = new file. Save the current diagram first (with canvas edits), then detach from its id
+   * so the next generation creates a new file instead of auto-saving over the previous one.
+   */
+  const handleNewChat = async () => {
+    if (isProcessing || isStartingNewChat) return;
+    const previousTitle = fileName;
+    let savedPrevious = false;
+    if (bpmnXml) {
+      setIsStartingNewChat(true);
+      savedPrevious = await handleSave();
+      setIsStartingNewChat(false);
+      if (
+        !savedPrevious &&
+        !window.confirm('Diagram saat ini gagal disimpan. Tetap mulai chat baru? Diagram yang belum tersimpan akan hilang.')
+      ) {
+        return;
+      }
+    }
+    diagramIdRef.current = null;
+    window.history.replaceState(null, '', '/tools');
     setActiveProcess(null);
     setBpmnXml(null);
     setSopDocumentText('');
+    setSelectedElementId(null);
     setFileName('Untitled File');
+    setMessages([]);
+    setChatNotice(
+      savedPrevious ? `Diagram "${previousTitle}" sudah disimpan dan bisa dibuka lagi dari Dashboard. Chat ini akan membuat file baru.` : null
+    );
   };
 
   // Toggle Swimlane mode (Pasca-MVP)
@@ -565,6 +601,8 @@ export default function WorkspacePage() {
               messages={messages}
               onSendMessage={handleSendMessage}
               onNewChat={handleNewChat}
+              isStartingNewChat={isStartingNewChat}
+              notice={chatNotice}
               isProcessing={isProcessing}
               activeProcess={activeProcess}
               onAnswerClarification={handleAnswerClarification}

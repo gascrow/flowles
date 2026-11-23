@@ -12,6 +12,10 @@ interface ChatPanelProps {
   onSendMessage: (text: string) => void;
   onNewChat: () => void;
   isProcessing: boolean;
+  /** True while the previous diagram is being saved before a new chat starts. */
+  isStartingNewChat?: boolean;
+  /** Short note shown above the starters of an empty chat (e.g. where the previous diagram went). */
+  notice?: string | null;
   activeProcess: SOPProcessExtraction | null;
   /** Answer one of the AI's clarification questions; the diagram and SOP are updated. */
   onAnswerClarification?: (questionId: string, answer: string) => void;
@@ -23,6 +27,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onSendMessage,
   onNewChat,
   isProcessing,
+  isStartingNewChat = false,
+  notice,
   activeProcess,
   onAnswerClarification,
 }) => {
@@ -40,6 +46,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [isDragging, setIsDragging] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -54,6 +61,11 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   }, [inputText]);
 
   useEffect(() => {
+    // An empty chat shows its notice and starters from the top; otherwise follow the latest message.
+    if (messages.length === 0 && !isProcessing) {
+      if (scrollAreaRef.current) scrollAreaRef.current.scrollTop = 0;
+      return;
+    }
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isProcessing]);
 
@@ -147,18 +159,25 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
         <button
           onClick={onNewChat}
-          className="w-9 h-9 rounded-full border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center justify-center text-neutral-900 dark:text-white transition-colors"
+          disabled={isProcessing || isStartingNewChat}
+          className="disabled:opacity-40 disabled:cursor-not-allowed w-9 h-9 rounded-full border border-neutral-300 dark:border-neutral-700 hover:border-black dark:hover:border-white hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center justify-center text-neutral-900 dark:text-white transition-colors"
           title="Sesi chat baru"
           aria-label="Sesi chat baru"
         >
-          <Plus size={18} strokeWidth={2.2} />
+          {isStartingNewChat ? <Loader2 size={16} className="animate-spin" /> : <Plus size={18} strokeWidth={2.2} />}
         </button>
       </div>
 
       {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+      <div ref={scrollAreaRef} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col justify-center px-1 py-4 space-y-4">
+          <div className="min-h-full flex flex-col justify-center px-1 py-4 space-y-4">
+            {notice && (
+              <div className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-[11px] text-emerald-900 dark:text-emerald-100 flex items-start gap-2">
+                <CheckCircle2 size={13} className="mt-0.5 shrink-0" />
+                <span>{notice}</span>
+              </div>
+            )}
             <div className="text-center space-y-1">
               <div className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 flex items-center justify-center mx-auto mb-2">
                 <Sparkles size={20} />
