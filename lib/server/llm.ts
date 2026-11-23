@@ -1,0 +1,144 @@
+import { readFlowlessConfig } from './flowlessConfig';
+import type { LlmCall, LlmMessage } from '../ai/repair';
+import { PROCESS_JSON_SCHEMA } from '../ai/schema';
+import { recordAiEvent } from './aiEvents';
+import type { LlmEvent } from '../ai/pipelineLog';
+import { orderModels } from '../ai/models';
+
+/** Local models on a laptop are slow; override with FLOWLESS_LLM_TIMEOUT_MS. */
+const LLM_TIMEOUT_MS = Number(process.env.FLOWLESS_LLM_TIMEOUT_MS) || 180000;
+/** Set FLOWLESS_LLM_JSON_SCHEMA=false for a provider that rejects `response_format: json_schema`. */
+const USE_JSON_SCHEMA = (process.env.FLOWLESS_LLM_JSON_SCHEMA || 'true').toLowerCase() !== 'false';
+
+
+type Attempt = { kind: 'ok'; content: string } | { kind: 'busy' | 'exhausted' | 'failed'; detail: string };
+
+/** Error bodies come as `{error}` or `[{error}]` (Gemini through the backend), sometimes with HTTP 200. */
+function errorOf(data: unknown): { code?: number; message?: string } | null {
+  const first = Array.isArray(data) ? data[0] : data;
+  const err = first && typeof first === 'object' ? (first as any).error : null;
+  return err && typeof err === 'object' ? err : null;
+}
+
+/**
+ * Chat-completion client for the Flowles backend. Uses the unified `/api/chat/completions`, which
+ * serves every connection (cloud OpenAI-compatible and on-premise Ollama), and falls back to
+ * `/openai/chat/completions` for older backends. Short busy spikes (429/503) are retried; a daily
+ * quota or a failing model moves on to the next model in FLOWLESS_FALLBACK_MODELS.
+ * Returns null when no model is set up. `usedModel()` tells which model answered last.
+ */
+export async function createFlowlessLlm(
+  options: {
+    schema?: Record<string, unknown>;
+    schemaName?: string;
+    /** Cancels the model calls (the user pressed Stop; the browser closed the request). */
+    signal?: AbortSignal;
+    /** Every attempt is reported here, for the process log. */
+    onEvent?: (e: LlmEvent) => void;
+    /** Model the user picked in the chat; used first only when it is one of the admin's models. */
+    preferredModel?: unknown;
+  } = {}
+): Promise<{ call: LlmCall; modelId: string; usedModel: () => string } | null> {
+  const schema = options.schema || (PROCESS_JSON_SCHEMA as unknown as Record<string, unknown>);
+  const schemaName = options.schemaName || 'process';
+  // Backup models come from Admin > Koneksi AI, or FLOWLESS_FALLBACK_MODELS (comma-separated).
+  const { baseUrl, apiToken, modelId, fallbackModels: FALLBACK_MODELS } = await readFlowlessConfig();
+  if (!baseUrl || !apiToken || !modelId) return null;
+  const base = baseUrl.replace(/\/$/, '');
+  const models = orderModels([modelId, ...FALLBACK_MODELS], options.preferredModel);
+  // The first model to try: the user's pick when allowed, else the admin's main model.
+  const firstModel = models[0];
+  let lastUsed = firstModel;
+  // A model whose daily quota ran out is skipped for the rest of this process.
+  const exhausted = (globalThis as any).__flowlesExhaustedModels as Map<string, number> | undefined;
+  const exhaustedUntil: Map<string, number> = exhausted || new Map();
+  (globalThis as any).__flowlesExhaustedModels = exhaustedUntil;
+
+  const post = (path: string, model: string, messages: LlmMessage[]) =>
+    fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        stream: false,
+        temperature: 0.2,
+        messages,
+        ...(USE_JSON_SCHEMA
+          ? { response_format: { type: 'json_schema', json_schema: { name: schemaName, schema } } }
+          : {}),
+      }),
+      signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(LLM_TIMEOUT_MS)]) : AbortSignal.timeout(LLM_TIMEOUT_MS),
+    });
+
+  const attempt = async (model: string, messages: LlmMessage[]): Promise<Attempt> => {
+    try {
+      let res = await post('/api/chat/completions', model, messages);
+      if (res.status === 404 || res.status === 405) res = await post('/openai/chat/completions', model, messages);
+      const text = await res.text();
+      let data: unknown = null;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        // Gemini error bodies can contain raw newlines; fall through to the status and text checks.
+      }
+      const err = errorOf(data);
+      const status = err?.code || res.status;
+      const message = err?.message || (res.ok ? '' : text.slice(0, 200));
+      if (/per day|quota|RESOURCE_EXHAUSTED|no longer available/i.test(message || text)) {
+        return { kind: 'exhausted', detail: (message || text).slice(0, 160) };
+      }
+      if (status === 429 || status === 503) return { kind: 'busy', detail: (message || text).slice(0, 160) };
+      if (!res.ok || err) return { kind: 'failed', detail: `${status}: ${(message || text).slice(0, 160)}` };
+      const content = (data as any)?.choices?.[0]?.message?.content;
+      return typeof content === 'string' ? { kind: 'ok', content } : { kind: 'failed', detail: 'jawaban kosong' };
+    } catch (err) {
+      return { kind: 'failed', detail: String(err).slice(0, 160) };
+    }
+  };
+
+  const call: LlmCall = async (messages) => {
+    let lastProblem = '';
+    const emit = options.onEvent || (() => undefined);
+    for (const model of models) {
+      if ((exhaustedUntil.get(model) || 0) > Date.now()) continue;
+      for (let i = 0; i < 3; i++) {
+        if (options.signal?.aborted) {
+          emit({ kind: 'aborted', model });
+          return null;
+        }
+        const started = Date.now();
+        const r = await attempt(model, messages);
+        if (options.signal?.aborted) {
+          emit({ kind: 'aborted', model });
+          return null;
+        }
+        if (r.kind === 'ok') {
+          lastUsed = model;
+          if (model !== firstModel) {
+            recordAiEvent({ kind: 'fallback', model, detail: `Model ${firstModel} tidak tersedia; dijawab oleh model cadangan.` });
+            emit({ kind: 'fallback', model });
+          }
+          emit({ kind: 'answer', model, ms: Date.now() - started });
+          return r.content;
+        }
+        emit({ kind: r.kind, model, detail: r.detail.slice(0, 120) });
+        console.warn(`LLM ${model}: ${r.kind} (${r.detail})`);
+        lastProblem = r.detail;
+        if (r.kind === 'exhausted') {
+          exhaustedUntil.set(model, Date.now() + 60 * 60 * 1000); // retry this model in an hour
+          recordAiEvent({ kind: 'exhausted', model, detail: r.detail });
+          break;
+        }
+        if (r.kind === 'failed') {
+          recordAiEvent({ kind: 'failed', model, detail: r.detail });
+          break;
+        }
+        await new Promise((res) => setTimeout(res, (i + 1) * 3000)); // busy: short backoff, same model
+      }
+    }
+    recordAiEvent({ kind: 'unavailable', model: firstModel, detail: lastProblem || 'Semua model sedang tidak tersedia.' });
+    return null;
+  };
+
+  return { call, modelId: firstModel, usedModel: () => lastUsed };
+}

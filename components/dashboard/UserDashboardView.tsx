@@ -36,16 +36,17 @@ import {
   formatRelativeTime,
 } from '@/components/dashboard/WorkspaceContext';
 import { useUserNav } from '@/components/dashboard/UserNavContext';
-import { useFileActions, BUILTIN_PRESETS } from '@/components/dashboard/FileActions';
+import { useFileActions, useBuiltinPresets } from '@/components/dashboard/FileActions';
+import { DiscoverSopPanel } from '@/components/discover/DiscoverSopPanel';
+import { ReferenceLibraryPanel } from '@/components/references/ReferenceLibraryPanel';
 import { UserAvatar } from '@/components/dashboard/UserSidebar';
 import { useToast } from '@/components/ui/Toast';
 
 const FILE_TABS: { id: FilesTab; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'recents', label: 'Recents' },
-  { id: 'created', label: 'Created by Me' },
-  { id: 'folders', label: 'Folders' },
-  { id: 'unsorted', label: 'Unsorted' },
+  { id: 'all', label: 'Semua' },
+  { id: 'recents', label: 'Terbaru' },
+  { id: 'folders', label: 'Folder' },
+  { id: 'unsorted', label: 'Tanpa folder' },
 ];
 
 type SortKey = 'title' | 'createdAt' | 'updatedAt';
@@ -63,7 +64,8 @@ function recencyGroup(ts: number): string {
 export function UserDashboardView() {
   const toast = useToast();
   const { toggleMobileSidebar } = useUserNav();
-  const { newBlankFile, importSop, openAiDialog, openFile } = useFileActions();
+  const { newBlankFile, importSop, openAiDialog, openFile, createFromText } = useFileActions();
+  const builtinPresets = useBuiltinPresets();
   const {
     currentUser,
     activeTeam,
@@ -161,7 +163,7 @@ export function UserDashboardView() {
   const showFolderRows = activeView === 'all' && filesTab === 'folders';
   const folderRows = folders.filter((f) => !q || f.name.toLowerCase().includes(q));
   const showQuickCards = !q && ((activeView === 'all' && filesTab === 'all') || !!folderId);
-  const showLocation = activeView === 'all' && filesTab !== 'unsorted';
+  const showLocation = activeView === 'all' && filesTab !== 'unsorted' && folders.length > 0;
 
   // ---------- Actions ----------
   const closeMenus = () => {
@@ -190,17 +192,17 @@ export function UserDashboardView() {
   const doArchive = (p: ProcessItem) => {
     closeMenus();
     archiveProcess(p.id);
-    toast.success('Diarsipkan', `"${p.title}" dipindahkan ke Archive.`);
+    toast.success('Diarsipkan', `"${p.title}" dipindahkan ke Arsip.`);
   };
   const doUnarchive = (p: ProcessItem) => {
     closeMenus();
     unarchiveProcess(p.id);
-    toast.success('Dikeluarkan dari Archive', `"${p.title}" kembali ke All Files.`);
+    toast.success('Dikeluarkan dari Arsip', `"${p.title}" kembali ke Semua File.`);
   };
   const doTrash = (p: ProcessItem) => {
     closeMenus();
     softDeleteProcess(p.id);
-    toast.success('Dipindahkan ke Trash', `"${p.title}" bisa dipulihkan dari menu Trash.`);
+    toast.success('Dipindahkan ke Sampah', `"${p.title}" bisa dipulihkan dari menu Sampah.`);
   };
   const doRestore = (p: ProcessItem) => {
     closeMenus();
@@ -216,7 +218,7 @@ export function UserDashboardView() {
   const doMove = (p: ProcessItem, target: string | null) => {
     closeMenus();
     updateProcess(p.id, { folderId: target });
-    toast.success('File dipindahkan', target ? `Ke folder "${folderName(target)}".` : 'Ke Unsorted.');
+    toast.success('File dipindahkan', target ? `Ke folder "${folderName(target)}".` : 'Ke Tanpa folder.');
   };
 
   const handleCreateSubfolder = () => {
@@ -266,9 +268,9 @@ export function UserDashboardView() {
   const handleDeleteFolder = () => {
     if (!currentFolder) return;
     setFolderMenuOpen(false);
-    if (!confirm(`Hapus folder "${currentFolder.name}"? File di dalamnya akan dipindahkan ke Unsorted.`)) return;
+    if (!confirm(`Hapus folder "${currentFolder.name}"? File di dalamnya akan dipindahkan ke Tanpa folder.`)) return;
     deleteFolder(currentFolder.id);
-    toast.success('Folder dihapus', 'File di dalamnya dipindahkan ke Unsorted.');
+    toast.success('Folder dihapus', 'File di dalamnya dipindahkan ke Tanpa folder.');
   };
 
   const toggleSort = (key: SortKey) => {
@@ -281,11 +283,12 @@ export function UserDashboardView() {
 
   // ---------- Header title ----------
   const VIEW_TITLE: Record<string, string> = {
-    archive: 'Archive',
-    trash: 'Trash',
-    presets: 'AI Presets',
-    styles: 'Custom Styles',
-    models: 'Models',
+    archive: 'Arsip',
+    trash: 'Sampah',
+    presets: 'Discover SOP & Preset',
+    references: 'Pustaka Referensi',
+    styles: 'Gaya Kustom',
+    models: 'Model',
   };
 
   const members = activeTeam?.members || [];
@@ -443,7 +446,7 @@ export function UserDashboardView() {
                     setFolderRowMenuId(null);
                     if (!confirm(`Hapus folder "${f.name}"?`)) return;
                     deleteFolder(f.id);
-                    toast.success('Folder dihapus', 'File di dalamnya dipindahkan ke Unsorted.');
+                    toast.success('Folder dihapus', 'File di dalamnya dipindahkan ke Tanpa folder.');
                   }}
                 />
               </div>
@@ -488,7 +491,7 @@ export function UserDashboardView() {
         <div className="hidden md:block">
           {p.isArchived && activeView !== 'archive' ? (
             <span className="text-[10px] px-1.5 py-0.5 rounded-md border border-neutral-300 dark:border-neutral-700 text-neutral-500">
-              Archived
+              Diarsipkan
             </span>
           ) : showLocation || activeView === 'archive' || activeView === 'trash' ? (
             <span className="text-neutral-500 dark:text-neutral-400 truncate block">{loc || '—'}</span>
@@ -545,7 +548,7 @@ export function UserDashboardView() {
                 ) : moveMenuId === p.id ? (
                   <>
                     <p className="px-3 py-1 text-[10px] uppercase tracking-wider text-neutral-400">Pindahkan ke</p>
-                    <MenuItem icon={Shapes} label="Unsorted (tanpa folder)" onClick={() => doMove(p, null)} />
+                    <MenuItem icon={Shapes} label="Tanpa folder" onClick={() => doMove(p, null)} />
                     {folders.map((f) => (
                       <MenuItem key={f.id} icon={FolderIcon} label={f.name} onClick={() => doMove(p, f.id)} />
                     ))}
@@ -580,12 +583,12 @@ export function UserDashboardView() {
                     />
                     <MenuItem icon={FolderInput} label="Pindahkan ke folder" onClick={() => setMoveMenuId(p.id)} />
                     {p.isArchived ? (
-                      <MenuItem icon={ArchiveRestore} label="Keluarkan dari Archive" onClick={() => doUnarchive(p)} />
+                      <MenuItem icon={ArchiveRestore} label="Keluarkan dari Arsip" onClick={() => doUnarchive(p)} />
                     ) : (
                       <MenuItem icon={Archive} label="Arsipkan" onClick={() => doArchive(p)} />
                     )}
                     <div className="my-1 border-t border-neutral-100 dark:border-neutral-800" />
-                    <MenuItem icon={Trash2} label="Pindahkan ke Trash" danger onClick={() => doTrash(p)} />
+                    <MenuItem icon={Trash2} label="Pindahkan ke Sampah" danger onClick={() => doTrash(p)} />
                   </>
                 )}
               </div>
@@ -600,7 +603,7 @@ export function UserDashboardView() {
     q
       ? `Tidak ada hasil untuk "${searchQuery}".`
       : activeView === 'trash'
-      ? 'Trash kosong.'
+      ? 'Sampah kosong.'
       : activeView === 'archive'
       ? 'Belum ada file yang diarsipkan.'
       : 'Daftar masih kosong.';
@@ -621,11 +624,11 @@ export function UserDashboardView() {
       return (
         <>
           <div className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem_7rem_4rem_2rem] gap-3 px-4 sm:px-8 py-2.5 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-medium text-neutral-500">
-            <SortHeader k="title" label="Name" />
+            <SortHeader k="title" label="Nama" />
             <span className="hidden md:block uppercase tracking-wider" />
-            <SortHeader k="createdAt" label="Created" className="hidden md:flex" />
-            <SortHeader k="updatedAt" label="Edited" className="hidden md:flex" />
-            <span className="hidden md:block text-right uppercase tracking-wider">Author</span>
+            <SortHeader k="createdAt" label="Dibuat" className="hidden md:flex" />
+            <SortHeader k="updatedAt" label="Diubah" className="hidden md:flex" />
+            <span className="hidden md:block text-right uppercase tracking-wider">Pemilik</span>
             <span />
           </div>
 
@@ -639,9 +642,9 @@ export function UserDashboardView() {
       return (
         <>
           <div className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem] gap-3 px-4 sm:px-8 py-2.5 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-medium uppercase tracking-wider text-neutral-500">
-            <span>Name</span>
+            <span>Nama</span>
             <span className="hidden md:block">Files</span>
-            <span>Created</span>
+            <span>Dibuat</span>
           </div>
           {folderRows.length === 0 ? (
             <p className="py-12 text-center text-xs text-neutral-400">{q ? emptyText : 'Belum ada folder.'}</p>
@@ -681,13 +684,13 @@ export function UserDashboardView() {
     return (
       <>
         <div className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem_7rem_4rem_2rem] gap-3 px-4 sm:px-8 py-2.5 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-medium text-neutral-500">
-          <SortHeader k="title" label="Name" />
+          <SortHeader k="title" label="Nama" />
           <span className="hidden md:block uppercase tracking-wider">
-            {showLocation || activeView === 'archive' || activeView === 'trash' ? 'Location' : ''}
+            {showLocation || activeView === 'archive' || activeView === 'trash' ? 'Lokasi' : ''}
           </span>
-          <SortHeader k="createdAt" label="Created" className="hidden md:flex" />
-          <SortHeader k="updatedAt" label={activeView === 'trash' ? 'Deleted' : 'Edited'} className="hidden md:flex" />
-          <span className="hidden md:block text-right uppercase tracking-wider">Author</span>
+          <SortHeader k="createdAt" label="Dibuat" className="hidden md:flex" />
+          <SortHeader k="updatedAt" label={activeView === 'trash' ? 'Dihapus' : 'Diubah'} className="hidden md:flex" />
+          <span className="hidden md:block text-right uppercase tracking-wider">Pemilik</span>
           <span />
         </div>
 
@@ -710,10 +713,10 @@ export function UserDashboardView() {
   };
 
   const quickCards = [
-    { label: 'Buat Diagram BPMN', icon: Shapes, onClick: newBlankFile },
-    { label: 'Generate an AI Diagram', icon: Sparkles, onClick: () => openAiDialog() },
+    { label: 'Diagram kosong', icon: Shapes, onClick: newBlankFile },
+    { label: 'Buat dengan AI', icon: Sparkles, onClick: () => openAiDialog() },
     { label: 'Impor Dokumen SOP', icon: FileUp, onClick: importSop },
-    { label: 'Gunakan AI Preset', icon: Wand2, onClick: () => setActiveView('presets') },
+    { label: 'Discover SOP & Preset', icon: Wand2, onClick: () => setActiveView('presets') },
   ];
 
   return (
@@ -826,11 +829,11 @@ export function UserDashboardView() {
                       ) : (
                         <>
                           <MenuItem icon={FolderPlus} label="New folder" onClick={handleCreateSubfolder} />
-                          <MenuItem icon={FolderInput} label="Move Folder" onClick={() => setIsMovingFolder(true)} />
-                          <MenuItem icon={Copy} label="Duplicate Folder" onClick={handleDuplicateCurrentFolder} />
+                          <MenuItem icon={FolderInput} label="Pindahkan folder" onClick={() => setIsMovingFolder(true)} />
+                          <MenuItem icon={Copy} label="Duplikat folder" onClick={handleDuplicateCurrentFolder} />
                           <MenuItem
                             icon={Pencil}
-                            label="Rename"
+                            label="Ganti nama"
                             onClick={() => {
                               setFolderMenuOpen(false);
                               setTimeout(() => {
@@ -840,7 +843,7 @@ export function UserDashboardView() {
                             }}
                           />
                           <div className="my-1 border-t border-neutral-100 dark:border-neutral-800" />
-                          <MenuItem icon={Trash2} label="Delete Folder" danger onClick={handleDeleteFolder} />
+                          <MenuItem icon={Trash2} label="Hapus folder" danger onClick={handleDeleteFolder} />
                         </>
                       )}
                     </div>
@@ -850,7 +853,7 @@ export function UserDashboardView() {
             </>
           ) : (
             <h1 className="text-base font-semibold text-neutral-900 dark:text-white">
-              {VIEW_TITLE[activeView] || 'All Files'}
+              {VIEW_TITLE[activeView] || 'Semua File'}
             </h1>
           )}
         </div>
@@ -863,7 +866,7 @@ export function UserDashboardView() {
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search"
+                placeholder="Cari"
                 className="w-40 lg:w-48 h-8 pl-8 pr-7 text-xs rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 outline-none focus:border-neutral-400 dark:focus:border-neutral-500 text-neutral-900 dark:text-white placeholder-neutral-400"
               />
               {searchQuery && (
@@ -881,39 +884,16 @@ export function UserDashboardView() {
             <button
               disabled={files.length === 0}
               onClick={() => {
-                if (!confirm('Kosongkan Trash? Semua file di Trash akan dihapus permanen.')) return;
+                if (!confirm('Kosongkan Sampah? Semua file di Sampah akan dihapus permanen.')) return;
                 emptyTrash();
-                toast.success('Trash dikosongkan');
+                toast.success('Sampah dikosongkan');
               }}
               className="h-8 px-3 rounded-lg text-xs font-semibold border border-rose-300 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-40"
             >
               Kosongkan Trash
             </button>
           ) : (
-            <>
-              <button
-                onClick={() => openSettings('members')}
-                className="hidden sm:flex items-center -space-x-1.5"
-                title={`${members.length} anggota`}
-              >
-                {members.slice(0, 3).map((m) => (
-                  <span key={m.email} className="ring-2 ring-[#fafbfc] dark:ring-neutral-950 rounded-full">
-                    <UserAvatar
-                      name={m.name}
-                      image={m.email === currentUser?.email ? currentUser?.profile_image_url : undefined}
-                      size="w-6 h-6 text-[10px]"
-                    />
-                  </span>
-                ))}
-              </button>
-              <button
-                onClick={() => openSettings('members')}
-                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-semibold hover:bg-neutral-800 dark:hover:bg-neutral-100 shadow-2xs"
-              >
-                <Send size={13} />
-                Invite
-              </button>
-            </>
+            null
           )}
         </div>
       </header>
@@ -940,8 +920,24 @@ export function UserDashboardView() {
           </>
         )}
 
+        {activeView === 'references' && (
+          <div className="px-4 sm:px-8 py-4 max-w-5xl">
+            <ReferenceLibraryPanel />
+          </div>
+        )}
+
         {activeView === 'presets' && (
-          <div className="px-4 sm:px-8 py-4 space-y-6 max-w-5xl">
+          <div className="px-4 sm:px-8 py-4 space-y-8 max-w-6xl">
+            <DiscoverSopPanel onStartFrom={(sop) => createFromText(sop.title, sop.text)} />
+
+            <div className="border-t border-neutral-200 dark:border-neutral-800 pt-6">
+              <h2 className="text-base font-semibold text-neutral-900 dark:text-white flex items-center gap-2">
+                <Sparkles size={16} /> Preset
+              </h2>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+                Prompt singkat untuk membuat diagram dengan AI. Simpan preset Anda sendiri untuk proses yang sering dibuat.
+              </p>
+            </div>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -981,7 +977,7 @@ export function UserDashboardView() {
             </form>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {[...presets.map((p) => ({ ...p, custom: true })), ...BUILTIN_PRESETS.map((p) => ({ ...p, custom: false }))].map(
+              {[...presets.map((p) => ({ ...p, custom: true })), ...builtinPresets.map((p) => ({ ...p, custom: false }))].map(
                 (p) => (
                   <div
                     key={p.id}
@@ -1020,23 +1016,6 @@ export function UserDashboardView() {
           </div>
         )}
 
-        {(activeView === 'styles' || activeView === 'models') && (
-          <div className="py-20 text-center space-y-2">
-            {activeView === 'styles' ? (
-              <Palette size={28} className="mx-auto text-neutral-400" />
-            ) : (
-              <Database size={28} className="mx-auto text-neutral-400" />
-            )}
-            <p className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">
-              {activeView === 'styles' ? 'Custom Styles' : 'Models'}
-            </p>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              {activeView === 'styles'
-                ? 'Pengaturan gaya diagram BPMN (warna, font, swimlane) segera hadir.'
-                : 'Pemilihan model AI untuk ekstraksi SOP segera hadir.'}
-            </p>
-          </div>
-        )}
       </main>
 
       {/* Help button */}
@@ -1047,8 +1026,8 @@ export function UserDashboardView() {
             <div className="absolute right-0 bottom-full mb-2 w-64 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-4 text-xs space-y-2 animate-in fade-in zoom-in-95">
               <p className="font-semibold">Bantuan</p>
               <ul className="space-y-1.5 text-neutral-600 dark:text-neutral-400 list-disc pl-4">
-                <li>Klik <b>New File</b> untuk membuat diagram BPMN baru.</li>
-                <li>Impor dokumen SOP (.txt, .md, .sop) lewat menu panah di tombol New File.</li>
+                <li>Klik <b>File Baru</b> untuk membuat diagram BPMN baru.</li>
+                <li>Impor dokumen SOP (PDF, DOCX, TXT, MD) lewat menu panah di tombol New File.</li>
                 <li>Gunakan menu ⋯ pada file untuk mengarsipkan, memindahkan, atau menghapus.</li>
                 <li>File di Trash dapat dipulihkan sebelum dihapus permanen.</li>
               </ul>

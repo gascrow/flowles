@@ -1,4 +1,5 @@
 import { SOPProcessExtraction, ProcessElement, ProcessFlow } from '../types/process';
+import { prepareProcess, toIsoDuration } from './executable';
 
 interface ElementPosition {
   x: number;
@@ -7,6 +8,30 @@ interface ElementPosition {
   height: number;
   laneId?: string;
 }
+
+interface LaneBox {
+  id: string;
+  name: string;
+  y: number;
+  height: number;
+  elementIds: string[];
+}
+
+interface Layout {
+  positions: Map<string, ElementPosition>;
+  lanes: LaneBox[];
+  poolWidth: number;
+  poolHeight: number;
+  backEdges: Set<string>;
+}
+
+const POOL_X = 140;
+const LANE_HEADER = 30;
+const BASE_CENTER_X = 260;
+const COLUMN = 170;
+const ROW = 130;
+const TOP_Y = 120;
+const DEFAULT_ACTOR = 'Pelaksana Proses';
 
 function escapeXml(unsafe: string): string {
   if (!unsafe) return '';
@@ -18,367 +43,527 @@ function escapeXml(unsafe: string): string {
     .replace(/'/g, '&apos;');
 }
 
+/** Valid XML NCName for ids coming from an LLM ("Task 1" → "Task_1", "1a" → "_1a"). */
+function ncName(id: string): string {
+  const clean = (id || 'id').replace(/[^A-Za-z0-9_.-]/g, '_');
+  return /^[A-Za-z_]/.test(clean) ? clean : `_${clean}`;
+}
+
+/** Lane / candidate group key: "Kepala Dinas" → "kepala-dinas". */
+export function groupKey(actor: string): string {
+  return (
+    actor
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'pelaksana'
+  );
+}
+
 function getElementDimensions(type: string): { width: number; height: number } {
   switch (type) {
     case 'startEvent':
     case 'endEvent':
+    case 'intermediateTimerEvent':
+    case 'boundaryTimerEvent':
       return { width: 36, height: 36 };
     case 'exclusiveGateway':
+    case 'parallelGateway':
       return { width: 50, height: 50 };
-    case 'userTask':
-    case 'serviceTask':
     default:
       return { width: 120, height: 80 };
   }
 }
 
+const isEventOrGateway = (type: string) => getElementDimensions(type).width < 100;
+
 /**
- * Standard horizontal layout (single-pool)
+ * Layered layout: column = longest path from the start (back edges of loops ignored), row = branch.
+ * In swimlane mode the row is a sub-row inside the actor's lane.
  */
-function calculateStandardLayout(
-  elements: ProcessElement[],
-  flows: ProcessFlow[]
-): Map<string, ElementPosition> {
-  const positions = new Map<string, ElementPosition>();
-  const elementMap = new Map<string, ProcessElement>();
-  elements.forEach((el) => elementMap.set(el.id, el));
+function calculateLayout(elements: ProcessElement[], flows: ProcessFlow[], isSwimlane: boolean): Layout {
+  const byId = new Map(elements.map((e) => [e.id, e]));
+  const boundaries = elements.filter((e) => e.type === 'boundaryTimerEvent' && e.attachedToRef && byId.has(e.attachedToRef));
+  const boundaryHost = new Map(boundaries.map((b) => [b.id, b.attachedToRef!]));
+  const nodes = elements.filter((e) => !boundaryHost.has(e.id));
+  const hostOf = (id: string) => boundaryHost.get(id) || id;
 
-  const outgoing = new Map<string, ProcessFlow[]>();
-  elements.forEach((el) => outgoing.set(el.id, []));
-  flows.forEach((flow) => outgoing.get(flow.sourceRef)?.push(flow));
+  // Edges between layout nodes (a flow out of a boundary event leaves its host task).
+  const edges = flows
+    .filter((f) => byId.has(f.sourceRef) && byId.has(f.targetRef))
+    .map((f) => ({ id: f.id, from: hostOf(f.sourceRef), to: f.targetRef, viaBoundary: boundaryHost.has(f.sourceRef) }));
+  const out = new Map<string, typeof edges>();
+  nodes.forEach((n) => out.set(n.id, []));
+  edges.forEach((e) => out.get(e.from)?.push(e));
 
-  const startEl = elements.find((el) => el.type === 'startEvent') || elements[0];
-  const baseX = 200;
-  const mainY = 240;
-  const branchY = 390;
-  const stepX = 180;
-
-  const visited = new Set<string>();
-  let currentX = baseX;
-
-  const place = (elId: string, x: number, yCenter: number) => {
-    const el = elementMap.get(elId);
-    if (!el) return;
-    const { width, height } = getElementDimensions(el.type);
-    positions.set(elId, { x, y: yCenter - height / 2, width, height });
-    visited.add(elId);
-  };
-
-  let curr: ProcessElement | undefined = startEl;
-
-  while (curr && !visited.has(curr.id)) {
-    place(curr.id, currentX, mainY);
-    const outFlows = outgoing.get(curr.id) || [];
-    if (outFlows.length === 0) break;
-
-    if (curr.type === 'exclusiveGateway' && outFlows.length > 1) {
-      const mainFlow = outFlows[0];
-      const altFlow = outFlows[1];
-      currentX += stepX;
-
-      const mainTarget = elementMap.get(mainFlow.targetRef);
-      if (mainTarget && !visited.has(mainTarget.id)) {
-        place(mainTarget.id, currentX, mainY);
-
-        const altTarget = elementMap.get(altFlow.targetRef);
-        if (altTarget && !visited.has(altTarget.id)) {
-          place(altTarget.id, currentX, branchY);
-          const altOut = outgoing.get(altTarget.id) || [];
-          if (altOut.length > 0) {
-            const nextAlt = elementMap.get(altOut[0].targetRef);
-            if (nextAlt && !visited.has(nextAlt.id)) {
-              place(nextAlt.id, currentX + stepX, branchY);
-            }
-          }
-        }
-        curr = mainTarget;
-        currentX += stepX;
-        continue;
-      }
+  // Back edges via DFS from the start events, then from anything not reached.
+  const backEdges = new Set<string>();
+  const state = new Map<string, 1 | 2>();
+  const dfs = (id: string) => {
+    state.set(id, 1);
+    for (const e of out.get(id) || []) {
+      const s = state.get(e.to);
+      if (s === 1) backEdges.add(e.id);
+      else if (!s) dfs(e.to);
     }
+    state.set(id, 2);
+  };
+  const starts = nodes.filter((n) => n.type === 'startEvent');
+  [...starts, ...nodes].forEach((n) => !state.has(n.id) && dfs(n.id));
 
-    const nextFlow = outFlows[0];
-    currentX += stepX;
-    curr = elementMap.get(nextFlow.targetRef);
+  // Longest-path ranks over the DAG (Kahn's order).
+  const forward = edges.filter((e) => !backEdges.has(e.id) && e.from !== e.to);
+  const indeg = new Map(nodes.map((n) => [n.id, 0]));
+  forward.forEach((e) => indeg.set(e.to, (indeg.get(e.to) || 0) + 1));
+  const rank = new Map(nodes.map((n) => [n.id, 0]));
+  const order: string[] = [];
+  const queue = nodes.filter((n) => indeg.get(n.id) === 0).map((n) => n.id);
+  while (queue.length) {
+    const id = queue.shift()!;
+    order.push(id);
+    for (const e of forward.filter((x) => x.from === id)) {
+      rank.set(e.to, Math.max(rank.get(e.to) || 0, (rank.get(id) || 0) + 1));
+      indeg.set(e.to, (indeg.get(e.to) || 0) - 1);
+      if (indeg.get(e.to) === 0) queue.push(e.to);
+    }
+  }
+  nodes.forEach((n) => !order.includes(n.id) && order.push(n.id));
+
+  // Lanes: the start event's actor first (it initiates), then by first appearance.
+  const actorOf = (el: ProcessElement) => (el.actor || DEFAULT_ACTOR).trim();
+  const startActor = starts[0] ? actorOf(starts[0]) : null;
+  const actors = Array.from(new Set(nodes.map(actorOf)));
+  if (startActor) actors.sort((a, b) => (a === startActor ? -1 : b === startActor ? 1 : 0));
+  const laneKey = (id: string) => (isSwimlane ? actorOf(byId.get(id)!) : '');
+
+  // Rows: a child inherits its parent's row; extra branches take the next free row in that column.
+  const row = new Map<string, number>();
+  const taken = new Set<string>();
+  const slot = (id: string, r: number) => `${laneKey(id)}|${rank.get(id)}|${r}`;
+  const assign = (id: string, preferred: number) => {
+    let r = preferred;
+    while (taken.has(slot(id, r))) r++;
+    row.set(id, r);
+    taken.add(slot(id, r));
+  };
+  for (const id of order) {
+    if (!row.has(id)) assign(id, 0);
+    const r = row.get(id)!;
+    // Branches are counted per lane: the first branch that stays in this lane keeps the row.
+    let sameLaneBranch = 0;
+    for (const e of out.get(id) || []) {
+      if (backEdges.has(e.id) || row.has(e.to)) continue;
+      const sameLane = laneKey(e.to) === laneKey(id);
+      if (e.viaBoundary) assign(e.to, sameLane ? r + 1 : 0);
+      else assign(e.to, sameLane ? r + sameLaneBranch++ : 0);
+    }
   }
 
-  // Fallback for remaining nodes
-  let fallbackX = currentX + 60;
-  elements.forEach((el) => {
-    if (!positions.has(el.id)) {
-      const { width, height } = getElementDimensions(el.type);
-      positions.set(el.id, {
-        x: fallbackX,
-        y: mainY - height / 2,
-        width,
-        height,
-      });
-      fallbackX += stepX;
-    }
+  // Lane boxes.
+  const lanes: LaneBox[] = [];
+  let y = TOP_Y;
+  const laneTop = new Map<string, number>();
+  (isSwimlane ? actors : ['']).forEach((actor, i) => {
+    const members = nodes.filter((n) => laneKey(n.id) === actor);
+    const rows = Math.max(1, ...members.map((n) => (row.get(n.id) || 0) + 1));
+    const height = Math.max(160, rows * ROW + 30);
+    laneTop.set(actor, y);
+    lanes.push({ id: `Lane_${i + 1}`, name: actor, y, height, elementIds: [] });
+    y += height;
   });
 
-  return positions;
-}
-
-/**
- * Multi-Lane Swimlane layout engine (Pasca-MVP)
- */
-function calculateSwimlaneLayout(
-  elements: ProcessElement[],
-  flows: ProcessFlow[]
-): {
-  positions: Map<string, ElementPosition>;
-  lanes: Array<{ id: string; name: string; y: number; height: number; elementIds: string[] }>;
-  poolWidth: number;
-  poolHeight: number;
-} {
   const positions = new Map<string, ElementPosition>();
-  const elementMap = new Map<string, ProcessElement>();
-  elements.forEach((el) => elementMap.set(el.id, el));
+  const laneByActor = new Map(lanes.map((l) => [l.name, l]));
+  let maxRight = 0;
+  for (const n of nodes) {
+    const { width, height } = getElementDimensions(n.type);
+    const lane = laneByActor.get(laneKey(n.id))!;
+    const centerX = BASE_CENTER_X + (rank.get(n.id) || 0) * COLUMN;
+    const centerY = (laneTop.get(laneKey(n.id)) || TOP_Y) + 80 + (row.get(n.id) || 0) * ROW;
+    positions.set(n.id, { x: centerX - width / 2, y: centerY - height / 2, width, height, laneId: lane.id });
+    lane.elementIds.push(n.id);
+    maxRight = Math.max(maxRight, centerX + width / 2);
+  }
 
-  // Extract unique actors
-  const actors = Array.from(
-    new Set(elements.map((el) => el.actor || 'Pelaksana Proses'))
-  );
-
-  const laneHeight = 160;
-  const laneHeaderWidth = 30;
-  const startX = 240;
-  const stepX = 180;
-  const startY = 120;
-
-  const laneMap = new Map<string, { id: string; name: string; y: number; height: number; elementIds: string[] }>();
-  actors.forEach((actor, index) => {
-    const laneId = `Lane_${index + 1}`;
-    laneMap.set(actor, {
-      id: laneId,
-      name: actor,
-      y: startY + index * laneHeight,
-      height: laneHeight,
-      elementIds: [],
-    });
-  });
-
-  let currentX = startX;
-  const visited = new Set<string>();
-
-  elements.forEach((el) => {
-    const actor = el.actor || 'Pelaksana Proses';
-    const lane = laneMap.get(actor)!;
-    lane.elementIds.push(el.id);
-
-    const { width, height } = getElementDimensions(el.type);
-    const centerY = lane.y + laneHeight / 2;
-
-    positions.set(el.id, {
-      x: currentX,
-      y: centerY - height / 2,
-      width,
-      height,
-      laneId: lane.id,
-    });
-
-    visited.add(el.id);
-    currentX += stepX;
-  });
-
-  const poolWidth = Math.max(900, currentX + 120);
-  const poolHeight = actors.length * laneHeight;
+  // Boundary timers sit on the bottom edge of their task, spread out when there are several.
+  const perHost = new Map<string, number>();
+  for (const b of boundaries) {
+    const host = positions.get(b.attachedToRef!);
+    if (!host) continue;
+    const k = perHost.get(b.attachedToRef!) || 0;
+    perHost.set(b.attachedToRef!, k + 1);
+    positions.set(b.id, { x: host.x + host.width - 46 - k * 42, y: host.y + host.height - 18, width: 36, height: 36, laneId: host.laneId });
+    lanes.find((l) => l.id === host.laneId)?.elementIds.push(b.id);
+  }
 
   return {
     positions,
-    lanes: Array.from(laneMap.values()),
-    poolWidth,
-    poolHeight,
+    lanes: isSwimlane ? lanes : [],
+    poolWidth: Math.max(900, maxRight - POOL_X + 120),
+    poolHeight: y - TOP_Y,
+    backEdges: new Set(flows.filter((f) => backEdges.has(f.id)).map((f) => f.id)),
   };
 }
 
+type Point = { x: number; y: number };
+type Box = { x: number; y: number; width: number; height: number };
+
+/** True when an axis-aligned segment passes through the inside of a box (a 4px margin is allowed). */
+function segmentHitsBox(a: Point, b: Point, box: Box): boolean {
+  const m = 4;
+  const left = box.x + m;
+  const right = box.x + box.width - m;
+  const top = box.y + m;
+  const bottom = box.y + box.height - m;
+  if (a.x === b.x) {
+    return a.x > left && a.x < right && Math.max(a.y, b.y) > top && Math.min(a.y, b.y) < bottom;
+  }
+  if (a.y === b.y) {
+    return a.y > top && a.y < bottom && Math.max(a.x, b.x) > left && Math.min(a.x, b.x) < right;
+  }
+  return false;
+}
+
+function routeHits(points: Point[], obstacles: Box[]): number {
+  let hits = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    for (const o of obstacles) if (segmentHitsBox(points[i], points[i + 1], o)) hits++;
+  }
+  return hits;
+}
+
 /**
- * Generate standard or swimlane BPMN 2.0 XML
+ * Orthogonal route for a sequence flow. Candidate routes are tried in order of preference and the
+ * first one that does not cross another shape wins (else the one with the fewest crossings).
  */
-export function generateBpmnXml(
-  data: SOPProcessExtraction,
-  options: { isSwimlane?: boolean } = {}
-): string {
+function routeEdge(
+  s: ElementPosition,
+  t: ElementPosition,
+  sourceType: string,
+  isBack: boolean,
+  backIndex: number,
+  obstacles: Box[]
+): Point[] {
+  const sCx = s.x + s.width / 2;
+  const sCy = s.y + s.height / 2;
+  const tCx = t.x + t.width / 2;
+  const tCy = t.y + t.height / 2;
+  const r = (pts: Point[]) => pts.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+
+  if (isBack) {
+    // Loop back: pass above or below everything between target and source, whichever is clear.
+    const span = obstacles.filter((o) => o.x + o.width > tCx && o.x < sCx);
+    const top = Math.min(s.y, t.y, ...span.map((o) => o.y)) - 20 - backIndex * 12;
+    const bottom = Math.max(s.y + s.height, t.y + t.height, ...span.map((o) => o.y + o.height)) + 20 + backIndex * 12;
+    const above = [
+      { x: sCx, y: s.y },
+      { x: sCx, y: top },
+      { x: tCx, y: top },
+      { x: tCx, y: t.y },
+    ];
+    const below = [
+      { x: sCx, y: s.y + s.height },
+      { x: sCx, y: bottom },
+      { x: tCx, y: bottom },
+      { x: tCx, y: t.y + t.height },
+    ];
+    const travel = (pts: Point[]) => Math.abs(pts[1].y - pts[0].y) + Math.abs(pts[3].y - pts[2].y);
+    const ha = routeHits(above, obstacles);
+    const hb = routeHits(below, obstacles);
+    return r(ha < hb || (ha === hb && travel(above) <= travel(below)) ? above : below);
+  }
+
+  const sRight = s.x + s.width;
+  const corridorNearTarget = Math.max(sRight + 15, tCx - COLUMN / 2);
+  const corridorNearSource = Math.min(t.x - 15, sCx + COLUMN / 2);
+  const viaCorridor = (cx: number) =>
+    sourceType === 'boundaryTimerEvent'
+      ? [
+          { x: sCx, y: s.y + s.height },
+          { x: sCx, y: s.y + s.height + 20 },
+          { x: cx, y: s.y + s.height + 20 },
+          { x: cx, y: tCy },
+          { x: t.x, y: tCy },
+        ]
+      : [
+          { x: sRight, y: sCy },
+          { x: cx, y: sCy },
+          { x: cx, y: tCy },
+          { x: t.x, y: tCy },
+        ];
+
+  const candidates: Point[][] = [];
+  if (Math.abs(sCy - tCy) < 2) {
+    candidates.push([
+      { x: sRight, y: sCy },
+      { x: t.x, y: tCy },
+    ]);
+  } else if (sourceType === 'boundaryTimerEvent') {
+    candidates.push([
+      { x: sCx, y: s.y + s.height },
+      { x: sCx, y: tCy },
+      { x: t.x, y: tCy },
+    ]);
+  } else if (sourceType === 'exclusiveGateway' || sourceType === 'parallelGateway') {
+    // Leave a forking gateway from its top or bottom corner, then run straight into the target.
+    const exitY = tCy > sCy ? s.y + s.height : s.y;
+    candidates.push([
+      { x: sCx, y: exitY },
+      { x: sCx, y: tCy },
+      { x: t.x, y: tCy },
+    ]);
+  } else {
+    // Run along the source row, then enter the target (typically a joining gateway) from top or bottom.
+    const entryY = sCy > tCy ? t.y + t.height : t.y;
+    candidates.push([
+      { x: sRight, y: sCy },
+      { x: tCx, y: sCy },
+      { x: tCx, y: entryY },
+    ]);
+  }
+  candidates.push(viaCorridor(corridorNearSource), viaCorridor(corridorNearTarget));
+
+  let best = candidates[0];
+  let bestHits = Infinity;
+  for (const c of candidates) {
+    const hits = routeHits(c, obstacles);
+    if (hits === 0) return r(c);
+    if (hits < bestHits) {
+      best = c;
+      bestHits = hits;
+    }
+  }
+  return r(best);
+}
+
+/** Label position for a flow: beside the first bend, or centred above a straight line. */
+function flowLabelBounds(pts: Point[]): { x: number; y: number } {
+  if (pts.length === 2) return { x: Math.round((pts[0].x + pts[1].x) / 2 - 35), y: pts[0].y - 18 };
+  const [a, b] = pts;
+  if (a.x === b.x) return { x: a.x + 6, y: Math.round((a.y + b.y) / 2 - 7) };
+  return { x: a.x + 6, y: a.y - 18 };
+}
+
+function documentation(el: ProcessElement): string {
+  const sla = el.slaDuration ? ` [SLA: ${el.slaDuration}${toIsoDuration(el.slaDuration) ? ` = ${toIsoDuration(el.slaDuration)}` : ''}]` : '';
+  const text = `${el.description || ''}${sla}`.trim();
+  return text ? `    <bpmn:documentation>${escapeXml(text)}</bpmn:documentation>` : '';
+}
+
+function formDataXml(el: ProcessElement): string {
+  if (!el.formFields || el.formFields.length === 0) return '';
+  const fields = el.formFields
+    .map((f) => {
+      const type = f.type === 'file' ? 'string' : f.type === 'number' ? 'long' : f.type;
+      const def = f.defaultValue ? ` defaultValue="${escapeXml(f.defaultValue)}"` : '';
+      const validation = f.required
+        ? `\n          <camunda:validation>\n            <camunda:constraint name="required" />\n          </camunda:validation>`
+        : '';
+      const values = (f.options || [])
+        .map((o) => `\n          <camunda:value id="${escapeXml(o.id)}" name="${escapeXml(o.label)}" />`)
+        .join('');
+      const body = validation + values;
+      const open = `        <camunda:formField id="${escapeXml(ncName(f.id))}" label="${escapeXml(f.label)}" type="${type}"${def}`;
+      return body ? `${open}>${body}\n        </camunda:formField>` : `${open} />`;
+    })
+    .join('\n');
+  return `    <bpmn:extensionElements>\n      <camunda:formData>\n${fields}\n      </camunda:formData>\n    </bpmn:extensionElements>`;
+}
+
+/**
+ * Generate executable BPMN 2.0 XML (with Diagram Interchange) from process data.
+ * The data is normalized and enriched first (see `prepareProcess`), so the output passes bpmnlint
+ * `recommended` and can be deployed to a Camunda 7 compatible engine.
+ */
+export function generateBpmnXml(input: SOPProcessExtraction, options: { isSwimlane?: boolean } = {}): string {
+  const data = prepareProcess(input);
   const isSwimlane = Boolean(options.isSwimlane);
   const processId = 'Process_SOP2Flow_1';
   const processName = escapeXml(data.processName || 'Prosedur Operasional');
+  const id = (raw: string) => escapeXml(ncName(raw));
+  const byId = new Map(data.elements.map((e) => [e.id, e]));
 
-  let positions: Map<string, ElementPosition>;
-  let swimlaneData: ReturnType<typeof calculateSwimlaneLayout> | null = null;
+  const layout = calculateLayout(data.elements, data.flows, isSwimlane);
+  const { positions } = layout;
 
-  if (isSwimlane) {
-    swimlaneData = calculateSwimlaneLayout(data.elements, data.flows);
-    positions = swimlaneData.positions;
-  } else {
-    positions = calculateStandardLayout(data.elements, data.flows);
-  }
-
-  const incomingFlows = new Map<string, string[]>();
-  const outgoingFlows = new Map<string, string[]>();
+  const incoming = new Map<string, string[]>();
+  const outgoing = new Map<string, string[]>();
   data.elements.forEach((el) => {
-    incomingFlows.set(el.id, []);
-    outgoingFlows.set(el.id, []);
+    incoming.set(el.id, []);
+    outgoing.set(el.id, []);
   });
-  data.flows.forEach((flow) => {
-    outgoingFlows.get(flow.sourceRef)?.push(flow.id);
-    incomingFlows.get(flow.targetRef)?.push(flow.id);
+  data.flows.forEach((f) => {
+    outgoing.get(f.sourceRef)?.push(f.id);
+    incoming.get(f.targetRef)?.push(f.id);
   });
 
-  // Elements XML
-  const elementsXml: string[] = [];
-  data.elements.forEach((el) => {
-    const elId = escapeXml(el.id);
-    const elName = escapeXml(el.name);
-    const inc = (incomingFlows.get(el.id) || [])
-      .map((fid) => `    <bpmn:incoming>${escapeXml(fid)}</bpmn:incoming>`)
-      .join('\n');
-    const out = (outgoingFlows.get(el.id) || [])
-      .map((fid) => `    <bpmn:outgoing>${escapeXml(fid)}</bpmn:outgoing>`)
-      .join('\n');
-    const flows = [inc, out].filter(Boolean).join('\n');
+  const elementsXml = data.elements.map((el) => {
+    const attrs: string[] = [`id="${id(el.id)}"`];
+    if (el.name) attrs.push(`name="${escapeXml(el.name)}"`);
+    const children: string[] = [];
+    const doc = documentation(el);
+    if (doc) children.push(doc);
 
+    let tag: string;
     switch (el.type) {
       case 'startEvent':
-        elementsXml.push(`  <bpmn:startEvent id="${elId}" name="${elName}">\n${flows}\n  </bpmn:startEvent>`);
+        tag = 'startEvent';
         break;
       case 'endEvent':
-        elementsXml.push(`  <bpmn:endEvent id="${elId}" name="${elName}">\n${flows}\n  </bpmn:endEvent>`);
+        tag = 'endEvent';
         break;
       case 'exclusiveGateway':
-        elementsXml.push(`  <bpmn:exclusiveGateway id="${elId}" name="${elName}">\n${flows}\n  </bpmn:exclusiveGateway>`);
+      case 'parallelGateway': {
+        tag = el.type;
+        const def = data.flows.find((f) => f.sourceRef === el.id && f.isDefault);
+        if (def && el.type === 'exclusiveGateway') attrs.push(`default="${id(def.id)}"`);
         break;
+      }
       case 'serviceTask':
-        elementsXml.push(`  <bpmn:serviceTask id="${elId}" name="${elName}">\n${flows}\n  </bpmn:serviceTask>`);
+        tag = 'serviceTask';
+        attrs.push('camunda:type="external"', `camunda:topic="${escapeXml(groupKey(el.name || el.id))}"`);
+        break;
+      case 'manualTask':
+        tag = 'manualTask';
+        break;
+      case 'intermediateTimerEvent':
+        tag = 'intermediateCatchEvent';
+        break;
+      case 'boundaryTimerEvent':
+        tag = 'boundaryEvent';
+        attrs.push(`cancelActivity="${el.interrupting ? 'true' : 'false'}"`, `attachedToRef="${id(el.attachedToRef || '')}"`);
         break;
       case 'userTask':
       default:
-        elementsXml.push(`  <bpmn:userTask id="${elId}" name="${elName}">\n${flows}\n  </bpmn:userTask>`);
+        tag = 'userTask';
+        attrs.push(`camunda:candidateGroups="${escapeXml(groupKey(el.actor || DEFAULT_ACTOR))}"`);
         break;
     }
-  });
-
-  // Flows XML
-  const flowsXml: string[] = [];
-  data.flows.forEach((flow) => {
-    const fId = escapeXml(flow.id);
-    const sRef = escapeXml(flow.sourceRef);
-    const tRef = escapeXml(flow.targetRef);
-    const condName = flow.condition ? ` name="${escapeXml(flow.condition)}"` : '';
-
-    if (flow.condition) {
-      flowsXml.push(`  <bpmn:sequenceFlow id="${fId}" sourceRef="${sRef}" targetRef="${tRef}"${condName}>
-    <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${escapeXml(flow.condition)}</bpmn:conditionExpression>
-  </bpmn:sequenceFlow>`);
-    } else {
-      flowsXml.push(`  <bpmn:sequenceFlow id="${fId}" sourceRef="${sRef}" targetRef="${tRef}"${condName} />`);
+    if (tag === 'userTask') {
+      const form = formDataXml(el);
+      if (form) children.push(form);
     }
+    if (el.type !== 'boundaryTimerEvent') {
+      (incoming.get(el.id) || []).forEach((fid) => children.push(`    <bpmn:incoming>${id(fid)}</bpmn:incoming>`));
+    }
+    (outgoing.get(el.id) || []).forEach((fid) => children.push(`    <bpmn:outgoing>${id(fid)}</bpmn:outgoing>`));
+    if (el.type === 'intermediateTimerEvent' || el.type === 'boundaryTimerEvent') {
+      children.push(
+        `    <bpmn:timerEventDefinition id="TimerDef_${id(el.id)}">\n      <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${escapeXml(el.timerDuration || 'P1D')}</bpmn:timeDuration>\n    </bpmn:timerEventDefinition>`
+      );
+    }
+    return `  <bpmn:${tag} ${attrs.join(' ')}>\n${children.join('\n')}\n  </bpmn:${tag}>`;
   });
 
-  // LaneSet XML (if swimlane mode)
+  const flowsXml = data.flows.map((f) => {
+    const name = f.condition ? ` name="${escapeXml(f.condition)}"` : '';
+    const head = `  <bpmn:sequenceFlow id="${id(f.id)}" sourceRef="${id(f.sourceRef)}" targetRef="${id(f.targetRef)}"${name}`;
+    const src = byId.get(f.sourceRef);
+    if (f.expression && !f.isDefault && src?.type === 'exclusiveGateway') {
+      return `${head}>\n    <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${escapeXml(f.expression)}</bpmn:conditionExpression>\n  </bpmn:sequenceFlow>`;
+    }
+    return `${head} />`;
+  });
+
+  // Pool and lanes.
   let laneSetXml = '';
   let collaborationXml = '';
   let collaborationDiXml = '';
-
-  if (isSwimlane && swimlaneData) {
-    const laneElements = swimlaneData.lanes
+  if (isSwimlane) {
+    const lanesXml = layout.lanes
       .map(
         (lane) => `      <bpmn:lane id="${lane.id}" name="${escapeXml(lane.name)}">
-${lane.elementIds.map((eid) => `        <bpmn:flowNodeRef>${escapeXml(eid)}</bpmn:flowNodeRef>`).join('\n')}
+${lane.elementIds.map((eid) => `        <bpmn:flowNodeRef>${id(eid)}</bpmn:flowNodeRef>`).join('\n')}
       </bpmn:lane>`
       )
       .join('\n');
-
-    laneSetXml = `  <bpmn:laneSet id="LaneSet_1">\n${laneElements}\n  </bpmn:laneSet>\n`;
-
+    laneSetXml = `  <bpmn:laneSet id="LaneSet_1">\n${lanesXml}\n  </bpmn:laneSet>\n`;
     collaborationXml = `<bpmn:collaboration id="Collaboration_1">
     <bpmn:participant id="Participant_1" name="${processName}" processRef="${processId}" />
   </bpmn:collaboration>`;
-
-    const poolShapes = [
-      `    <bpmndi:BPMNShape id="Participant_1_di" bpmnElement="Participant_1" isHorizontal="true">
-      <dc:Bounds x="140" y="120" width="${swimlaneData.poolWidth}" height="${swimlaneData.poolHeight}" />
+    collaborationDiXml =
+      [
+        `    <bpmndi:BPMNShape id="Participant_1_di" bpmnElement="Participant_1" isHorizontal="true">
+      <dc:Bounds x="${POOL_X}" y="${TOP_Y}" width="${layout.poolWidth}" height="${layout.poolHeight}" />
     </bpmndi:BPMNShape>`,
-      ...swimlaneData.lanes.map(
-        (lane) => `    <bpmndi:BPMNShape id="${lane.id}_di" bpmnElement="${lane.id}" isHorizontal="true">
-      <dc:Bounds x="170" y="${lane.y}" width="${swimlaneData!.poolWidth - 30}" height="${lane.height}" />
+        ...layout.lanes.map(
+          (lane) => `    <bpmndi:BPMNShape id="${lane.id}_di" bpmnElement="${lane.id}" isHorizontal="true">
+      <dc:Bounds x="${POOL_X + LANE_HEADER}" y="${lane.y}" width="${layout.poolWidth - LANE_HEADER}" height="${lane.height}" />
     </bpmndi:BPMNShape>`
-      ),
-    ].join('\n');
-
-    collaborationDiXml = poolShapes + '\n';
+        ),
+      ].join('\n') + '\n';
   }
 
-  // DI Shapes XML
-  const shapesXml: string[] = [];
-  data.elements.forEach((el) => {
-    const pos = positions.get(el.id);
-    if (!pos) return;
-    const elId = escapeXml(el.id);
-    const isMarker = el.type === 'exclusiveGateway' ? ' isMarkerVisible="true"' : '';
-    shapesXml.push(`    <bpmndi:BPMNShape id="${elId}_di" bpmnElement="${elId}"${isMarker}>
-      <dc:Bounds x="${Math.round(pos.x)}" y="${Math.round(pos.y)}" width="${pos.width}" height="${pos.height}" />
-      <bpmndi:BPMNLabel>
-        <dc:Bounds x="${Math.round(pos.x - 10)}" y="${Math.round(pos.y + pos.height + 6)}" width="${pos.width + 20}" height="14" />
-      </bpmndi:BPMNLabel>
-    </bpmndi:BPMNShape>`);
-  });
+  // Shapes (boundary events after their host so they render on top of it).
+  const ordered = [
+    ...data.elements.filter((e) => e.type !== 'boundaryTimerEvent'),
+    ...data.elements.filter((e) => e.type === 'boundaryTimerEvent'),
+  ];
+  const shapesXml = ordered
+    .map((el) => {
+      const pos = positions.get(el.id);
+      if (!pos) return '';
+      const marker = el.type === 'exclusiveGateway' ? ' isMarkerVisible="true"' : '';
+      // Task labels sit inside the box; events and gateways get an external label underneath.
+      // Gateways put their question above (branches leave from the bottom); boundary timers to the right.
+      let lx = Math.round(pos.x + pos.width / 2 - 50);
+      let ly = Math.round(pos.y + pos.height + 6);
+      if (el.type === 'exclusiveGateway' || el.type === 'parallelGateway') ly = Math.round(pos.y - 33);
+      if (el.type === 'boundaryTimerEvent') {
+        lx = Math.round(pos.x - 104);
+        ly = Math.round(pos.y + pos.height - 4);
+      }
+      const label =
+        isEventOrGateway(el.type) && el.name
+          ? `\n      <bpmndi:BPMNLabel>\n        <dc:Bounds x="${lx}" y="${ly}" width="100" height="27" />\n      </bpmndi:BPMNLabel>`
+          : '';
+      return `    <bpmndi:BPMNShape id="${id(el.id)}_di" bpmnElement="${id(el.id)}"${marker}>
+      <dc:Bounds x="${Math.round(pos.x)}" y="${Math.round(pos.y)}" width="${pos.width}" height="${pos.height}" />${label}
+    </bpmndi:BPMNShape>`;
+    })
+    .filter(Boolean);
 
-  // DI Edges XML
-  const edgesXml: string[] = [];
-  data.flows.forEach((flow) => {
-    const sPos = positions.get(flow.sourceRef);
-    const tPos = positions.get(flow.targetRef);
-    if (!sPos || !tPos) return;
-
-    const fId = escapeXml(flow.id);
-    const sCenterX = sPos.x + sPos.width / 2;
-    const sCenterY = sPos.y + sPos.height / 2;
-    const tCenterX = tPos.x + tPos.width / 2;
-    const tCenterY = tPos.y + tPos.height / 2;
-
-    const waypoints: { x: number; y: number }[] = [];
-
-    if (Math.abs(sCenterY - tCenterY) < 15) {
-      waypoints.push({ x: Math.round(sPos.x + sPos.width), y: Math.round(sCenterY) });
-      waypoints.push({ x: Math.round(tPos.x), y: Math.round(tCenterY) });
-    } else {
-      waypoints.push({ x: Math.round(sPos.x + sPos.width), y: Math.round(sCenterY) });
-      waypoints.push({ x: Math.round(sPos.x + sPos.width + 30), y: Math.round(sCenterY) });
-      waypoints.push({ x: Math.round(sPos.x + sPos.width + 30), y: Math.round(tCenterY) });
-      waypoints.push({ x: Math.round(tPos.x), y: Math.round(tCenterY) });
-    }
-
-    const waypointsXml = waypoints
-      .map((wp) => `      <di:waypoint x="${wp.x}" y="${wp.y}" />`)
-      .join('\n');
-
-    const labelXml = flow.condition
-      ? `\n      <bpmndi:BPMNLabel>
-        <dc:Bounds x="${Math.round((waypoints[0].x + waypoints[1].x) / 2)}" y="${Math.round((waypoints[0].y + waypoints[1].y) / 2 - 16)}" width="60" height="14" />
-      </bpmndi:BPMNLabel>`
-      : '';
-
-    edgesXml.push(`    <bpmndi:BPMNEdge id="${fId}_di" bpmnElement="${fId}">
-${waypointsXml}${labelXml}
-    </bpmndi:BPMNEdge>`);
-  });
+  const shapeBoxes = Array.from(positions.entries());
+  let backIndex = 0;
+  const edgesXml = data.flows
+    .map((f) => {
+      const s = positions.get(f.sourceRef);
+      const t = positions.get(f.targetRef);
+      if (!s || !t) return '';
+      const isBack = layout.backEdges.has(f.id);
+      const host = byId.get(f.sourceRef)?.attachedToRef;
+      const obstacles = shapeBoxes
+        .filter(([eid]) => eid !== f.sourceRef && eid !== f.targetRef && eid !== host)
+        .map(([, p]) => p);
+      const pts = routeEdge(s, t, byId.get(f.sourceRef)?.type || '', isBack, isBack ? backIndex++ : 0, obstacles);
+      const lb = flowLabelBounds(pts);
+      const label = f.condition
+        ? `\n      <bpmndi:BPMNLabel>\n        <dc:Bounds x="${lb.x}" y="${lb.y}" width="70" height="14" />\n      </bpmndi:BPMNLabel>`
+        : '';
+      return `    <bpmndi:BPMNEdge id="${id(f.id)}_di" bpmnElement="${id(f.id)}">
+${pts.map((p) => `      <di:waypoint x="${p.x}" y="${p.y}" />`).join('\n')}${label}
+    </bpmndi:BPMNEdge>`;
+    })
+    .filter(Boolean);
 
   const planeElement = isSwimlane ? 'Collaboration_1' : processId;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions 
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
-  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" 
-  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" 
-  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" 
-  xmlns:di="http://www.omg.org/spec/DD/20100524/DI" 
-  id="Definitions_SOP2Flow_1" 
-  targetNamespace="http://bpmn.io/schema/bpmn" 
-  exporter="SOP2Flow AI Modeler" 
-  exporterVersion="2.0.0">
+<bpmn:definitions
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+  xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+  id="Definitions_SOP2Flow_1"
+  targetNamespace="http://bpmn.io/schema/bpmn"
+  exporter="Flowles AI Modeler"
+  exporterVersion="3.0.0"
+  modeler:executionPlatform="Camunda Platform"
+  modeler:executionPlatformVersion="7.21.0">
   ${collaborationXml}
-  <bpmn:process id="${processId}" name="${processName}" isExecutable="true">
+  <bpmn:process id="${processId}" name="${processName}" isExecutable="true" camunda:historyTimeToLive="180">
 ${laneSetXml}${elementsXml.join('\n')}
 ${flowsXml.join('\n')}
   </bpmn:process>

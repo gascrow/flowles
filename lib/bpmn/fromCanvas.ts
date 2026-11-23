@@ -7,6 +7,14 @@ export interface CanvasNode {
   name: string;
   x: number;
   lane?: string; // lane name when the node sits in a swimlane
+  /** Event definition type, e.g. 'bpmn:TimerEventDefinition'. */
+  eventDefinition?: string;
+  /** Timer duration body (ISO 8601) for timer events. */
+  timerDuration?: string;
+  /** Boundary events: id of the host activity. */
+  attachedTo?: string;
+  /** Boundary events: false when non-interrupting. */
+  cancelActivity?: boolean;
 }
 
 export interface CanvasFlow {
@@ -14,19 +22,24 @@ export interface CanvasFlow {
   source: string;
   target: string;
   name?: string;
+  /** Condition expression body, when the flow has one. */
+  expression?: string;
+  /** True when the flow is its gateway's default flow. */
+  isDefault?: boolean;
 }
 
 const DEFAULT_ACTOR = 'Pelaksana Proses';
 
-function mapType(bpmnType: string): BpmnElementType | null {
-  switch (bpmnType) {
+function mapType(n: CanvasNode): BpmnElementType | null {
+  switch (n.bpmnType) {
     case 'bpmn:StartEvent':
       return 'startEvent';
     case 'bpmn:EndEvent':
       return 'endEvent';
+    case 'bpmn:ParallelGateway':
+      return 'parallelGateway';
     case 'bpmn:ExclusiveGateway':
     case 'bpmn:InclusiveGateway':
-    case 'bpmn:ParallelGateway':
     case 'bpmn:EventBasedGateway':
     case 'bpmn:ComplexGateway':
       return 'exclusiveGateway';
@@ -35,15 +48,20 @@ function mapType(bpmnType: string): BpmnElementType | null {
     case 'bpmn:SendTask':
     case 'bpmn:BusinessRuleTask':
       return 'serviceTask';
+    case 'bpmn:ManualTask':
+      return 'manualTask';
     case 'bpmn:Task':
     case 'bpmn:UserTask':
-    case 'bpmn:ManualTask':
     case 'bpmn:ReceiveTask':
     case 'bpmn:SubProcess':
     case 'bpmn:CallActivity':
       return 'userTask';
+    case 'bpmn:IntermediateCatchEvent':
+      return n.eventDefinition === 'bpmn:TimerEventDefinition' ? 'intermediateTimerEvent' : null;
+    case 'bpmn:BoundaryEvent':
+      return n.eventDefinition === 'bpmn:TimerEventDefinition' && n.attachedTo ? 'boundaryTimerEvent' : null;
     default:
-      return null; // intermediate/boundary events etc.: not supported by the XML generator
+      return null; // other intermediate/boundary events: not supported by the XML generator
   }
 }
 
@@ -60,11 +78,12 @@ export function processFromCanvas(
   opts: { useLanes?: boolean } = {}
 ): { process: SOPProcessExtraction; skipped: string[] } {
   const known = new Map((previous?.elements || []).map((e) => [e.id, e]));
+  const knownFlows = new Map((previous?.flows || []).map((f) => [f.id, f]));
   const kept = new Map<string, ProcessElement>();
   const skipped: string[] = [];
 
   for (const n of [...nodes].sort((a, b) => a.x - b.x)) {
-    const type = mapType(n.bpmnType);
+    const type = mapType(n);
     if (!type) {
       skipped.push(n.name || n.id);
       continue;
@@ -76,6 +95,10 @@ export function processFromCanvas(
       type,
       name: n.name,
       actor: (opts.useLanes && n.lane) || prev?.actor || n.lane || DEFAULT_ACTOR,
+      ...(type === 'intermediateTimerEvent' || type === 'boundaryTimerEvent'
+        ? { timerDuration: n.timerDuration || prev?.timerDuration }
+        : {}),
+      ...(type === 'boundaryTimerEvent' ? { attachedToRef: n.attachedTo, interrupting: n.cancelActivity !== false } : {}),
     });
   }
 
@@ -89,7 +112,14 @@ export function processFromCanvas(
     edges = edges.filter((f) => f.source !== n.id && f.target !== n.id);
     for (const i of incoming) {
       for (const o of outgoing) {
-        edges.push({ id: `${i.id}_${o.id}`, source: i.source, target: o.target, name: i.name || o.name });
+        edges.push({
+          id: `${i.id}_${o.id}`,
+          source: i.source,
+          target: o.target,
+          name: i.name || o.name,
+          expression: i.expression,
+          isDefault: i.isDefault,
+        });
       }
     }
   }
@@ -100,7 +130,16 @@ export function processFromCanvas(
     const key = `${f.source}->${f.target}`;
     if (!kept.has(f.source) || !kept.has(f.target) || seen.has(key)) continue;
     seen.add(key);
-    outFlows.push({ id: f.id, sourceRef: f.source, targetRef: f.target, ...(f.name ? { condition: f.name } : {}) });
+    const prevFlow = knownFlows.get(f.id);
+    const expression = f.expression || prevFlow?.expression;
+    outFlows.push({
+      id: f.id,
+      sourceRef: f.source,
+      targetRef: f.target,
+      ...(f.name ? { condition: f.name } : {}),
+      ...(expression ? { expression } : {}),
+      ...(f.isDefault ? { isDefault: true } : {}),
+    });
   }
 
   return {
@@ -133,15 +172,29 @@ export function readCanvas(modeler: any): { nodes: CanvasNode[]; flows: CanvasFl
     if (!bo || el.type === 'label') continue;
     if (el.waypoints) {
       if (bo.$type === 'bpmn:SequenceFlow' && el.source && el.target) {
+        const body: string | undefined = bo.conditionExpression?.body || undefined;
         flows.push({
           id: el.id,
           source: el.source.id,
           target: el.target.id,
-          name: bo.name || bo.conditionExpression?.body || undefined,
+          name: bo.name || (body && !body.trim().startsWith('${') ? body : undefined),
+          expression: body && body.trim().startsWith('${') ? body : undefined,
+          isDefault: el.source.businessObject?.default?.id === bo.id || undefined,
         });
       }
     } else if (typeof bo.$instanceOf === 'function' && bo.$instanceOf('bpmn:FlowNode')) {
-      nodes.push({ id: el.id, bpmnType: bo.$type, name: bo.name || '', x: el.x ?? 0, lane: laneOf.get(el.id) || undefined });
+      const def = bo.eventDefinitions?.[0];
+      nodes.push({
+        id: el.id,
+        bpmnType: bo.$type,
+        name: bo.name || '',
+        x: el.x ?? 0,
+        lane: laneOf.get(el.id) || laneOf.get(bo.attachedToRef?.id) || undefined,
+        eventDefinition: def?.$type,
+        timerDuration: def?.timeDuration?.body,
+        attachedTo: bo.attachedToRef?.id,
+        cancelActivity: bo.$type === 'bpmn:BoundaryEvent' ? bo.cancelActivity !== false : undefined,
+      });
     }
   }
   return { nodes, flows };

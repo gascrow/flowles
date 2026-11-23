@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+  xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+  id="Definitions_SOP2Flow_1"
+  targetNamespace="http://bpmn.io/schema/bpmn"
+  exporter="Flowles AI Modeler"
+  exporterVersion="3.0.0"
+  modeler:executionPlatform="Camunda Platform"
+  modeler:executionPlatformVersion="7.21.0">
+  <bpmn:collaboration id="Collaboration_1">
+    <bpmn:participant id="Participant_1" name="Pengadaan Barang Operasional" processRef="Process_SOP2Flow_1" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_SOP2Flow_1" name="Pengadaan Barang Operasional" isExecutable="true" camunda:historyTimeToLive="180">
+  <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="Lane_1" name="Staf">
+        <bpmn:flowNodeRef>Start_Kebutuhan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Isi</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_2" name="Manajer Divisi">
+        <bpmn:flowNodeRef>Task_Tinjau</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Disetujui</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Nilai</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_3" name="Sistem">
+        <bpmn:flowNodeRef>Task_Notifikasi</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Ditolak</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_4" name="Direktur Keuangan">
+        <bpmn:flowNodeRef>Task_Direktur</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_5" name="Procurement">
+        <bpmn:flowNodeRef>Gateway_Join_Task_BuatPO</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_BuatPO</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_KirimPO</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_6" name="Gudang">
+        <bpmn:flowNodeRef>Task_Terima</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Catat</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_7" name="Finance">
+        <bpmn:flowNodeRef>Task_Bayar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Dibayar</bpmn:flowNodeRef>
+      </bpmn:lane>
+  </bpmn:laneSet>
+  <bpmn:startEvent id="Start_Kebutuhan" name="Kebutuhan Barang Muncul">
+    <bpmn:outgoing>Flow_1</bpmn:outgoing>
+  </bpmn:startEvent>
+  <bpmn:userTask id="Task_Isi" name="Isi Formulir Permintaan Barang" camunda:candidateGroups="staf">
+    <bpmn:incoming>Flow_1</bpmn:incoming>
+    <bpmn:outgoing>Flow_2</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:userTask id="Task_Tinjau" name="Tinjau Permintaan Barang" camunda:candidateGroups="manajer-divisi">
+    <bpmn:extensionElements>
+      <camunda:formData>
+        <camunda:formField id="permintaanDisetujui" label="Permintaan disetujui?" type="enum">
+          <camunda:validation>
+            <camunda:constraint name="required" />
+          </camunda:validation>
+          <camunda:value id="disetujui" name="Disetujui" />
+          <camunda:value id="ditolak" name="Ditolak" />
+        </camunda:formField>
+      </camunda:formData>
+    </bpmn:extensionElements>
+    <bpmn:incoming>Flow_2</bpmn:incoming>
+    <bpmn:outgoing>Flow_3</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:exclusiveGateway id="Gateway_Disetujui" name="Permintaan disetujui?" default="Flow_5">
+    <bpmn:incoming>Flow_3</bpmn:incoming>
+    <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    <bpmn:outgoing>Flow_5</bpmn:outgoing>
+  </bpmn:exclusiveGateway>
+  <bpmn:serviceTask id="Task_Notifikasi" name="Kirim Notifikasi Penolakan" camunda:type="external" camunda:topic="kirim-notifikasi-penolakan">
+    <bpmn:incoming>Flow_5</bpmn:incoming>
+    <bpmn:outgoing>Flow_6</bpmn:outgoing>
+  </bpmn:serviceTask>
+  <bpmn:endEvent id="End_Ditolak" name="Permintaan Ditolak">
+    <bpmn:incoming>Flow_6</bpmn:incoming>
+  </bpmn:endEvent>
+  <bpmn:exclusiveGateway id="Gateway_Nilai" name="Nilai di atas 10 juta?" default="Flow_8">
+    <bpmn:incoming>Flow_4</bpmn:incoming>
+    <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    <bpmn:outgoing>Flow_8</bpmn:outgoing>
+  </bpmn:exclusiveGateway>
+  <bpmn:userTask id="Task_Direktur" name="Beri Persetujuan Tambahan" camunda:candidateGroups="direktur-keuangan">
+    <bpmn:incoming>Flow_7</bpmn:incoming>
+    <bpmn:outgoing>Flow_9</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:exclusiveGateway id="Gateway_Join_Task_BuatPO">
+    <bpmn:incoming>Flow_8</bpmn:incoming>
+    <bpmn:incoming>Flow_9</bpmn:incoming>
+    <bpmn:outgoing>Flow_Gateway_Join_Task_BuatPO_Task_BuatPO</bpmn:outgoing>
+  </bpmn:exclusiveGateway>
+  <bpmn:userTask id="Task_BuatPO" name="Buat Purchase Order" camunda:candidateGroups="procurement">
+    <bpmn:incoming>Flow_Gateway_Join_Task_BuatPO_Task_BuatPO</bpmn:incoming>
+    <bpmn:outgoing>Flow_10</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:serviceTask id="Task_KirimPO" name="Kirim Purchase Order ke Vendor" camunda:type="external" camunda:topic="kirim-purchase-order-ke-vendor">
+    <bpmn:incoming>Flow_10</bpmn:incoming>
+    <bpmn:outgoing>Flow_11</bpmn:outgoing>
+  </bpmn:serviceTask>
+  <bpmn:manualTask id="Task_Terima" name="Terima Barang dari Vendor">
+    <bpmn:incoming>Flow_11</bpmn:incoming>
+    <bpmn:outgoing>Flow_12</bpmn:outgoing>
+  </bpmn:manualTask>
+  <bpmn:userTask id="Task_Catat" name="Catat Penerimaan Barang" camunda:candidateGroups="gudang">
+    <bpmn:incoming>Flow_12</bpmn:incoming>
+    <bpmn:outgoing>Flow_13</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:userTask id="Task_Bayar" name="Bayar Tagihan Vendor" camunda:candidateGroups="finance">
+    <bpmn:incoming>Flow_13</bpmn:incoming>
+    <bpmn:outgoing>Flow_14</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:endEvent id="End_Dibayar" name="Tagihan Vendor Dibayar">
+    <bpmn:incoming>Flow_14</bpmn:incoming>
+  </bpmn:endEvent>
+  <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_Kebutuhan" targetRef="Task_Isi" />
+  <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Isi" targetRef="Task_Tinjau" />
+  <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Tinjau" targetRef="Gateway_Disetujui" />
+  <bpmn:sequenceFlow id="Flow_4" sourceRef="Gateway_Disetujui" targetRef="Gateway_Nilai" name="Disetujui">
+    <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${permintaanDisetujui == &apos;disetujui&apos;}</bpmn:conditionExpression>
+  </bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="Flow_5" sourceRef="Gateway_Disetujui" targetRef="Task_Notifikasi" name="Ditolak" />
+  <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_Notifikasi" targetRef="End_Ditolak" />
+  <bpmn:sequenceFlow id="Flow_7" sourceRef="Gateway_Nilai" targetRef="Task_Direktur" name="Di atas 10 juta">
+    <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${nilaiAtas10Juta == &apos;di_atas_10_juta&apos;}</bpmn:conditionExpression>
+  </bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="Flow_8" sourceRef="Gateway_Nilai" targetRef="Gateway_Join_Task_BuatPO" name="Maksimal 10 juta" />
+  <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_Direktur" targetRef="Gateway_Join_Task_BuatPO" />
+  <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_BuatPO" targetRef="Task_KirimPO" />
+  <bpmn:sequenceFlow id="Flow_11" sourceRef="Task_KirimPO" targetRef="Task_Terima" />
+  <bpmn:sequenceFlow id="Flow_12" sourceRef="Task_Terima" targetRef="Task_Catat" />
+  <bpmn:sequenceFlow id="Flow_13" sourceRef="Task_Catat" targetRef="Task_Bayar" />
+  <bpmn:sequenceFlow id="Flow_14" sourceRef="Task_Bayar" targetRef="End_Dibayar" />
+  <bpmn:sequenceFlow id="Flow_Gateway_Join_Task_BuatPO_Task_BuatPO" sourceRef="Gateway_Join_Task_BuatPO" targetRef="Task_BuatPO" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_1">
+    <bpmndi:BPMNShape id="Participant_1_di" bpmnElement="Participant_1" isHorizontal="true">
+      <dc:Bounds x="140" y="120" width="2298" height="1120" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_1_di" bpmnElement="Lane_1" isHorizontal="true">
+      <dc:Bounds x="170" y="120" width="2268" height="160" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_2_di" bpmnElement="Lane_2" isHorizontal="true">
+      <dc:Bounds x="170" y="280" width="2268" height="160" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_3_di" bpmnElement="Lane_3" isHorizontal="true">
+      <dc:Bounds x="170" y="440" width="2268" height="160" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_4_di" bpmnElement="Lane_4" isHorizontal="true">
+      <dc:Bounds x="170" y="600" width="2268" height="160" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_5_di" bpmnElement="Lane_5" isHorizontal="true">
+      <dc:Bounds x="170" y="760" width="2268" height="160" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_6_di" bpmnElement="Lane_6" isHorizontal="true">
+      <dc:Bounds x="170" y="920" width="2268" height="160" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Lane_7_di" bpmnElement="Lane_7" isHorizontal="true">
+      <dc:Bounds x="170" y="1080" width="2268" height="160" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Start_Kebutuhan_di" bpmnElement="Start_Kebutuhan">
+      <dc:Bounds x="242" y="182" width="36" height="36" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="210" y="224" width="100" height="27" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Isi_di" bpmnElement="Task_Isi">
+      <dc:Bounds x="370" y="160" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Tinjau_di" bpmnElement="Task_Tinjau">
+      <dc:Bounds x="540" y="320" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Gateway_Disetujui_di" bpmnElement="Gateway_Disetujui" isMarkerVisible="true">
+      <dc:Bounds x="745" y="335" width="50" height="50" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="720" y="302" width="100" height="27" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Notifikasi_di" bpmnElement="Task_Notifikasi">
+      <dc:Bounds x="880" y="480" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="End_Ditolak_di" bpmnElement="End_Ditolak">
+      <dc:Bounds x="1092" y="502" width="36" height="36" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="1060" y="544" width="100" height="27" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Gateway_Nilai_di" bpmnElement="Gateway_Nilai" isMarkerVisible="true">
+      <dc:Bounds x="915" y="335" width="50" height="50" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="890" y="302" width="100" height="27" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Direktur_di" bpmnElement="Task_Direktur">
+      <dc:Bounds x="1050" y="640" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Gateway_Join_Task_BuatPO_di" bpmnElement="Gateway_Join_Task_BuatPO" isMarkerVisible="true">
+      <dc:Bounds x="1255" y="815" width="50" height="50" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_BuatPO_di" bpmnElement="Task_BuatPO">
+      <dc:Bounds x="1390" y="800" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_KirimPO_di" bpmnElement="Task_KirimPO">
+      <dc:Bounds x="1560" y="800" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Terima_di" bpmnElement="Task_Terima">
+      <dc:Bounds x="1730" y="960" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Catat_di" bpmnElement="Task_Catat">
+      <dc:Bounds x="1900" y="960" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="Task_Bayar_di" bpmnElement="Task_Bayar">
+      <dc:Bounds x="2070" y="1120" width="120" height="80" />
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="End_Dibayar_di" bpmnElement="End_Dibayar">
+      <dc:Bounds x="2282" y="1142" width="36" height="36" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="2250" y="1184" width="100" height="27" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+      <di:waypoint x="278" y="200" />
+      <di:waypoint x="370" y="200" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+      <di:waypoint x="490" y="200" />
+      <di:waypoint x="600" y="200" />
+      <di:waypoint x="600" y="320" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+      <di:waypoint x="660" y="360" />
+      <di:waypoint x="745" y="360" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+      <di:waypoint x="795" y="360" />
+      <di:waypoint x="915" y="360" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="820" y="342" width="70" height="14" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+      <di:waypoint x="770" y="385" />
+      <di:waypoint x="770" y="520" />
+      <di:waypoint x="880" y="520" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="776" y="446" width="70" height="14" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+      <di:waypoint x="1000" y="520" />
+      <di:waypoint x="1092" y="520" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+      <di:waypoint x="965" y="360" />
+      <di:waypoint x="1025" y="360" />
+      <di:waypoint x="1025" y="680" />
+      <di:waypoint x="1050" y="680" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="971" y="342" width="70" height="14" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+      <di:waypoint x="965" y="360" />
+      <di:waypoint x="1025" y="360" />
+      <di:waypoint x="1025" y="840" />
+      <di:waypoint x="1255" y="840" />
+      <bpmndi:BPMNLabel>
+        <dc:Bounds x="971" y="342" width="70" height="14" />
+      </bpmndi:BPMNLabel>
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+      <di:waypoint x="1170" y="680" />
+      <di:waypoint x="1280" y="680" />
+      <di:waypoint x="1280" y="815" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+      <di:waypoint x="1510" y="840" />
+      <di:waypoint x="1560" y="840" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+      <di:waypoint x="1680" y="840" />
+      <di:waypoint x="1790" y="840" />
+      <di:waypoint x="1790" y="960" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+      <di:waypoint x="1850" y="1000" />
+      <di:waypoint x="1900" y="1000" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+      <di:waypoint x="2020" y="1000" />
+      <di:waypoint x="2130" y="1000" />
+      <di:waypoint x="2130" y="1120" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+      <di:waypoint x="2190" y="1160" />
+      <di:waypoint x="2282" y="1160" />
+    </bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="Flow_Gateway_Join_Task_BuatPO_Task_BuatPO_di" bpmnElement="Flow_Gateway_Join_Task_BuatPO_Task_BuatPO">
+      <di:waypoint x="1305" y="840" />
+      <di:waypoint x="1390" y="840" />
+    </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

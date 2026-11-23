@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { animateReveal } from '@/lib/bpmn/reveal';
+import { fitViewbox } from '@/lib/bpmn/fit';
 import { BpmnPalette } from './BpmnPalette';
 import { PropertyInspector } from './PropertyInspector';
 import { ProcessElement } from '@/lib/types/process';
@@ -26,6 +28,10 @@ interface BpmnCanvasProps {
   onElementUpdated?: (element: ProcessElement) => void;
   /** Fired when an XML cannot be rendered, so the page can tell the user. */
   onImportError?: (message: string) => void;
+  /** Fired when the selected element changes (null when nothing is selected). */
+  onSelectionChange?: (elementId: string | null) => void;
+  /** Changing this number plays the drawing animation on the next imported diagram. */
+  revealKey?: number;
 }
 
 type ShapeType = 'startEvent' | 'userTask' | 'exclusiveGateway' | 'endEvent';
@@ -54,12 +60,17 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
   activeProcessElements = [],
   onElementUpdated,
   onImportError,
+  onSelectionChange,
+  revealKey,
 }) => {
   // Latest props for listeners registered once at modeler init.
-  const callbacksRef = useRef({ onImportError, activeProcessElements });
-  callbacksRef.current = { onImportError, activeProcessElements };
+  const callbacksRef = useRef({ onImportError, activeProcessElements, onSelectionChange });
+  callbacksRef.current = { onImportError, activeProcessElements, onSelectionChange };
   const containerRef = useRef<HTMLDivElement>(null);
   const modelerRef = useRef<any>(null);
+  // True until the user zooms or pans; then panel resizes no longer refit the diagram.
+  const autoFitRef = useRef(true);
+  const fittingUntilRef = useRef(0);
 
   // Canvas zoom & viewbox state
   const [zoomLevel, setZoomLevel] = useState<number>(57);
@@ -94,6 +105,9 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
 
   // Pending shape placement (crosshair placement mode)
   const [pendingPlacement, setPendingPlacement] = useState<ShapeType | null>(null);
+
+  // The empty-canvas hint hides once the user draws something by hand.
+  const [drewByHand, setDrewByHand] = useState(false);
 
   // Thorough helper to deactivate hand tool & restore selection
   const deactivateHandTool = useCallback((modeler: any) => {
@@ -147,8 +161,14 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
         onViewerReady?.(modeler);
 
 
+        modeler.on('commandStack.changed', (e: any) => {
+          if (e?.trigger !== 'clear') setDrewByHand(true);
+        });
+
         // Viewbox change listener (tracks zoom and pan movements)
         modeler.on('canvas.viewbox.changed', (event: any) => {
+          // A change we did not make ourselves is the user zooming or panning: stop refitting.
+          if (Date.now() > fittingUntilRef.current) autoFitRef.current = false;
           if (event?.viewbox) {
             const scale = event.viewbox.scale || 1;
             setZoomLevel(Math.round(scale * 100));
@@ -233,6 +253,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
         modeler.on('selection.changed', (event: any) => {
           const newSelection = event.newSelection?.[0] || null;
           setSelectedElement(newSelection);
+          callbacksRef.current.onSelectionChange?.(newSelection ? newSelection.id : null);
           if (newSelection) {
             const found = callbacksRef.current.activeProcessElements.find((e) => e.id === newSelection.id) || {
               id: newSelection.id,
@@ -279,6 +300,23 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
     };
   }, []);
 
+  // Fit the diagram in the free area of the canvas (not under the palette or zoom controls). While the
+  // user has not zoomed or panned since, the diagram is fitted again when the panel size changes.
+  const fitDiagram = useCallback((modeler: any) => {
+    const canvas = modeler?.get('canvas');
+    if (!canvas) return;
+    canvas.resized();
+    const current = canvas.viewbox();
+    const box = fitViewbox(current.inner, current.outer);
+    if (!box) return;
+    fittingUntilRef.current = Date.now() + 500;
+    canvas.viewbox(box);
+    autoFitRef.current = true;
+    const scale = canvas.zoom();
+    setZoomLevel(Math.round(scale * 100));
+    setCanvasViewbox({ x: box.x, y: box.y, scale });
+  }, []);
+
   const importDiagram = useCallback(async (modeler: any, diagramXml: string) => {
     if (!modeler || !diagramXml) return;
     try {
@@ -287,27 +325,65 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
       callbacksRef.current.onImportError?.(err?.message || 'XML BPMN tidak valid.');
       return;
     }
-    // Fitting can fail while the container has no size yet (hidden panel); the diagram is still loaded.
+    // Fitting can fail while the container has no size yet (hidden panel); the diagram is still loaded
+    // and is fitted once the panel gets a size.
     try {
-      const canvas = modeler.get('canvas');
-      canvas.zoom('fit-viewport');
-      const viewbox = canvas.viewbox();
-      if (viewbox?.scale) {
-        setZoomLevel(Math.round(viewbox.scale * 100));
-        setCanvasViewbox({
-          x: viewbox.x || 0,
-          y: viewbox.y || 0,
-          scale: viewbox.scale || 1,
-        });
-      }
+      fitDiagram(modeler);
     } catch {
       // keep the current zoom
     }
-  }, []);
+  }, [fitDiagram]);
 
+  // Refit when the canvas panel changes size (log opened, Docs/Split/Canvas, window resize).
   useEffect(() => {
-    if (modelerRef.current && xml) {
-      importDiagram(modelerRef.current, xml);
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const modeler = modelerRef.current;
+        if (!modeler) return;
+        try {
+          if (autoFitRef.current) fitDiagram(modeler);
+          else modeler.get('canvas').resized();
+        } catch {
+          // safe
+        }
+      });
+    });
+    observer.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [fitDiagram]);
+
+  // Drawing animation: played once per new revealKey, after the diagram is imported.
+  const revealKeyRef = useRef(revealKey);
+  revealKeyRef.current = revealKey;
+  const lastRevealRef = useRef(revealKey);
+  const cancelRevealRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const modeler = modelerRef.current;
+    if (!modeler) return;
+    if (xml) {
+      cancelRevealRef.current?.();
+      cancelRevealRef.current = null;
+      importDiagram(modeler, xml).then(() => {
+        if (revealKeyRef.current && revealKeyRef.current !== lastRevealRef.current) {
+          lastRevealRef.current = revealKeyRef.current;
+          try {
+            cancelRevealRef.current = animateReveal(modeler);
+          } catch {
+            // animation is decoration only
+          }
+        }
+      });
+    } else {
+      // Diagram removed (new chat): clear the canvas instead of leaving the previous diagram behind.
+      modeler.importXML(EMPTY_BPMN_DIAGRAM).catch(() => undefined);
+      setDrewByHand(false);
     }
   }, [xml, importDiagram]);
 
@@ -490,6 +566,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
       const canvas = modelerRef.current.get('canvas');
       const currentScale = canvas.zoom();
       const newScale = Math.max(0.2, Math.min(4.0, currentScale + step));
+      autoFitRef.current = false;
       canvas.zoom(newScale);
       setZoomLevel(Math.round(newScale * 100));
     } catch (e) {
@@ -500,9 +577,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
   const handleZoomReset = () => {
     if (!modelerRef.current) return;
     try {
-      const canvas = modelerRef.current.get('canvas');
-      canvas.zoom(1.0);
-      setZoomLevel(100);
+      fitDiagram(modelerRef.current);
     } catch (e) {
       // safe
     }
@@ -512,6 +587,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
     if (!modelerRef.current) return;
     try {
       const canvas = modelerRef.current.get('canvas');
+      autoFitRef.current = false;
       canvas.zoom(percent / 100);
       setZoomLevel(percent);
       setIsZoomMenuOpen(false);
@@ -549,7 +625,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
       {/* 2. Placement Mode Banner Indicator (Crosshair Mode) */}
       {pendingPlacement && (
         <div className="absolute top-4 left-20 z-30 flex items-center bg-blue-600 text-white rounded-xl shadow-lg px-3.5 py-1.5 space-x-2 animate-in fade-in slide-in-from-top-2 text-xs">
-          <span>📍 Klik di kanvas untuk menempatkan: <strong>{shapeLabelMap[pendingPlacement]}</strong></span>
+          <span>Klik di kanvas untuk menempatkan: <strong>{shapeLabelMap[pendingPlacement]}</strong></span>
           <button
             onClick={() => setPendingPlacement(null)}
             className="p-0.5 hover:bg-blue-700 rounded transition-colors ml-1"
@@ -645,8 +721,17 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
         </button>
       </div>
 
-      {/* Empty State: Refined Minimalist Product Card */}
-      
+      {/* Empty state: where to start (does not block drawing on the canvas) */}
+      {!xml && !pendingPlacement && !drewByHand && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center pl-20 pr-6">
+          <div className="max-w-xs text-center">
+            <p className="text-sm font-medium text-neutral-500 dark:text-neutral-400">Diagram akan muncul di sini</p>
+            <p className="mt-1 text-xs leading-relaxed text-neutral-400 dark:text-neutral-500">
+              Ceritakan proses atau tempel naskah SOP di chat, unggah PDF, atau tulis di panel Docs. Anda juga bisa menggambar langsung dengan alat di kiri.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* 5. Canvas container DOM element:
              - Full, uncluttered visual diagram generation space

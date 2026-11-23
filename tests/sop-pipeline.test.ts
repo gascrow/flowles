@@ -37,11 +37,30 @@ test('LLM output wrapped in ```json fences is accepted', () => {
   assert.equal(parsed?.elements.length, 3);
 });
 
-test('LLM output with a flow to an unknown element is rejected', () => {
+test('LLM output with a flow to an unknown element keeps the graph and drops that flow', () => {
   const broken = { ...graph, flows: [...graph.flows, { id: 'F3', sourceRef: 'T', targetRef: 'Missing' }] };
-  assert.equal(parseLlmProcessJson(JSON.stringify(broken)), null);
+  const parsed = parseLlmProcessJson(JSON.stringify(broken));
+  assert.deepEqual(parsed?.flows.map((f) => f.id), ['F1', 'F2']);
 });
 
 test('LLM output that is not JSON is rejected', () => {
   assert.equal(parseLlmProcessJson('Maaf, saya tidak bisa.'), null);
+});
+
+test('tabular SOP AP PermenPAN-RB is parsed into structured tasks and actors', () => {
+  const tableText = `SOP Pelayanan Perizinan
+| No | Kegiatan | Pelaksana | Waktu | Output |
+|---|---|---|---|---|
+| 1 | Mengajukan berkas izin | Pemohon | 15 menit | Berkas |
+| 2 | Verifikasi kelengkapan berkas | Petugas Loket | 30 menit | Tanda Terima |
+| 3 | Validasi dan terbitkan izin | Kepala Dinas | 1 hari | Sertifikat Izin |`;
+  const result = parseDynamicSopNarrative(tableText);
+  assert.equal(result.processName, 'Pelayanan Perizinan');
+  const tasks = result.elements.filter((e) => e.type === 'userTask');
+  assert.equal(tasks.length, 3);
+  assert.equal(tasks[0].actor, 'Pemohon');
+  assert.equal(tasks[1].actor, 'Petugas Loket');
+  assert.equal(tasks[2].actor, 'Kepala Dinas');
+  assert.equal(tasks[0].slaDuration, '15 menit');
+  assert.equal(tasks[1].description, 'Output: Tanda Terima');
 });

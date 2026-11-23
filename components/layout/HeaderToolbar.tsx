@@ -7,11 +7,13 @@ import { ViewMode } from '@/lib/types/process';
 import { FlowlesLogo } from './FlowlesLogo';
 import {
   Download,
-  FileCode2,
+  Eye,
+  FileText,
   Play,
   ShieldCheck,
   Layers,
-  Sparkles,
+  PanelRightClose,
+  PanelRightOpen,
   Save as SaveIcon,
   Check,
   Shield,
@@ -25,6 +27,7 @@ import {
 import { AuthUser } from '@/lib/auth/session';
 import { loadCurrentUser } from '@/lib/auth/clientSession';
 import { useTheme } from '@/lib/theme/ThemeContext';
+import { WorkspaceSettingsMenu } from '@/components/workspace/WorkspaceSettingsMenu';
 
 interface HeaderToolbarProps {
   viewMode: ViewMode;
@@ -33,16 +36,22 @@ interface HeaderToolbarProps {
   onFileNameChange: (name: string) => void;
   onExportBpmn: () => void;
   onExportSvg?: () => void;
+  /** Open the PermenPAN-RB SOP document editor (PDF). */
+  onOpenSopDocument?: () => void;
   onToggleChat: () => void;
   isChatOpen: boolean;
   hasDiagram: boolean;
-  onOpenRawJsonModal?: () => void;
   onOpenSimulationModal?: () => void;
   onOpenValidationModal?: () => void;
   isSwimlane: boolean;
   onToggleSwimlane: () => void;
   /** Return false when saving failed so the button shows an error instead of "Saved". */
   onSave?: () => void | boolean | Promise<boolean>;
+  /**
+   * none: nothing to save yet; saved: everything is stored (generated diagrams and chat save
+   * automatically); dirty: manual edits (canvas, title, SOP text) that Simpan will store.
+   */
+  saveState?: 'none' | 'saved' | 'dirty';
 }
 
 export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
@@ -52,15 +61,16 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
   onFileNameChange,
   onExportBpmn,
   onExportSvg,
+  onOpenSopDocument,
   onToggleChat,
   isChatOpen,
   hasDiagram,
-  onOpenRawJsonModal,
   onOpenSimulationModal,
   onOpenValidationModal,
   isSwimlane,
   onToggleSwimlane,
   onSave,
+  saveState = 'dirty',
 }) => {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
@@ -96,6 +106,19 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
     setTimeout(() => setSavedNotice(false), 2000);
   };
 
+  // Ctrl+S / Cmd+S saves manual changes (instead of the browser's "save page").
+  const saveRef = React.useRef({ handleSaveClick, saveState });
+  saveRef.current = { handleSaveClick, saveState };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 's' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (saveRef.current.saveState === 'dirty') saveRef.current.handleSaveClick();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const handleLogout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
@@ -107,14 +130,14 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
   };
 
   return (
-    <header className="h-[50px] border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 flex items-center justify-between px-3 sm:px-6 select-none relative z-50 transition-colors">
+    <header className="h-[50px] border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-3 sm:px-6 select-none relative z-50 transition-colors">
       {/* Left: Brand Logo + File Title + Options */}
-      <div className="flex items-center space-x-4 min-w-[280px]">
+      <div className="flex items-center gap-3 min-w-0">
         <Link href="/" title="Flowles" className="inline-flex items-center shrink-0">
           <FlowlesLogo className="h-6 w-auto shrink-0" />
         </Link>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center gap-1 min-w-0">
           {isEditingTitle ? (
             <input
               type="text"
@@ -129,13 +152,13 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                   setIsEditingTitle(false);
                 }
               }}
-              className="text-base font-sm text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-600 rounded-lg px-3 py-1 outline-none bg-neutral-50 dark:bg-neutral-800"
+              className="min-w-0 w-full max-w-[320px] text-base font-sm text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-600 rounded-lg px-3 py-1 outline-none bg-neutral-50 dark:bg-neutral-800"
             />
           ) : (
             <h1
               onClick={() => setIsEditingTitle(true)}
-              className="text-base font-sm text-neutral-900 dark:text-white cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-800 px-3 py-1 rounded-lg transition-colors"
-              title="Klik untuk mengubah nama dokumen"
+              className="min-w-0 truncate whitespace-nowrap text-base font-sm text-neutral-900 dark:text-white cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-800 px-2 py-1 rounded-lg transition-colors"
+              title={`${fileName} (klik untuk mengubah nama)`}
             >
               {fileName}
             </h1>
@@ -169,7 +192,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                     className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2 disabled:opacity-40"
                   >
                     <Download size={14} className="text-neutral-500" />
-                    <span>Unduh .bpmn (XML)</span>
+                    <span>Unduh .bpmn (AlurKerja / Camunda 7)</span>
                   </button>
                   {onExportSvg && (
                     <button
@@ -182,6 +205,19 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                     >
                       <Download size={14} className="text-neutral-500" />
                       <span>Unduh .svg (Gambar)</span>
+                    </button>
+                  )}
+                  {onOpenSopDocument && (
+                    <button
+                      onClick={() => {
+                        setIsMoreMenuOpen(false);
+                        onOpenSopDocument();
+                      }}
+                      disabled={!hasDiagram}
+                      className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2 disabled:opacity-40"
+                    >
+                      <FileText size={16} className="text-blue-600 dark:text-blue-400" />
+                      <span>Dokumen SOP</span>
                     </button>
                   )}
 
@@ -210,7 +246,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                       className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
                     >
                       <Play size={14} className="text-emerald-600 dark:text-emerald-400" />
-                      <span>Simulasi Token Camunda</span>
+                      <span>Simulasi Alur Proses</span>
                     </button>
                   )}
 
@@ -223,20 +259,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                       className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
                     >
                       <ShieldCheck size={14} className="text-blue-600 dark:text-blue-400" />
-                      <span>Validasi Skema XSD BPMN</span>
-                    </button>
-                  )}
-
-                  {onOpenRawJsonModal && (
-                    <button
-                      onClick={() => {
-                        setIsMoreMenuOpen(false);
-                        onOpenRawJsonModal();
-                      }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
-                    >
-                      <FileCode2 size={14} className="text-neutral-500" />
-                      <span>Lihat JSON Schema</span>
+                      <span>Periksa Kualitas BPMN</span>
                     </button>
                   )}
                 </div>
@@ -251,7 +274,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         <div className="flex items-center bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 p-1 rounded-full shadow-2xs transition-colors">
           <button
             onClick={() => onViewModeChange('document')}
-            className={`px-5 py-1 text-sm rounded-full transition-all ${
+            className={`px-3 lg:px-5 py-1 text-sm rounded-full transition-all ${
               viewMode === 'document'
                 ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-sm shadow-xs'
                 : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-normal'
@@ -261,7 +284,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           </button>
           <button
             onClick={() => onViewModeChange('both')}
-            className={`px-5 py-1 text-sm rounded-full transition-all ${
+            className={`px-3 lg:px-5 py-1 text-sm rounded-full transition-all ${
               viewMode === 'both'
                 ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-sm shadow-xs'
                 : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-normal'
@@ -271,7 +294,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           </button>
           <button
             onClick={() => onViewModeChange('canvas')}
-            className={`px-5 py-1 text-sm rounded-full transition-all ${
+            className={`px-3 lg:px-5 py-1 text-sm rounded-full transition-all ${
               viewMode === 'canvas'
                 ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-sm shadow-xs'
                 : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-normal'
@@ -283,13 +306,31 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
       </div>
 
       {/* Right: Save Button, Theme Toggle, AI Button & User Avatar */}
-      <div className="flex items-center space-x-2 sm:space-x-3 min-w-[280px] justify-end">
+      <div className="flex items-center gap-2 lg:gap-3 min-w-0 justify-end">
+        {/* SOP document (PermenPAN-RB) as PDF */}
+        {onOpenSopDocument && hasDiagram && (
+          <button
+            onClick={onOpenSopDocument}
+            className="hidden md:inline-flex shrink-0 items-center gap-1.5 h-8 px-2.5 xl:px-3.5 rounded-[20px] border border-neutral-300 dark:border-neutral-700 text-xs font-medium text-neutral-900 dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+            title="Buat dokumen SOP format PermenPAN-RB dan unduh sebagai PDF"
+          >
+            <Eye size={16} />
+            <span className='hidden xl:inline'>Preview</span>
+          </button>
+        )}
+
         {/* Save Button from Figma: outline pill border-[#acacac] rounded-[20px] */}
         <button
           onClick={handleSaveClick}
-          className="h-5 sm:h-8 px-3 sm:px-5 rounded-[20px] border border-[#acacac] dark:border-neutral-700 hover:border-black dark:hover:border-white text-black dark:text-white text-xs sm:text-sm font-sm flex items-center space-x-1.5 sm:space-x-2 transition-colors"
-          title="Simpan diagram ke server"
-          disabled={isSaving}
+          className="shrink-0 disabled:opacity-40 disabled:cursor-not-allowed h-8 px-2.5 xl:px-5 rounded-[20px] border border-[#acacac] dark:border-neutral-700 hover:border-black dark:hover:border-white text-black dark:text-white text-xs sm:text-sm font-sm flex items-center space-x-1.5 sm:space-x-2 transition-colors"
+          title={
+            saveState === 'dirty'
+              ? 'Ada perubahan manual (kanvas, judul, atau naskah SOP) yang belum disimpan. Klik untuk menyimpan.'
+              : saveState === 'saved'
+                ? 'Semua perubahan sudah tersimpan. Diagram buatan AI dan percakapan chat tersimpan otomatis.'
+                : 'Belum ada diagram untuk disimpan.'
+          }
+          disabled={isSaving || saveState === 'none'}
         >
           {savedNotice && saveFailed ? (
             <span className="text-rose-600 dark:text-rose-400 font-semibold">Gagal menyimpan</span>
@@ -298,21 +339,29 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           ) : savedNotice ? (
             <>
               <Check size={15} className="text-emerald-600 dark:text-emerald-400" />
-              <span className="text-emerald-700 dark:text-emerald-400 font-semibold hidden sm:inline">Menyimpan</span>
+              <span className="text-emerald-700 dark:text-emerald-400 font-semibold hidden xl:inline">Tersimpan</span>
+            </>
+          ) : saveState === 'saved' ? (
+            <>
+              <Check size={15} className="text-neutral-500 dark:text-neutral-400" />
+              <span className="hidden xl:inline text-neutral-500 dark:text-neutral-400">Tersimpan</span>
             </>
           ) : (
             <>
               <SaveIcon size={15} />
-              <span className="hidden sm:inline">Simpan</span>
+              <span className="hidden xl:inline">Simpan</span>
+              {saveState === 'dirty' && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-label="ada perubahan belum disimpan" />}
             </>
           )}
         </button>
+
+        <WorkspaceSettingsMenu />
 
         {/* Theme Toggle Button */}
         <button
           type="button"
           onClick={toggleTheme}
-          className="w-5 h-5 sm:w-8 sm:h-8   rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 flex items-center justify-center text-neutral-700 dark:text-neutral-300 transition-colors"
+          className="shrink-0 w-8 h-8 rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 flex items-center justify-center text-neutral-700 dark:text-neutral-300 transition-colors"
           title={theme === 'dark' ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Gelap'}
         >
           {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
@@ -321,15 +370,16 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         {/* Close Button from Figma: black pill rounded-[20px] with Sparkle */}
         <button
           onClick={onToggleChat}
-          className={`h-5 sm:h-8 px-3 sm:px-5 rounded-[20px] text-xs sm:text-sm font-sm flex items-center space-x-1.5 sm:space-x-2 transition-all ${
+          className={`shrink-0 h-8 px-2.5 xl:px-4 rounded-[20px] text-sm font-sm flex items-center gap-1.5 transition-all ${
             isChatOpen
               ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 shadow-xs'
               : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-neutral-700'
           }`}
-          title="Toggle Panel Flowles AI"
+          title={isChatOpen ? 'Sembunyikan panel Flowles AI' : 'Tampilkan panel Flowles AI'}
+          aria-pressed={isChatOpen}
         >
-          <Sparkles size={15} />
-          <span>{isChatOpen ? 'Tutup' : 'Flowles AI'}</span>
+          {isChatOpen ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}
+          <span className="hidden xl:inline">Flowles AI</span>
         </button>
 
         {/* User Profile Avatar with Role & Menu */}

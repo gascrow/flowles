@@ -1,4 +1,5 @@
 import type { SOPProcessExtraction } from '@/lib/types/process';
+import type { StoredChatMessage } from '@/lib/chat/history';
 
 /** Diagram row as the Flowles backend returns it (snake_case). */
 export interface DiagramRow {
@@ -22,6 +23,7 @@ export interface DiagramDetail extends DiagramRow {
   content?: string | null;
   xml?: string | null;
   process?: SOPProcessExtraction | null;
+  chat?: StoredChatMessage[] | null;
 }
 
 /** Fields the dashboard/editor may write. `null` clears a field on the server. */
@@ -34,6 +36,7 @@ export interface DiagramFields {
   content?: string | null;
   xml?: string | null;
   process?: SOPProcessExtraction | null;
+  chat?: StoredChatMessage[] | null;
   status?: DiagramRow['status'];
   category?: string | null;
   elementsCount?: number;
@@ -53,6 +56,7 @@ const FIELD_MAP: Record<string, string> = {
   content: 'content',
   xml: 'xml',
   process: 'process',
+  chat: 'chat',
   status: 'status',
   category: 'category',
   elementsCount: 'elements_count',
@@ -110,6 +114,7 @@ export async function copyDiagram(srcId: string, overrides: DiagramFields & { id
     content: src.content,
     xml: src.xml,
     process: src.process,
+    chat: src.chat,
     status: src.status,
     category: src.category,
     elementsCount: src.elements_count,

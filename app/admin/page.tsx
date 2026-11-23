@@ -4,17 +4,17 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Users,
+  ArrowRight,
   Shield,
   UserCheck,
   Cpu,
-  ArrowRight,
   CheckCircle2,
   RefreshCw,
   Wrench,
-  Settings as SettingsIcon,
   Clock,
 } from 'lucide-react';
 import { AdminTopbar } from '@/components/admin/AdminTopbar';
+import { loadCurrentUser } from '@/lib/auth/clientSession';
 import { StatCard } from '@/components/admin/StatCard';
 
 interface DashboardStats {
@@ -32,6 +32,7 @@ export default function AdminDashboardPage() {
   const [pendingUsers, setPendingUsers] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [adminName, setAdminName] = useState('');
 
   const fetchDashboardData = async () => {
     try {
@@ -56,6 +57,7 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     fetchDashboardData();
+    loadCurrentUser().then((u) => u?.name && setAdminName(u.name.split(' ')[0]));
   }, []);
 
   const handleApproveUser = async (userId: string) => {
@@ -81,11 +83,11 @@ export default function AdminDashboardPage() {
       <AdminTopbar currentPage="Admin" />
 
       <main className="flex-1 overflow-y-auto p-5 sm:p-8 lg:p-10 space-y-6 sm:space-y-8">
-        {/* Figma Heading: Hello, Admin */}
+        {/* Greeting with the signed-in admin's name */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl sm:text-4xl font-normal text-neutral-900 dark:text-white tracking-tight">
-              Hello, <span className="font-bold italic">Admin</span>
+              Halo, <span className="font-bold italic">{adminName || 'Admin'}</span>
             </h1>
             <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
               Pusat kendali Flowles. Kelola akses pengguna dan konfigurasi model AI.
@@ -137,10 +139,10 @@ export default function AdminDashboardPage() {
           />
           <StatCard
             title="Status AI Model"
-            value={stats?.aiConfigured ? 'Ready' : 'Not Set'}
+            value={stats?.aiConfigured ? 'Siap' : 'Belum diatur'}
             subtitle={stats?.aiModelId ? `Model: ${stats.aiModelId}` : 'Konfigurasikan di Settings'}
             icon={Cpu}
-            badge={stats?.aiConfigured ? 'Terkoneksi' : 'Belum Konfig'}
+            badge={stats?.aiConfigured ? 'Terkonfigurasi' : 'Belum Konfig'}
             badgeColor={stats?.aiConfigured ? 'emerald' : 'amber'}
           />
         </div>
@@ -201,48 +203,6 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* Quick Management Shortcuts */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
-          {/* Card: User Management Shortcut */}
-          <div className="rounded-[24px] border border-neutral-200 dark:border-neutral-800 p-6 sm:p-7 bg-white dark:bg-neutral-900 hover:border-neutral-300 dark:hover:border-neutral-700 transition-all shadow-xs flex flex-col justify-between">
-            <div>
-              <div className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-800 dark:text-neutral-200 mb-4">
-                <Users size={19} />
-              </div>
-              <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-1">Manajemen Pengguna</h3>
-              <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed mb-6">
-                Tambah pengguna baru, ubah peran (Admin / User), dan kelola status aktivasi akun pengguna.
-              </p>
-            </div>
-            <Link
-              href="/admin/users"
-              className="inline-flex items-center space-x-2 text-xs sm:text-sm font-semibold text-neutral-900 dark:text-white hover:underline"
-            >
-              <span>Buka User Management</span>
-              <ArrowRight size={15} />
-            </Link>
-          </div>
-
-          {/* Card: AI Settings Shortcut */}
-          <div className="rounded-[24px] border border-neutral-200 dark:border-neutral-800 p-6 sm:p-7 bg-white dark:bg-neutral-900 hover:border-neutral-300 dark:hover:border-neutral-700 transition-all shadow-xs flex flex-col justify-between">
-            <div>
-              <div className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-800 dark:text-neutral-200 mb-4">
-                <SettingsIcon size={19} />
-              </div>
-              <h3 className="text-lg font-semibold text-neutral-900 dark:text-white mb-1">Pengaturan Model AI</h3>
-              <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed mb-6">
-                Hubungkan API token backend dan pilih model bahasa (OpenAI, Ollama, Gemini) untuk generator BPMN.
-              </p>
-            </div>
-            <Link
-              href="/admin/settings"
-              className="inline-flex items-center space-x-2 text-xs sm:text-sm font-semibold text-neutral-900 dark:text-white hover:underline"
-            >
-              <span>Buka Pengaturan AI</span>
-              <ArrowRight size={15} />
-            </Link>
-          </div>
-        </div>
       </main>
     </div>
   );

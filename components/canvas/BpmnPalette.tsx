@@ -11,8 +11,6 @@ import {
   Undo2,
   Redo2,
   Diamond,
-  Database,
-  Sparkles,
 } from 'lucide-react';
 
 interface BpmnPaletteProps {
@@ -122,13 +120,6 @@ export const BpmnPalette: React.FC<BpmnPaletteProps> = ({
           <Circle size={16} strokeWidth={3} />
         </button>
 
-        <button
-          onClick={() => onAddElement('userTask')}
-          className={itemCls}
-          title="Tambah Data Store"
-        >
-          <Database size={15} strokeWidth={1.8} />
-        </button>
       </div>
 
       <div className="w-6 h-[1px] bg-neutral-200 dark:bg-neutral-800" />
@@ -163,13 +154,6 @@ export const BpmnPalette: React.FC<BpmnPaletteProps> = ({
           <Trash2 size={15} />
         </button>
 
-        <button
-          onClick={onTriggerAi}
-          className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-800 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-          title="Buka / Tutup Asisten AI"
-        >
-          <Sparkles size={15} className={isAiLoading ? 'animate-spin' : ''} />
-        </button>
       </div>
     </div>
   );

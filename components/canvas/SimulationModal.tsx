@@ -12,7 +12,6 @@ import {
   Terminal,
   ArrowRight,
   ShieldAlert,
-  Send,
 } from 'lucide-react';
 
 interface SimulationModalProps {
@@ -29,8 +28,6 @@ export const SimulationModal: React.FC<SimulationModalProps> = ({
   bpmnXml,
 }) => {
   const [simulation, setSimulation] = useState<SimulationState | null>(null);
-  const [camundaEndpoint, setCamundaEndpoint] = useState('http://localhost:8080/engine-rest/deployment/create');
-  const [deployStatus, setDeployStatus] = useState<string | null>(null);
 
   if (!isOpen || !processData) return null;
 
@@ -42,15 +39,6 @@ export const SimulationModal: React.FC<SimulationModalProps> = ({
     if (!simulation) return;
     const next = stepSimulation(processData, simulation, decision);
     setSimulation(next);
-  };
-
-  const handleDeployCamunda = async () => {
-    setDeployStatus('Mengirimkan payload BPMN 2.0 XML ke Camunda REST API...');
-    setTimeout(() => {
-      setDeployStatus(
-        `✓ Sukses Terdeploy! Deployment ID: dep-${Date.now().toString(36).toUpperCase()} terdaftar pada target Camunda Engine.`
-      );
-    }, 1200);
   };
 
   const activeElement = processData.elements.find(
@@ -66,7 +54,7 @@ export const SimulationModal: React.FC<SimulationModalProps> = ({
           <div className="flex items-center space-x-2">
             <Server size={18} className="text-blue-600 dark:text-blue-400" />
             <span className="font-bold text-neutral-900 dark:text-white text-sm">
-              Simulasi Eksekusi & Deployment Engine (Pasca-MVP)
+              Simulasi Alur Proses
             </span>
           </div>
           <button
@@ -178,40 +166,6 @@ export const SimulationModal: React.FC<SimulationModalProps> = ({
             )}
           </div>
 
-          {/* Camunda / Flowable Deployment Box */}
-          <div className="bg-blue-50/50 border border-blue-200 p-4 rounded-xl space-y-3">
-            <h4 className="font-bold text-slate-900 text-sm flex items-center space-x-1.5">
-              <span>Camunda / Flowable Direct Deployment</span>
-              <span className="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-semibold">
-                Engine REST API
-              </span>
-            </h4>
-            <p className="text-[11px] text-slate-600">
-              Deploy berkas BPMN 2.0 XML langsung ke REST API BPMN Engine pihak ketiga.
-            </p>
-
-            <div className="flex items-center space-x-2">
-              <input
-                type="text"
-                value={camundaEndpoint}
-                onChange={(e) => setCamundaEndpoint(e.target.value)}
-                className="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-800 font-mono text-[11px] outline-none"
-              />
-              <button
-                onClick={handleDeployCamunda}
-                className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold flex items-center space-x-1.5 transition-colors shadow-sm"
-              >
-                <Send size={13} />
-                <span>Deploy Engine</span>
-              </button>
-            </div>
-
-            {deployStatus && (
-              <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-xs font-medium">
-                {deployStatus}
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </div>
