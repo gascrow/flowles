@@ -7,6 +7,7 @@ import { ViewMode } from '@/lib/types/process';
 import { FlowlesLogo } from './FlowlesLogo';
 import {
   Download,
+  Eye,
   FileText,
   Play,
   ShieldCheck,
@@ -194,8 +195,8 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                       disabled={!hasDiagram}
                       className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2 disabled:opacity-40"
                     >
-                      <FileText size={14} className="text-blue-600 dark:text-blue-400" />
-                      <span>Dokumen SOP PermenPAN (PDF)</span>
+                      <FileText size={16} className="text-blue-600 dark:text-blue-400" />
+                      <span>Dokumen SOP</span>
                     </button>
                   )}
 
@@ -292,8 +293,8 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
             className="hidden md:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[20px] border border-neutral-300 dark:border-neutral-700 text-xs font-medium text-neutral-900 dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
             title="Buat dokumen SOP format PermenPAN-RB dan unduh sebagai PDF"
           >
-            <FileText size={14} />
-            <span>Dokumen SOP</span>
+            <Eye size={16} />
+            <span className='text-md'>Preview</span>
           </button>
         )}
 

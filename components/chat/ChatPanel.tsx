@@ -333,7 +333,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                 title="Unggah berkas SOP: PDF, DOCX, TXT, atau MD (atau seret berkas ke panel ini)"
               >
                 {isUploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-                <span>{isUploading ? 'Membaca berkas...' : 'Unggah SOP'}</span>
+                <span>{isUploading ? 'Membaca berkas...' : ''}</span>
                 {!isUploading && <span className="text-[10px] text-neutral-400 font-normal">PDF · DOCX · TXT</span>}
               </button>
               {/* Reference SOP from the Discover library: the AI follows its structure and job titles */}
@@ -356,7 +356,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     title="Pilih SOP referensi agar AI mengikuti struktur dan nama jabatan SOP sejenis"
                   >
                     <BookOpen size={13} />
-                    <span>Referensi</span>
                   </button>
                 )}
                 {refOpen && (
