@@ -5,6 +5,8 @@ import { X, Printer, ImagePlus, Trash2, FileText, Loader2, Sparkles, AlertTriang
 import type { SOPProcessExtraction } from '@/lib/types/process';
 import { buildSopRows, renderSopHtml, EMPTY_IDENTITY, SopIdentity, SopRow, SopTemplate } from '@/lib/sop/document';
 import { applyAutofill, checkSopDocument, AutofillResult } from '@/lib/sop/autofill';
+import { useSelectedReferences } from '@/lib/references/selection';
+import { modelLabel } from '@/lib/ai/models';
 
 interface SopDocumentModalProps {
   isOpen: boolean;
@@ -67,6 +69,7 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
 }) => {
   const [template, setTemplate] = useState<SopTemplate>(defaultTemplate);
   const [aiLoading, setAiLoading] = useState(false);
+  const { selected: selectedReferences } = useSelectedReferences();
   const [aiMessage, setAiMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [aiNotes, setAiNotes] = useState<string[]>([]);
   const [identity, setIdentity] = useState<SopIdentity>(EMPTY_IDENTITY);
@@ -161,7 +164,7 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
       const res = await fetch('/api/sop-document/autofill', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ narrative, rows, template }),
+        body: JSON.stringify({ narrative, rows, template, referenceIds: selectedReferences }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Isi otomatis gagal.');
@@ -171,12 +174,13 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
       setRows(applied.rows);
       const notes = [
         ...result.notes,
-        ...result.droppedReferences.map((r) => `Rujukan "${r}" diusulkan AI tetapi tidak disebut di naskah SOP, jadi tidak dimasukkan.`),
+        ...(result.libraryReferences || []).map((r) => `Dasar hukum "${r}" diambil dari Pustaka Referensi (judul dari dokumen yang Anda unggah).`),
+        ...result.droppedReferences.map((r) => `Rujukan "${r}" diusulkan AI tetapi tidak disebut di naskah SOP maupun Pustaka Referensi, jadi tidak dimasukkan.`),
       ];
       setAiNotes(notes);
       setAiMessage({
         ok: true,
-        text: `AI (${result.engine}) mengisi ${applied.filled} kolom yang masih kosong${notes.length ? ` dan memberi ${notes.length} catatan` : ''}. Periksa hasilnya sebelum diunduh.`,
+        text: `AI (${modelLabel(result.engine)}) mengisi ${applied.filled} kolom yang masih kosong${notes.length ? ` dan memberi ${notes.length} catatan` : ''}. Periksa hasilnya sebelum diunduh.`,
       });
       if (notes.length) setTab('periksa');
     } catch (err: any) {

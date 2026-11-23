@@ -164,7 +164,7 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Sparkles size={16} />
-                <h3 className="text-sm font-semibold">Generate an AI Diagram</h3>
+                <h3 className="text-sm font-semibold">Buat diagram dengan AI</h3>
               </div>
               <button type="button" onClick={() => setAiOpen(false)} className="text-neutral-400 hover:text-neutral-800 dark:hover:text-white">
                 <X size={16} />

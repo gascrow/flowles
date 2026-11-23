@@ -92,6 +92,21 @@ export interface ChatMessage {
   content: string;
   timestamp: string;
   processData?: SOPProcessExtraction;
+  /** Element/flow counts of a result message restored from chat history (no full process data). */
+  summary?: { elements: number; flows: number };
+  /** An action the assistant proposes; it runs only when the user confirms it in the chat. */
+  /**
+   * An action the assistant proposes; it runs only when the user confirms it in the chat. A refine with
+   * `sourceText` is already covered by the SOP (from the document panel): the SOP is not extended.
+   */
+  action?: { kind: 'generate'; sop: string } | { kind: 'refine'; instruction: string; sourceText?: string };
+  actionState?: 'pending' | 'done' | 'dismissed';
+  /** Files uploaded with this message (cards; the full text only lives in the current session). */
+  attachments?: import('../chat/attachments').ChatAttachment[];
+  /** Reference sections cited in this answer (checked against the sources given to the model). */
+  sources?: Array<{ id: string; title: string; locator: string; excerpt: string }>;
+  /** On user messages: the editor state just before this message, so the chat can be undone to here. */
+  checkpoint?: { process: SOPProcessExtraction | null; sop: string; title: string };
   status?: 'idle' | 'extracting' | 'converting' | 'success' | 'error';
 }
 

@@ -12,12 +12,13 @@ function extensionOf(name: string): string {
 }
 
 /** Text of a PDF with pdf-parse v2 (pdfjs-dist). Page footers like "-- 1 of 3 --" are removed. */
-async function extractPdfText(buffer: Buffer): Promise<string> {
+async function extractPdfText(buffer: Buffer): Promise<{ text: string; pages: number }> {
   const { PDFParse } = await import('pdf-parse');
   const parser = new PDFParse({ data: buffer });
   try {
     const res = await parser.getText();
-    return (res.text || '').replace(/^\s*--\s*\d+\s+of\s+\d+\s*--\s*$/gim, '').replace(/\n{3,}/g, '\n\n');
+    const text = (res.text || '').replace(/^\s*--\s*\d+\s+of\s+\d+\s*--\s*$/gim, '').replace(/\n{3,}/g, '\n\n');
+    return { text, pages: res.total || res.pages?.length || 0 };
   } finally {
     await parser.destroy().catch(() => undefined);
   }
@@ -54,12 +55,15 @@ export async function POST(req: NextRequest) {
     }
 
     let content = '';
+    let pages: number | undefined;
     const arrayBuf = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuf);
 
     if (ext === '.pdf') {
       try {
-        content = await extractPdfText(buffer);
+        const pdf = await extractPdfText(buffer);
+        content = pdf.text;
+        pages = pdf.pages || undefined;
       } catch (pdfErr: any) {
         const msg = String(pdfErr?.message || '');
         const friendly = /password/i.test(msg)
@@ -100,6 +104,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       id: randomUUID(),
       filename: file.name,
+      size: file.size,
+      ...(pages ? { pages } : {}),
       content,
     });
   } catch (err: unknown) {

@@ -2,6 +2,8 @@ import { readFlowlessConfig } from './flowlessConfig';
 import type { LlmCall, LlmMessage } from '../ai/repair';
 import { PROCESS_JSON_SCHEMA } from '../ai/schema';
 import { recordAiEvent } from './aiEvents';
+import type { LlmEvent } from '../ai/pipelineLog';
+import { orderModels } from '../ai/models';
 
 /** Local models on a laptop are slow; override with FLOWLESS_LLM_TIMEOUT_MS. */
 const LLM_TIMEOUT_MS = Number(process.env.FLOWLESS_LLM_TIMEOUT_MS) || 180000;
@@ -26,7 +28,16 @@ function errorOf(data: unknown): { code?: number; message?: string } | null {
  * Returns null when no model is set up. `usedModel()` tells which model answered last.
  */
 export async function createFlowlessLlm(
-  options: { schema?: Record<string, unknown>; schemaName?: string } = {}
+  options: {
+    schema?: Record<string, unknown>;
+    schemaName?: string;
+    /** Cancels the model calls (the user pressed Stop; the browser closed the request). */
+    signal?: AbortSignal;
+    /** Every attempt is reported here, for the process log. */
+    onEvent?: (e: LlmEvent) => void;
+    /** Model the user picked in the chat; used first only when it is one of the admin's models. */
+    preferredModel?: unknown;
+  } = {}
 ): Promise<{ call: LlmCall; modelId: string; usedModel: () => string } | null> {
   const schema = options.schema || (PROCESS_JSON_SCHEMA as unknown as Record<string, unknown>);
   const schemaName = options.schemaName || 'process';
@@ -34,8 +45,10 @@ export async function createFlowlessLlm(
   const { baseUrl, apiToken, modelId, fallbackModels: FALLBACK_MODELS } = await readFlowlessConfig();
   if (!baseUrl || !apiToken || !modelId) return null;
   const base = baseUrl.replace(/\/$/, '');
-  const models = [modelId, ...FALLBACK_MODELS.filter((m) => m !== modelId)];
-  let lastUsed = modelId;
+  const models = orderModels([modelId, ...FALLBACK_MODELS], options.preferredModel);
+  // The first model to try: the user's pick when allowed, else the admin's main model.
+  const firstModel = models[0];
+  let lastUsed = firstModel;
   // A model whose daily quota ran out is skipped for the rest of this process.
   const exhausted = (globalThis as any).__flowlesExhaustedModels as Map<string, number> | undefined;
   const exhaustedUntil: Map<string, number> = exhausted || new Map();
@@ -54,7 +67,7 @@ export async function createFlowlessLlm(
           ? { response_format: { type: 'json_schema', json_schema: { name: schemaName, schema } } }
           : {}),
       }),
-      signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+      signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(LLM_TIMEOUT_MS)]) : AbortSignal.timeout(LLM_TIMEOUT_MS),
     });
 
   const attempt = async (model: string, messages: LlmMessage[]): Promise<Attempt> => {
@@ -85,17 +98,30 @@ export async function createFlowlessLlm(
 
   const call: LlmCall = async (messages) => {
     let lastProblem = '';
+    const emit = options.onEvent || (() => undefined);
     for (const model of models) {
       if ((exhaustedUntil.get(model) || 0) > Date.now()) continue;
       for (let i = 0; i < 3; i++) {
+        if (options.signal?.aborted) {
+          emit({ kind: 'aborted', model });
+          return null;
+        }
+        const started = Date.now();
         const r = await attempt(model, messages);
+        if (options.signal?.aborted) {
+          emit({ kind: 'aborted', model });
+          return null;
+        }
         if (r.kind === 'ok') {
           lastUsed = model;
-          if (model !== modelId) {
-            recordAiEvent({ kind: 'fallback', model, detail: `Model utama ${modelId} tidak tersedia; dijawab oleh model cadangan.` });
+          if (model !== firstModel) {
+            recordAiEvent({ kind: 'fallback', model, detail: `Model ${firstModel} tidak tersedia; dijawab oleh model cadangan.` });
+            emit({ kind: 'fallback', model });
           }
+          emit({ kind: 'answer', model, ms: Date.now() - started });
           return r.content;
         }
+        emit({ kind: r.kind, model, detail: r.detail.slice(0, 120) });
         console.warn(`LLM ${model}: ${r.kind} (${r.detail})`);
         lastProblem = r.detail;
         if (r.kind === 'exhausted') {
@@ -110,9 +136,9 @@ export async function createFlowlessLlm(
         await new Promise((res) => setTimeout(res, (i + 1) * 3000)); // busy: short backoff, same model
       }
     }
-    recordAiEvent({ kind: 'unavailable', model: modelId, detail: lastProblem || 'Semua model sedang tidak tersedia.' });
+    recordAiEvent({ kind: 'unavailable', model: firstModel, detail: lastProblem || 'Semua model sedang tidak tersedia.' });
     return null;
   };
 
-  return { call, modelId, usedModel: () => lastUsed };
+  return { call, modelId: firstModel, usedModel: () => lastUsed };
 }

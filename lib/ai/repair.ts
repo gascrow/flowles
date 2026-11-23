@@ -56,12 +56,14 @@ export async function extractWithSelfRepair(
     maxRepairs?: number;
     orgType?: 'pemerintah' | 'perusahaan';
     reference?: { title: string; text: string };
-  } = {}
+    /** Relevant sections of the user's reference documents (prompt block). */
+    sources?: string;
+  } & RepairHooks = {}
 ): Promise<SelfRepairResult> {
-  const prompt = buildExtractionPrompt(narrative, options.orgType, options.reference);
+  const prompt = buildExtractionPrompt(narrative, options.orgType, options.reference, options.sources);
   const raw = await llm([{ role: 'user', content: prompt }]);
   const first = parseLlmProcessJsonDetailed(raw);
-  const rounds: RepairRound[] = [];
+  const rounds = trackedRounds(options.onRound);
 
   if (!first.process) {
     rounds.push({ round: 0, kind: 'extract', parseError: first.error, issues: [], score: null, accepted: false });
@@ -77,22 +79,41 @@ export async function extractWithSelfRepair(
         rounds.push({ round: 1, kind: 'repair', parseError: second.error, issues: [], score: null, accepted: false });
         return { process: null, rounds, issuesBefore: null, issuesAfter: null, scoreBefore: null, scoreAfter: null };
       }
-      return continueRepair({ ...second.process, sopNarrative: narrative }, narrative, llm, options.maxRepairs ?? 2, rounds, 1);
+      return continueRepair({ ...second.process, sopNarrative: narrative }, narrative, llm, options.maxRepairs ?? 2, rounds, 1, options);
     }
     return { process: null, rounds, issuesBefore: null, issuesAfter: null, scoreBefore: null, scoreAfter: null };
   }
 
-  return continueRepair({ ...first.process, sopNarrative: narrative }, narrative, llm, options.maxRepairs ?? 2, rounds, 0);
+  return continueRepair({ ...first.process, sopNarrative: narrative }, narrative, llm, options.maxRepairs ?? 2, rounds, 0, options);
 }
 
 /** Repair an existing process (e.g. after manual edits) with the same loop. */
 export async function repairProcess(
   process: SOPProcessExtraction,
   llm: LlmCall,
-  options: { maxRepairs?: number; narrative?: string } = {}
+  options: { maxRepairs?: number; narrative?: string } & RepairHooks = {}
 ): Promise<SelfRepairResult> {
   const narrative = options.narrative ?? process.sopNarrative;
-  return continueRepair({ ...process, sopNarrative: narrative }, narrative, llm, options.maxRepairs ?? 2, [], 0);
+  return continueRepair({ ...process, sopNarrative: narrative }, narrative, llm, options.maxRepairs ?? 2, trackedRounds(options.onRound), 0, options);
+}
+
+/** Progress callbacks for the process log (each round as it finishes, each repair request as it starts). */
+export interface RepairHooks {
+  onRound?: (round: RepairRound) => void;
+  onRepairStart?: (round: number, findings: number) => void;
+}
+
+/** A rounds list that reports every round the moment it is recorded. */
+function trackedRounds(onRound?: (round: RepairRound) => void): RepairRound[] {
+  const rounds: RepairRound[] = [];
+  if (!onRound) return rounds;
+  const push = rounds.push.bind(rounds);
+  rounds.push = (...items: RepairRound[]) => {
+    const n = push(...items);
+    items.forEach((r) => onRound(r));
+    return n;
+  };
+  return rounds;
 }
 
 async function continueRepair(
@@ -101,7 +122,8 @@ async function continueRepair(
   llm: LlmCall,
   maxRepairs: number,
   rounds: RepairRound[],
-  firstRound: number
+  firstRound: number,
+  hooks: RepairHooks = {}
 ): Promise<SelfRepairResult> {
   let best = start;
   let bestReport = analyzeProcess(best);
@@ -118,6 +140,7 @@ async function continueRepair(
     const todo = issuesForAi(bestReport);
     if (todo.length === 0) break;
 
+    hooks.onRepairStart?.(firstRound + i, todo.length);
     const answer = await llm([
       { role: 'user', content: buildRepairPrompt(narrative, JSON.stringify(stripForPrompt(best)), todo) },
     ]);

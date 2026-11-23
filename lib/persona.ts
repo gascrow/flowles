@@ -59,7 +59,7 @@ export const ORG_LABEL: Record<OrgType, string> = {
 export const STARTER_SOPS: Record<OrgType, Array<{ title: string; desc: string; prompt: string }>> = {
   pemerintah: [
     {
-      title: '🏛️ Penerbitan Izin Usaha',
+      title: 'Penerbitan Izin Usaha',
       desc: 'Alur perizinan dengan Pemohon, Petugas Loket, Kepala Seksi, Kepala Dinas',
       prompt: `SOP Penerbitan Izin Usaha Terpadu
 1. Pemohon mengajukan berkas permohonan izin ke loket pelayanan.
@@ -70,7 +70,7 @@ export const STARTER_SOPS: Record<OrgType, Array<{ title: string; desc: string; 
 6. Petugas Loket menyerahkan sertifikat izin usaha kepada Pemohon.`,
     },
     {
-      title: '📊 Matriks SOP AP (format tabel)',
+      title: 'Matriks SOP AP (format tabel)',
       desc: 'Tabel PermenPAN-RB dengan Kegiatan, Pelaksana, Waktu, dan Output',
       prompt: `SOP Pengurusan Dokumen Kependudukan
 | No | Kegiatan | Pelaksana | Waktu | Output |
@@ -81,7 +81,7 @@ export const STARTER_SOPS: Record<OrgType, Array<{ title: string; desc: string; 
 | 4 | Validasi & tanda tangan digital | Kepala Dinas | 1 hari | Dokumen Resmi Terbit |`,
     },
     {
-      title: '📣 Penanganan Pengaduan Masyarakat',
+      title: 'Penanganan Pengaduan Masyarakat',
       desc: 'Pengaduan lewat aplikasi, disposisi ke unit kerja, jawaban ke pelapor',
       prompt: `SOP Penanganan Pengaduan Masyarakat
 Masyarakat menyampaikan pengaduan melalui aplikasi. Admin Pengaduan menelaah pengaduan dalam 1 hari kerja.
@@ -93,7 +93,7 @@ Admin Pengaduan menyampaikan jawaban kepada pelapor melalui aplikasi.`,
   ],
   perusahaan: [
     {
-      title: '💼 Pengadaan Barang',
+      title: 'Pengadaan Barang',
       desc: 'Permintaan barang dengan persetujuan manajer dan direktur keuangan',
       prompt: `SOP Pengadaan Barang Operasional
 Staf mengisi formulir permintaan barang di sistem. Manajer Divisi meninjau permintaan.
@@ -103,7 +103,7 @@ Setelah disetujui, bagian Procurement membuat purchase order dan mengirimkannya 
 Gudang menerima barang dan mencatat penerimaan di sistem. Finance membayar tagihan vendor.`,
     },
     {
-      title: '💬 Cuti dari chat grup',
+      title: 'Cuti dari chat grup',
       desc: 'Prosedur yang hanya ada di grup WhatsApp tim',
       prompt: `[grup WA tim operasional]
 Admin: biar ga bingung ya, kalau mau cuti isi form di aplikasi HR dulu
@@ -113,7 +113,7 @@ Admin: setelah approve HR yang input ke sistem absensi, terus karyawannya dapet 
 Manajer: kalau 2 hari aku belum respon tolong diingetin ya`,
     },
     {
-      title: '👋 Onboarding Karyawan Baru',
+      title: 'Onboarding Karyawan Baru',
       desc: 'Kontrak, laptop & akun, meja kerja disiapkan bersamaan',
       prompt: `SOP Onboarding Karyawan Baru
 HRD mengirim surat penawaran kepada kandidat. Jika kandidat menolak, HRD menutup lowongan atau memilih kandidat cadangan.

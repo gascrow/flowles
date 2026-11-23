@@ -6,8 +6,16 @@
 export function buildExtractionPrompt(
   narrative: string,
   orgType?: 'pemerintah' | 'perusahaan',
-  reference?: { title: string; text: string }
+  reference?: { title: string; text: string },
+  /** Sections of the user's own reference documents (regulations, job lists) relevant to this SOP. */
+  sources?: string
 ): string {
+  const sourcesBlock = sources?.trim()
+    ? `\nDOKUMEN REFERENSI PENGGUNA (bagian yang relevan)
+Gunakan HANYA untuk melengkapi: nama jabatan resmi pelaksana, batas waktu, dan istilah yang tepat.
+JANGAN menambah langkah yang tidak ada di SOP. Bila SOP dan referensi berbeda, ikuti SOP dan tanyakan lewat "questions".
+${sources.slice(0, 6000)}\n`
+    : '';
   const referenceBlock = reference
     ? `\nSOP REFERENSI (contoh SOP sejenis: "${reference.title}")
 Gunakan sebagai acuan GAYA saja: cara memecah langkah, pola keputusan, penamaan, dan nama jabatan/peran.
@@ -23,7 +31,7 @@ ${reference.text.slice(0, 4000)}
       : orgType === 'perusahaan'
         ? `\nKONTEKS: SOP perusahaan/organisasi. Gunakan peran atau divisi sebagai actor (misalnya Staf, Manajer Divisi, Finance, HRD, Procurement, Sistem).\n`
         : '';
-  return `Anda adalah Business Process Analyst ahli BPMN 2.0 (ISO/IEC 19510).${context}${referenceBlock}
+  return `Anda adalah Business Process Analyst ahli BPMN 2.0 (ISO/IEC 19510).${context}${referenceBlock}${sourcesBlock}
 Ubah SOP berikut menjadi JSON proses BPMN 2.0 yang benar dan dapat dieksekusi oleh BPMS.
 Kembalikan HANYA JSON murni, tanpa markdown dan tanpa penjelasan.
 

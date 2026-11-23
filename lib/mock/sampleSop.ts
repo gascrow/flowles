@@ -1,3 +1,5 @@
+import type { PipelineEvent } from '../ai/pipelineLog';
+import { readPipeline } from '../api/ndjson';
 import { SOPProcessExtraction } from '../types/process';
 import { parseDynamicSopNarrative } from '../ai/dynamicParser';
 
@@ -24,19 +26,29 @@ export interface GenerationQualityInfo {
 export async function parseSopNarrativeToProcess(
   text: string,
   orgType?: 'pemerintah' | 'perusahaan' | null,
-  referenceId?: string | null
-): Promise<{ processData: SOPProcessExtraction; engine: string } & GenerationQualityInfo> {
+  referenceId?: string | null,
+  options: { signal?: AbortSignal; referenceIds?: string[]; model?: string; onLog?: (event: PipelineEvent) => void } = {}
+): Promise<{ processData: SOPProcessExtraction; engine: string; log?: PipelineEvent[] } & GenerationQualityInfo> {
   try {
     // Attempt to invoke Next.js API route
     if (typeof window !== 'undefined') {
       const res = await fetch('/api/generate-bpmn', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ narrative: text, orgType: orgType || undefined, referenceId: referenceId || undefined }),
+        body: JSON.stringify({
+          narrative: text,
+          orgType: orgType || undefined,
+          referenceId: referenceId || undefined,
+          referenceIds: options.referenceIds?.length ? options.referenceIds : undefined,
+          model: options.model || undefined,
+          // Stream the process log so each step shows up while it runs.
+          stream: true,
+        }),
+        signal: options.signal,
       });
 
-      if (res.ok) {
-        const json = await res.json();
+      const { ok, body: json } = await readPipeline(res, options.onLog);
+      if (ok) {
         if (json.processData) {
           return {
             processData: json.processData,
@@ -44,13 +56,17 @@ export async function parseSopNarrativeToProcess(
             selfRepair: json.selfRepair,
             quality: json.quality,
             reference: json.reference,
+            log: Array.isArray(json.log) ? json.log : undefined,
           };
         }
       }
     }
   } catch (e) {
+    // Stopped by the user: do not fall back to the local parser.
+    if (options.signal?.aborted || (e as Error)?.name === 'AbortError') throw e;
     console.warn('API route call fallback to client dynamic parser:', e);
   }
+  if (options.signal?.aborted) throw new DOMException('Dihentikan oleh pengguna.', 'AbortError');
 
   // Pure dynamic client parser (no hardcoded templates)
   const processData = parseDynamicSopNarrative(text);

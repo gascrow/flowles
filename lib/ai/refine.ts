@@ -16,24 +16,63 @@ export function clarificationLine(question: string, answer: string): string {
   return `Klarifikasi: ${question.trim()} Jawaban: ${answer.trim()}`;
 }
 
+/** The line added to the SOP for a change the user asked for in the chat. */
+export function changeLine(instruction: string): string {
+  return `Perubahan: ${instruction.trim()}`;
+}
+
 /**
  * Apply the process owner's answer to a clarification question: the answer is added to the SOP,
  * the LLM updates the diagram, and one self-repair round cleans up anything the change broke.
  */
-export async function refineWithAnswer(
+export function refineWithAnswer(
   process: SOPProcessExtraction,
   question: ClarificationQuestion,
   answer: string,
   llm: LlmCall,
   narrative = process.sopNarrative || ''
 ): Promise<RefineResult> {
-  const line = clarificationLine(question.question, answer);
-  const updatedNarrative = `${narrative.trimEnd()}\n${line}`;
+  return applyRefinement(process, llm, narrative, {
+    question: question.question,
+    answer,
+    line: clarificationLine(question.question, answer),
+    answeredId: question.id,
+  });
+}
+
+/** Apply a change the user asked for in the chat and confirmed ("tambahkan persetujuan manajer..."). */
+export function refineWithInstruction(
+  process: SOPProcessExtraction,
+  instruction: string,
+  llm: LlmCall,
+  narrative = process.sopNarrative || '',
+  /**
+   * For a change that is already covered by the SOP text (adding an SOP sentence that is not modeled,
+   * removing an AI assumption): no "Perubahan" line is added, and new elements quote `sourceText`.
+   */
+  options: { sourceText?: string } = {}
+): Promise<RefineResult> {
+  const keepSop = options.sourceText !== undefined;
+  return applyRefinement(process, llm, narrative, {
+    question: 'Perubahan apa yang diminta pemilik proses pada diagram?',
+    answer: instruction,
+    line: keepSop ? options.sourceText || '' : changeLine(instruction),
+    keepSop,
+  });
+}
+
+async function applyRefinement(
+  process: SOPProcessExtraction,
+  llm: LlmCall,
+  narrative: string,
+  change: { question: string; answer: string; line: string; answeredId?: string; keepSop?: boolean }
+): Promise<RefineResult> {
+  const updatedNarrative = change.keepSop ? narrative : `${narrative.trimEnd()}\n${change.line}`;
 
   const raw = await llm([
     {
       role: 'user',
-      content: buildRefinePrompt(updatedNarrative, JSON.stringify(stripForPrompt(process)), question.question, answer, line),
+      content: buildRefinePrompt(updatedNarrative, JSON.stringify(stripForPrompt(process)), change.question, change.answer, change.line),
     },
   ]);
   if (raw === null) return { process: null, narrative, error: 'Model AI tidak dapat dihubungi.' };
@@ -46,8 +85,10 @@ export async function refineWithAnswer(
   });
   const result = repaired.process!;
 
-  // Mark this question answered, keep the other open ones, add genuinely new questions.
-  const previous = (process.clarifications || []).map((c) => (c.id === question.id ? { ...c, answer: answer.trim() } : c));
+  // Mark the answered question (if any), keep the other open ones, add genuinely new questions.
+  const previous = (process.clarifications || []).map((c) =>
+    change.answeredId && c.id === change.answeredId ? { ...c, answer: change.answer.trim() } : c
+  );
   const known = new Set(previous.map((c) => c.question.toLowerCase()));
   const fresh = (parsed.process.clarifications || [])
     .filter((c) => !known.has(c.question.toLowerCase()))

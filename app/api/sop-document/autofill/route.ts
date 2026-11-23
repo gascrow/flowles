@@ -3,6 +3,8 @@ import { requireUser } from '@/lib/auth/session';
 import { createFlowlessLlm } from '@/lib/server/llm';
 import { AUTOFILL_SCHEMA, buildAutofillPrompt, parseAutofill } from '@/lib/sop/autofill';
 import type { SopRow, SopTemplate } from '@/lib/sop/document';
+import { loadReferenceDocs } from '@/lib/server/references';
+import { relevantLegalBasis } from '@/lib/references/legal';
 
 export const maxDuration = 300;
 
@@ -12,7 +14,7 @@ export async function POST(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
 
   try {
-    const { narrative, rows, template } = await req.json();
+    const { narrative, rows, template, referenceIds } = await req.json();
     if (typeof narrative !== 'string' || !narrative.trim()) {
       return NextResponse.json({ error: 'Naskah SOP kosong; isi panel Docs terlebih dahulu.' }, { status: 400 });
     }
@@ -35,8 +37,12 @@ export async function POST(req: NextRequest) {
     const llm = await createFlowlessLlm({ schema: AUTOFILL_SCHEMA as unknown as Record<string, unknown>, schemaName: 'sop_document' });
     if (!llm) return NextResponse.json({ error: 'Model AI belum dikonfigurasi oleh admin.' }, { status: 503 });
 
-    const raw = await llm.call([{ role: 'user', content: buildAutofillPrompt(narrative.slice(0, 20000), safeRows, tpl) }]);
-    const result = parseAutofill(raw, safeRows, narrative);
+    // Legal basis from the reference documents chosen in the chat (only those relevant to this SOP).
+    const docs = await loadReferenceDocs(referenceIds, auth.token);
+    const library = relevantLegalBasis(narrative, docs).map((b) => b.title);
+
+    const raw = await llm.call([{ role: 'user', content: buildAutofillPrompt(narrative.slice(0, 20000), safeRows, tpl, library) }]);
+    const result = parseAutofill(raw, safeRows, narrative, library);
     if (!result) return NextResponse.json({ error: 'AI tidak memberi jawaban yang dapat dipakai. Coba lagi.' }, { status: 502 });
     return NextResponse.json({ success: true, engine: llm.usedModel(), ...result });
   } catch (err: any) {

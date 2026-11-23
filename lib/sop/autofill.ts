@@ -42,7 +42,7 @@ export const AUTOFILL_SCHEMA = {
   required: ['langkah'],
 } as const;
 
-export function buildAutofillPrompt(narrative: string, rows: SopRow[], template: SopTemplate): string {
+export function buildAutofillPrompt(narrative: string, rows: SopRow[], template: SopTemplate, library: string[] = []): string {
   const steps = rows
     .map((r) => `${r.no}. [${r.kind}] ${r.kegiatan} (pelaksana: ${r.pelaksana || '-'}${r.waktu ? `, waktu: ${r.waktu}` : ''})`)
     .join('\n');
@@ -54,7 +54,8 @@ export function buildAutofillPrompt(narrative: string, rows: SopRow[], template:
 
 ATURAN PENTING
 - Gunakan HANYA informasi yang ada atau tersirat jelas di naskah SOP. Jangan mengarang.
-- "dasarHukum": HANYA peraturan yang DISEBUT di naskah SOP (salin persis judul dan nomornya). Bila tidak ada, [].
+- "dasarHukum": HANYA peraturan yang DISEBUT di naskah SOP atau ada di daftar PERATURAN DARI PUSTAKA REFERENSI
+  (salin persis judul dan nomornya). Bila tidak ada, [].
 - Untuk setiap langkah di daftar, isi "kelengkapan" (dokumen/syarat yang dibutuhkan), "waktu" (batas waktu,
   ambil dari naskah bila disebut, misalnya "30 menit"; kosongkan bila tidak disebut), dan "output" (hasil langkah).
 - "kualifikasiPelaksana": kompetensi singkat per pelaksana. "peralatan": alat/aplikasi yang disebut atau jelas dibutuhkan.
@@ -65,7 +66,7 @@ ATURAN PENTING
 
 DAFTAR LANGKAH (dari diagram)
 ${steps}
-
+${library.length ? `\nPERATURAN DARI PUSTAKA REFERENSI (diunggah pengguna, isinya relevan dengan SOP ini)\n${library.map((t) => `- ${t}`).join('\n')}\n` : ''}
 NASKAH SOP
 """
 ${narrative}
@@ -78,6 +79,8 @@ export interface AutofillResult {
   notes: string[];
   /** Legal references the model proposed that do not appear in the SOP (dropped). */
   droppedReferences: string[];
+  /** Legal basis taken from the user's reference library (title read from the uploaded regulation). */
+  libraryReferences?: string[];
 }
 
 const words = (s: string) =>
@@ -103,7 +106,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const list = (v: unknown) =>
   Array.isArray(v) ? v.map(str).filter(Boolean).join('\n') : str(v);
 
-export function parseAutofill(raw: string | null, rows: SopRow[], narrative: string): AutofillResult | null {
+export function parseAutofill(raw: string | null, rows: SopRow[], narrative: string, library: string[] = []): AutofillResult | null {
   if (!raw) return null;
   let data: any;
   try {
@@ -114,8 +117,22 @@ export function parseAutofill(raw: string | null, rows: SopRow[], narrative: str
   if (!data || typeof data !== 'object') return null;
 
   const proposed: string[] = Array.isArray(data.dasarHukum) ? data.dasarHukum.map(str).filter(Boolean) : [];
-  const kept = proposed.filter((r) => referenceInText(r, narrative));
-  const dropped = proposed.filter((r) => !kept.includes(r));
+  // A reference is allowed when the SOP mentions it or it is one of the user's library regulations.
+  const allowedText = [narrative, ...library].join('\n');
+  const numbersOf = (r: string) => (r.match(/\d+/g) || []).join('/');
+  const libraryNumbers = new Set(library.map(numbersOf));
+  const kept = proposed.filter((r) => referenceInText(r, allowedText));
+  // A short form of a library regulation ("Perda No. 7 Tahun 2024") is covered by the full title.
+  const dropped = proposed.filter((r) => !kept.includes(r) && !libraryNumbers.has(numbersOf(r)));
+  // Library regulations are added even if the model left them out; the same regulation (same numbers)
+  // is not listed twice.
+  const fromLibrary: string[] = [];
+  for (const title of library) {
+    const same = kept.findIndex((k) => numbersOf(k) === numbersOf(title));
+    if (same >= 0) kept[same] = title;
+    else kept.push(title);
+    fromLibrary.push(title);
+  }
 
   const identity: Partial<SopIdentity> = {
     namaSop: str(data.namaSop),
@@ -137,7 +154,7 @@ export function parseAutofill(raw: string | null, rows: SopRow[], narrative: str
     .map((l: any) => ({ no: Number(l.no), kelengkapan: str(l.kelengkapan), waktu: str(l.waktu), output: str(l.output) }));
 
   const notes = (Array.isArray(data.catatan) ? data.catatan : []).map(str).filter(Boolean).slice(0, 5);
-  return { identity, rows: rowPatches, notes, droppedReferences: dropped };
+  return { identity, rows: rowPatches, notes, droppedReferences: dropped, libraryReferences: fromLibrary };
 }
 
 /** Fill only empty fields, so the user's own edits are never overwritten. Returns what was filled. */
@@ -198,7 +215,7 @@ export function checkSopDocument(
   if (template === 'permenpan' && !identity.dasarHukum.trim()) {
     checks.push({
       severity: 'info',
-      message: 'Dasar hukum kosong. AI hanya mengisinya dari peraturan yang disebut di naskah SOP, jadi tambahkan secara manual.',
+      message: 'Dasar hukum kosong. AI hanya mengisinya dari peraturan yang disebut di naskah SOP atau dari Pustaka Referensi yang dipilih di chat. Pilih peraturannya di Pustaka Referensi atau tambahkan secara manual.',
     });
   }
   if (template === 'global' && (!identity.tujuan.trim() || !identity.ruangLingkup.trim())) {
