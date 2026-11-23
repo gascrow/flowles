@@ -6,17 +6,12 @@
  */
 // bpmn-moddle is ESM-only and its types are not visible to the `node` module resolution used by the
 // test build; bpmnlint ships CommonJS without declarations. Both are loaded with `require`.
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const bpmnModdleModule = require('bpmn-moddle');
 const BpmnModdle = bpmnModdleModule.BpmnModdle || bpmnModdleModule.default || bpmnModdleModule;
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const camundaDescriptor = require('camunda-bpmn-moddle/resources/camunda.json');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { Linter } = require('bpmnlint');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const StaticResolver = require('bpmnlint/lib/resolver/static-resolver');
 
-/* eslint-disable @typescript-eslint/no-var-requires */
 const RULES: Record<string, unknown> = {
   'ad-hoc-sub-process': require('bpmnlint/rules/ad-hoc-sub-process'),
   'conditional-flows': require('bpmnlint/rules/conditional-flows'),
@@ -46,9 +41,7 @@ const RULES: Record<string, unknown> = {
   'superfluous-label': require('bpmnlint/rules/superfluous-label'),
   'superfluous-termination': require('bpmnlint/rules/superfluous-termination'),
 };
-/* eslint-enable @typescript-eslint/no-var-requires */
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const RECOMMENDED: { rules: Record<string, string> } = require('bpmnlint/config/recommended');
 
 export interface BpmnLintIssue {
