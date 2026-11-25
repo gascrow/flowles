@@ -1,5 +1,6 @@
 import type { ChatMessage, SOPProcessExtraction } from '../types/process';
 import { attachmentCard, cardsFromStored, type ChatAttachment } from './attachments';
+import { sanitizeDiff } from '../bpmn/diff';
 
 /**
  * Chat history is saved with its diagram (`diagram.chat` on the backend). Stored messages are kept
@@ -18,6 +19,7 @@ export interface StoredChatMessage {
   attachments?: ChatAttachment[];
   sources?: ChatMessage['sources'];
   checkpoint?: ChatMessage['checkpoint'];
+  diff?: ChatMessage['diff'];
 }
 
 /** The backend accepts at most 500 messages per diagram; older ones are dropped first. */
@@ -45,6 +47,7 @@ export function toStoredChat(messages: ChatMessage[]): StoredChatMessage[] {
       if (m.attachments?.length) out.attachments = m.attachments.map(attachmentCard);
       if (m.sources?.length) out.sources = m.sources.map((s) => ({ ...s, excerpt: s.excerpt.slice(0, 500) }));
       if (m.checkpoint && keepCheckpoint.has(m.id)) out.checkpoint = m.checkpoint;
+      if (m.diff) out.diff = m.diff;
       if (m.action) {
         out.action = m.action;
         out.actionState = m.actionState || 'pending';
@@ -96,6 +99,8 @@ export function fromStoredChat(raw: unknown): ChatMessage[] {
       const validProcess = p === null || (p && Array.isArray(p.elements) && Array.isArray(p.flows));
       if (validProcess) msg.checkpoint = { process: p as unknown as SOPProcessExtraction | null, sop: cp.sop, title: cp.title };
     }
+    const diff = msg.sender === 'assistant' ? sanitizeDiff(m.diff) : null;
+    if (diff) msg.diff = diff;
     const cards = cardsFromStored(m.attachments);
     if (cards.length) msg.attachments = cards;
     out.push(msg);

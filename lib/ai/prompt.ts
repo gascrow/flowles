@@ -157,7 +157,9 @@ JAWABAN PEMILIK PROSES: ${answer}
 ATURAN
 - Kembalikan JSON LENGKAP dengan skema yang sama, HANYA JSON murni.
 - Ubah hanya bagian yang terkait jawaban. Pertahankan id elemen dan flow lain.
-- Elemen baru atau elemen yang berubah karena jawaban ini memakai "sourceText": "${clarificationLine.replace(/"/g, "'")}".
+- Elemen BARU karena jawaban ini memakai "sourceText": "${clarificationLine.replace(/"/g, "'")}".
+- Elemen yang sudah ada dan hanya diubah (nama, pelaksana, kondisi, batas waktu) TETAP memakai "sourceText" lamanya,
+  supaya kalimat SOP asalnya tetap terlacak.
 - Ikuti aturan BPMN dan penamaan bpmn.id (task = kata kerja + objek, gateway = pertanyaan diakhiri "?",
   tepat satu cabang default per exclusiveGateway).
 - "questions": [] kecuali jawaban ini memunculkan hal baru yang benar-benar belum jelas.

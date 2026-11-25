@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Printer, ImagePlus, Trash2, FileText, Loader2, Sparkles, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
+import { X, Printer, ImagePlus, Trash2, FileText, AlertTriangle, Info, CheckCircle2, Check, ChevronLeft, ChevronRight, PenLine, MessageSquareText } from 'lucide-react';
+import { documentProgress, filledKeys } from '@/lib/sop/progress';
+import { ProgressGlide, ShimmerText, useElapsed } from '@/components/ui/AiWorking';
 import type { SOPProcessExtraction } from '@/lib/types/process';
 import { buildSopRows, renderSopHtml, EMPTY_IDENTITY, SopIdentity, SopRow, SopTemplate } from '@/lib/sop/document';
 import { applyAutofill, checkSopDocument, AutofillResult } from '@/lib/sop/autofill';
@@ -72,6 +74,9 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
   const { selected: selectedReferences } = useSelectedReferences();
   const [aiMessage, setAiMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [aiNotes, setAiNotes] = useState<string[]>([]);
+  /** Fields the autofill wrote (shown with a small mark until the user edits them). */
+  const [autoKeys, setAutoKeys] = useState<Set<string>>(new Set());
+  const elapsed = useElapsed(aiLoading);
   const [identity, setIdentity] = useState<SopIdentity>(EMPTY_IDENTITY);
   const [rows, setRows] = useState<SopRow[]>([]);
   const [svg, setSvg] = useState<string | undefined>();
@@ -108,6 +113,7 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
     setTemplate(defaultTemplate);
     setAiMessage(null);
     setAiNotes([]);
+    setAutoKeys(new Set());
     setLoadingSvg(true);
     getDiagramSvg()
       .then(setSvg)
@@ -125,6 +131,7 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
     () => (process ? checkSopDocument(identity, rows, process, narrative, template) : []),
     [identity, rows, process, narrative, template]
   );
+  const progress = useMemo(() => documentProgress(identity, rows, template), [identity, rows, template]);
   const previewHtml = useMemo(
     () => html.replace('</head>', `<style>@media screen { body { zoom: ${previewZoom.toFixed(3)}; padding: 12px 0; } }</style></head>`),
     [html, previewZoom]
@@ -132,11 +139,22 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
 
   if (!isOpen || !process) return null;
 
-  const set = (k: keyof SopIdentity) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+  const unmark = (key: string) =>
+    setAutoKeys((prev) => {
+      if (!prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+  const set = (k: keyof SopIdentity) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    unmark(k);
     setIdentity((prev) => ({ ...prev, [k]: e.target.value }));
+  };
 
-  const setRow = (i: number, k: keyof Pick<SopRow, 'kelengkapan' | 'waktu' | 'output' | 'keterangan'>, v: string) =>
+  const setRow = (i: number, k: keyof Pick<SopRow, 'kelengkapan' | 'waktu' | 'output' | 'keterangan'>, v: string) => {
+    unmark(`row:${rows[i]?.elementId}:${k}`);
     setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, [k]: v } : r)));
+  };
 
   const handleLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -170,6 +188,7 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
       if (!res.ok) throw new Error(json.error || 'Isi otomatis gagal.');
       const result = json as AutofillResult & { engine: string };
       const applied = applyAutofill(identity, rows, result);
+      setAutoKeys(new Set(filledKeys(identity, applied.identity, rows, applied.rows)));
       setIdentity(applied.identity);
       setRows(applied.rows);
       const notes = [
@@ -180,7 +199,7 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
       setAiNotes(notes);
       setAiMessage({
         ok: true,
-        text: `AI (${modelLabel(result.engine)}) mengisi ${applied.filled} kolom yang masih kosong${notes.length ? ` dan memberi ${notes.length} catatan` : ''}. Periksa hasilnya sebelum diunduh.`,
+        text: `${applied.filled} kolom kosong terisi dari naskah SOP${notes.length ? `, ${notes.length} catatan di langkah Periksa` : ''}. Kolom bertanda "otomatis" perlu Anda periksa. Model: ${modelLabel(result.engine)}.`,
       });
       if (notes.length) setTab('periksa');
     } catch (err: any) {
@@ -200,39 +219,62 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
   const input =
     'w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2.5 py-1.5 text-xs text-neutral-900 dark:text-neutral-100 outline-none focus:border-neutral-500';
   const label = 'block text-[11px] font-medium text-neutral-600 dark:text-neutral-300 mb-1';
+  const autoMark = (key: string) =>
+    autoKeys.has(key) ? <span className="ml-1.5 text-[10px] font-normal text-blue-600 dark:text-blue-400">otomatis</span> : null;
+  const autoRing = (key: string) => (autoKeys.has(key) ? ' border-blue-300 dark:border-blue-800 bg-blue-50/40 dark:bg-blue-950/20' : '');
   const field = (k: keyof SopIdentity, text: string, placeholder = '') => (
     <div>
-      <label className={label}>{text}</label>
-      <input className={input} value={(identity[k] as string) || ''} onChange={set(k)} placeholder={placeholder} />
+      <label className={label}>
+        {text}
+        {autoMark(k)}
+      </label>
+      <input className={input + autoRing(k)} value={(identity[k] as string) || ''} onChange={set(k)} placeholder={placeholder} />
     </div>
   );
   const area = (k: keyof SopIdentity, text: string, placeholder = '') => (
     <div>
-      <label className={label}>{text}</label>
-      <textarea className={`${input} min-h-[64px] resize-y`} value={(identity[k] as string) || ''} onChange={set(k)} placeholder={placeholder} />
+      <label className={label}>
+        {text}
+        {autoMark(k)}
+      </label>
+      <textarea className={`${input} min-h-[64px] resize-y${autoRing(k)}`} value={(identity[k] as string) || ''} onChange={set(k)} placeholder={placeholder} />
     </div>
   );
+
+  const TABS: Array<{ id: Tab; label: string }> = [
+    { id: 'identitas', label: 'Identitas' },
+    { id: 'langkah', label: 'Mutu baku' },
+    { id: 'pendukung', label: template === 'global' ? 'Isi dokumen' : 'Pendukung' },
+    { id: 'periksa', label: 'Periksa' },
+  ];
+  const tabIndex = TABS.findIndex((t) => t.id === tab);
+  const warnings = checks.filter((c) => c.severity === 'warning').length;
+  const stepState = (id: Tab): { done: boolean; text: string } => {
+    if (id === 'periksa') return { done: warnings === 0, text: warnings ? `${warnings} perlu dicek` : 'Siap' };
+    const st = progress.steps.find((x) => x.id === id)!;
+    return { done: st.total > 0 && st.filled === st.total, text: `${st.filled}/${st.total}` };
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-2xl w-full max-w-7xl h-[94vh] flex flex-col overflow-hidden">
-        {/* Header */}
+        {/* Header: what this is, which template, download */}
         <div className="px-4 sm:px-5 py-3 border-b border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <FileText size={18} className="text-blue-600 dark:text-blue-400 flex-shrink-0" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center shrink-0">
+              <FileText size={16} className="text-neutral-700 dark:text-neutral-200" />
+            </span>
             <div className="min-w-0">
-              <p className="font-bold text-sm text-neutral-900 dark:text-white truncate">Dokumen SOP</p>
-              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                Pilih template, isi otomatis dengan AI, periksa, lalu unduh sebagai PDF.
-              </p>
+              <p className="font-semibold text-sm text-neutral-900 dark:text-white truncate">Dokumen SOP</p>
+              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">{identity.namaSop || process.processName || 'Tanpa judul'}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <div className="hidden sm:flex rounded-lg border border-neutral-200 dark:border-neutral-700 p-0.5 text-[11px] font-medium" role="group" aria-label="Template dokumen">
+            <div className="hidden sm:flex rounded-lg bg-neutral-100 dark:bg-neutral-800 p-0.5 text-[11px] font-medium" role="group" aria-label="Template dokumen">
               {(
                 [
-                  ['permenpan', 'SOP AP (PermenPAN-RB)'],
-                  ['global', 'Format Umum (ISO 9001)'],
+                  ['permenpan', 'PermenPAN-RB'],
+                  ['global', 'Format umum (ISO 9001)'],
                 ] as Array<[SopTemplate, string]>
               ).map(([id, text]) => (
                 <button
@@ -240,24 +282,13 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
                   onClick={() => setTemplate(id)}
                   aria-pressed={template === id}
                   className={`px-2.5 py-1.5 rounded-md transition-colors ${
-                    template === id
-                      ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                      : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                    template === id ? 'bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white shadow-xs' : 'text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white'
                   }`}
                 >
                   {text}
                 </button>
               ))}
             </div>
-            <button
-              onClick={handleAutofill}
-              disabled={aiLoading || !narrative.trim()}
-              className="h-9 px-3 rounded-lg border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-semibold flex items-center gap-1.5 hover:bg-blue-50 dark:hover:bg-blue-950/40 disabled:opacity-50"
-              title={narrative.trim() ? 'AI mengisi kolom yang masih kosong dari naskah SOP' : 'Naskah SOP di panel Docs masih kosong'}
-            >
-              {aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-              <span>{aiLoading ? 'AI mengisi...' : 'Isi otomatis (AI)'}</span>
-            </button>
             <button
               onClick={handlePrint}
               className="h-9 px-3.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-semibold flex items-center gap-1.5 hover:bg-neutral-800 dark:hover:bg-neutral-100"
@@ -276,44 +307,77 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
           </div>
         </div>
 
+        {/* Progress: steps on a line, how complete the document is, and the fill-from-SOP action */}
+        <div className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-neutral-100 dark:border-neutral-800 space-y-2.5">
+          <div className="flex items-center gap-3">
+            <ol className="flex-1 flex items-center min-w-0" aria-label="Langkah penyusunan dokumen">
+              {TABS.map((t, i) => {
+                const st = stepState(t.id);
+                const active = t.id === tab;
+                return (
+                  <li key={t.id} className={`flex items-center min-w-0 ${i < TABS.length - 1 ? 'flex-1' : ''}`}>
+                    <button onClick={() => setTab(t.id)} aria-current={active ? 'step' : undefined} className="flex items-center gap-2 min-w-0 group">
+                      <span
+                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 transition-colors ${
+                          st.done
+                            ? 'bg-emerald-600 text-white'
+                            : active
+                              ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
+                              : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 group-hover:text-neutral-800 dark:group-hover:text-neutral-200'
+                        }`}
+                      >
+                        {st.done ? <Check size={13} strokeWidth={3} /> : i + 1}
+                      </span>
+                      <span className="hidden md:flex flex-col items-start min-w-0 leading-tight">
+                        <span className={`text-xs truncate ${active ? 'font-semibold text-neutral-900 dark:text-white' : 'text-neutral-600 dark:text-neutral-300'}`}>{t.label}</span>
+                        <span className={`text-[10px] tabular-nums ${t.id === 'periksa' && !st.done ? 'text-amber-600 dark:text-amber-400' : 'text-neutral-400'}`}>{st.text}</span>
+                      </span>
+                    </button>
+                    {i < TABS.length - 1 && (
+                      <span className={`flex-1 h-px mx-2 md:mx-3 min-w-[12px] ${stepState(t.id).done ? 'bg-emerald-500' : 'bg-neutral-200 dark:bg-neutral-700'}`} />
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+            <button
+              onClick={handleAutofill}
+              disabled={aiLoading || !narrative.trim()}
+              className={`h-8 px-3 rounded-lg border border-neutral-300 dark:border-neutral-600 text-neutral-800 dark:text-neutral-100 text-xs font-medium flex items-center gap-1.5 hover:bg-neutral-50 dark:hover:bg-neutral-800 shrink-0 ${aiLoading ? 'cursor-wait' : 'disabled:opacity-50'}`}
+              title={narrative.trim() ? 'Isi kolom yang masih kosong dari naskah SOP. Kolom yang sudah Anda isi tidak diubah.' : 'Naskah SOP di panel Docs masih kosong'}
+            >
+              <PenLine size={13} />
+              {aiLoading ? <ShimmerText>Mengisi dari naskah · {elapsed} dtk</ShimmerText> : <span>Isi otomatis</span>}
+            </button>
+          </div>
+          {aiLoading ? (
+            <ProgressGlide />
+          ) : (
+            <div className="flex items-center gap-2">
+              <div className="flex-1 h-[3px] rounded-full bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
+                <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-500 ease-out" style={{ width: `${progress.percent}%` }} />
+              </div>
+              <span className="text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400 shrink-0">Kelengkapan {progress.percent}%</span>
+            </div>
+          )}
+        </div>
+
         {aiMessage && (
           <div
-            className={`px-4 sm:px-5 py-2 text-[11px] border-b ${
+            className={`px-4 sm:px-5 py-2 text-[11px] border-b flex items-start gap-2 status-enter ${
               aiMessage.ok
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-100 border-emerald-100 dark:border-emerald-900'
+                ? 'bg-neutral-50 dark:bg-neutral-800/50 text-neutral-700 dark:text-neutral-200 border-neutral-100 dark:border-neutral-800'
                 : 'bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-100 border-rose-100 dark:border-rose-900'
             }`}
           >
-            {aiMessage.text}
+            {aiMessage.ok ? <CheckCircle2 size={13} className="text-emerald-600 mt-px shrink-0" /> : <AlertTriangle size={13} className="mt-px shrink-0" />}
+            <span>{aiMessage.text}</span>
           </div>
         )}
 
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
           {/* Editor */}
           <div className="lg:w-[400px] lg:flex-shrink-0 border-b lg:border-b-0 lg:border-r border-neutral-100 dark:border-neutral-800 flex flex-col min-h-0 max-h-[45vh] lg:max-h-none">
-            <div className="flex border-b border-neutral-100 dark:border-neutral-800 text-xs">
-              {(
-                [
-                  ['identitas', 'Identitas'],
-                  ['langkah', `Langkah (${rows.length})`],
-                  ['pendukung', template === 'global' ? 'Isi Dokumen' : 'Pendukung'],
-                  ['periksa', `Periksa (${checks.length + aiNotes.length})`],
-                ] as Array<[Tab, string]>
-              ).map(([id, text]) => (
-                <button
-                  key={id}
-                  onClick={() => setTab(id)}
-                  className={`flex-1 py-2.5 font-medium border-b-2 transition-colors ${
-                    tab === id
-                      ? 'border-neutral-900 dark:border-white text-neutral-900 dark:text-white'
-                      : 'border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
-                  }`}
-                >
-                  {text}
-                </button>
-              ))}
-            </div>
-
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {tab === 'identitas' && (
                 <>
@@ -381,11 +445,11 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
                         <span className="ml-1.5 font-normal text-neutral-500">· {r.pelaksana || '-'}</span>
                       </p>
                       <div className="grid grid-cols-3 gap-2">
-                        <input className={input} placeholder="Kelengkapan" value={r.kelengkapan} onChange={(e) => setRow(i, 'kelengkapan', e.target.value)} />
-                        <input className={input} placeholder="Waktu" value={r.waktu} onChange={(e) => setRow(i, 'waktu', e.target.value)} />
-                        <input className={input} placeholder="Output" value={r.output} onChange={(e) => setRow(i, 'output', e.target.value)} />
+                        <input className={input + autoRing(`row:${r.elementId}:kelengkapan`)} placeholder="Kelengkapan" value={r.kelengkapan} onChange={(e) => setRow(i, 'kelengkapan', e.target.value)} />
+                        <input className={input + autoRing(`row:${r.elementId}:waktu`)} placeholder="Waktu" value={r.waktu} onChange={(e) => setRow(i, 'waktu', e.target.value)} />
+                        <input className={input + autoRing(`row:${r.elementId}:output`)} placeholder="Output" value={r.output} onChange={(e) => setRow(i, 'output', e.target.value)} />
                       </div>
-                      <input className={input} placeholder="Keterangan" value={r.keterangan} onChange={(e) => setRow(i, 'keterangan', e.target.value)} />
+                      <input className={input + autoRing(`row:${r.elementId}:keterangan`)} placeholder="Keterangan" value={r.keterangan} onChange={(e) => setRow(i, 'keterangan', e.target.value)} />
                     </div>
                   ))}
                 </>
@@ -416,8 +480,8 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
               {tab === 'periksa' && (
                 <>
                   <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
-                    Pemeriksaan otomatis terhadap diagram dan naskah SOP. Catatan AI muncul setelah menekan
-                    &quot;Isi otomatis (AI)&quot;.
+                    Pemeriksaan silang dokumen terhadap diagram dan naskah SOP. Catatan dari pembacaan naskah muncul setelah
+                    menekan &quot;Isi otomatis&quot;.
                   </p>
                   {checks.length === 0 && aiNotes.length === 0 && (
                     <div className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 p-3 text-xs text-emerald-900 dark:text-emerald-100 flex items-center gap-2">
@@ -438,15 +502,43 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
                     </div>
                   ))}
                   {aiNotes.length > 0 && (
-                    <p className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-200 pt-1">Catatan AI</p>
+                    <p className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-200 pt-1">Catatan dari naskah SOP</p>
                   )}
                   {aiNotes.map((n, i) => (
-                    <div key={`n${i}`} className="rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30 p-2.5 text-xs text-blue-900 dark:text-blue-100 flex items-start gap-2">
-                      <Sparkles size={13} className="mt-0.5 flex-shrink-0" />
+                    <div key={`n${i}`} className="rounded-xl border border-neutral-200 dark:border-neutral-700 p-2.5 text-xs text-neutral-800 dark:text-neutral-100 flex items-start gap-2">
+                      <MessageSquareText size={13} className="mt-0.5 flex-shrink-0 text-neutral-500" />
                       <span className="leading-relaxed">{n}</span>
                     </div>
                   ))}
                 </>
+              )}
+            </div>
+            {/* Step navigation */}
+            <div className="border-t border-neutral-100 dark:border-neutral-800 px-4 py-2.5 flex items-center justify-between gap-2">
+              <button
+                onClick={() => setTab(TABS[Math.max(0, tabIndex - 1)].id)}
+                disabled={tabIndex === 0}
+                className="h-8 px-2.5 rounded-lg text-xs text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center gap-1 disabled:opacity-0"
+              >
+                <ChevronLeft size={14} /> Kembali
+              </button>
+              <span className="text-[10px] text-neutral-400 tabular-nums">
+                Langkah {tabIndex + 1} dari {TABS.length}
+              </span>
+              {tabIndex < TABS.length - 1 ? (
+                <button
+                  onClick={() => setTab(TABS[tabIndex + 1].id)}
+                  className="h-8 px-3 rounded-lg border border-neutral-300 dark:border-neutral-600 text-xs font-medium text-neutral-800 dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-800 flex items-center gap-1"
+                >
+                  Lanjut: {TABS[tabIndex + 1].label} <ChevronRight size={14} />
+                </button>
+              ) : (
+                <button
+                  onClick={handlePrint}
+                  className="h-8 px-3 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <Printer size={13} /> Unduh PDF
+                </button>
               )}
             </div>
           </div>
@@ -455,7 +547,7 @@ export const SopDocumentModal: React.FC<SopDocumentModalProps> = ({
           <div ref={previewRef} className="flex-1 min-h-0 bg-neutral-200 dark:bg-neutral-950 relative">
             {loadingSvg && (
               <div className="absolute top-2 right-3 z-10 text-[11px] text-neutral-600 dark:text-neutral-300 flex items-center gap-1">
-                <Loader2 size={12} className="animate-spin" /> Menyiapkan diagram...
+                <ShimmerText>Menyiapkan diagram</ShimmerText>
               </div>
             )}
             <iframe ref={iframeRef} title="Pratinjau dokumen SOP" srcDoc={previewHtml} className="w-full h-full border-0" />

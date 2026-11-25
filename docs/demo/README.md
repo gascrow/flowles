@@ -4,13 +4,13 @@
 
 ### H-1
 
-- [ ] `git pull` pada branch demo, lalu jalankan `npm install`, `npm test` (100 lulus), dan `npm run build`.
+- [ ] `git pull` pada branch demo, lalu jalankan `npm install`, `npm test` (120 lulus), dan `npm run build`.
 - [ ] Kuota model cukup:
   - [ ] Gemini paid tier, **atau** minimal 3 model di daftar utama + cadangan di **Admin → Koneksi AI**.
   - [ ] Tekan **Tes** pada setiap model. Semuanya harus menjawab.
 - [ ] Restart backend sekali setelah `git pull`, agar migrasi riwayat chat dan Pustaka Referensi berjalan.
 - [ ] Akun juri sudah dibuat dan disetujui (peran User), lalu login sekali dengan akun itu.
-- [ ] Di akun demo (peran User), unggah satu peraturan ke **Dashboard → Pustaka Referensi**, misalnya peraturan tata cara cuti atau perizinan yang sesuai dengan SOP demo. Peraturan harus punya kepala "PERATURAN … NOMOR … TAHUN … TENTANG …" agar judulnya terbaca sebagai dasar hukum.
+- [ ] Di akun demo (peran User), unggah satu peraturan ke **Dashboard → Pustaka Referensi**, misalnya peraturan tata cara cuti atau perizinan yang sesuai dengan SOP demo. Peraturan harus punya kepala "PERATURAN … NOMOR … TAHUN … TENTANG …" agar judulnya terbaca sebagai dasar hukum, dan sebaiknya menyebut batas waktu per jabatan ("Kepala Bagian memberikan persetujuan paling lama 2 (dua) hari kerja") agar kartu Persetujuan & SLA bisa mengusulkan SLA dari pasalnya.
 - [ ] Siapkan dua berkas SOP di desktop:
   - [ ] PDF SOP pemerintah (teks, bukan scan);
   - [ ] PDF atau DOCX SOP perusahaan.
@@ -23,7 +23,7 @@
 - [ ] Frontend aktif: `npm run start` (build produksi lebih cepat dan stabil daripada `npm run dev`).
 - [ ] Login dengan akun **User** (bukan admin), pilih persona **Instansi Pemerintah**, dan kosongkan workspace dari file uji coba.
 - [ ] Di chat, ketik `@` dan pilih peraturan demo dari Pustaka Referensi agar chipnya terpasang.
-- [ ] Di ⚙ Pengaturan workspace: **Tampilkan log proses**, **Buka log otomatis**, dan **Animasi penggambaran** aktif.
+- [ ] Di menu akun (foto profil) → Pengaturan workspace: **Tampilkan log proses**, **Buka log otomatis**, dan **Animasi penggambaran** aktif.
 - [ ] Buat satu diagram uji, lalu hapus. Ini memastikan model menjawab dan cache terisi.
 - [ ] Lonceng notifikasi admin tidak menunjukkan "kuota habis" atau "semua model gagal".
 - [ ] Atur zoom browser ke 100–110%, sembunyikan bookmark bar, matikan notifikasi OS, dan gunakan mode terang.
@@ -49,10 +49,10 @@ Rekam layar 1920×1080, suara jelas, tanpa musik keras. Total ±270 kata narasi 
 | **0:00–0:20** · Masalah | Tumpukan dokumen SOP (PDF tabel PermenPAN-RB), lalu contoh BPMN manual yang penuh galat | "Setiap instansi punya ratusan SOP dalam bentuk dokumen. Agar bisa dijalankan di AlurKerja, SOP itu harus digambar ulang menjadi BPMN oleh analis. Prosesnya bisa berjam-jam per SOP, dan hasilnya sering tidak bisa dijalankan engine." |
 | **0:20–0:35** · Solusi | Halaman landing Flowles, lalu User Tools | "Flowles mengubah naskah SOP berbahasa Indonesia menjadi BPMN 2.0 yang valid dan siap dijalankan di AlurKerja dalam hitungan detik, lengkap dengan dokumen SOP resminya." |
 | **0:35–1:05** · Unggah SOP pemerintah | Seret PDF SOP ke chat (kartu pratinjau), klik **Buat diagram**, log proses berjalan, diagram digambar dari start ke end | "Saya unggah SOP penerbitan izin usaha. Flowles tidak langsung memproses; saya konfirmasi dulu. Di bawah, log menunjukkan setiap langkah AI secara langsung: ekstraksi, pemeriksaan kualitas, perbaikan, dan bpmnlint. Hasilnya diagram swimlane per jabatan dengan timer SLA dari batas waktu di SOP." |
-| **1:05–1:30** · Kedalaman AI 1: perbaikan diri dan keterlacakan | Baris self-repair di log, lalu tab **Telusur** di panel Docs: kalimat ✓ dengan chip elemen, klik chip | "Hasil AI diperiksa dengan aturan bpmn.id, dan temuan dikirim balik ke model sampai lebih baik. Di tab Telusur, setiap kalimat SOP terhubung ke elemennya. Cakupan 100 persen, dan langkah yang dikarang AI ditandai sebagai asumsi untuk diterima atau dihapus." |
-| **1:30–1:50** · Kedalaman AI 2: bertanya balik dan merujuk peraturan | Kartu klarifikasi dijawab; lalu tanya di chat dengan peraturan dari Pustaka Referensi, jawaban mengutip [R1] Pasal 4 | "Bila SOP tidak lengkap, AI bertanya, bukan menebak. Asisten juga merujuk peraturan instansi yang saya unggah, dan setiap kutipan pasal diperiksa kode." |
-| **1:50–2:10** · Kebenaran BPMN | Periksa Kualitas BPMN (0 galat bpmnlint), unduh `.bpmn`, buka di Camunda Modeler | "Diagram lolos bpmnlint tanpa galat dan sudah executable: default flow, ekspresi kondisi, penanggung jawab dari lane, dan form keputusan. File ini langsung bisa diimpor ke AlurKerja atau Camunda 7." |
-| **2:10–2:30** · Dokumen SOP | Preview, Isi otomatis (AI), kolom Dasar Hukum terisi dari Pustaka Referensi, tab Periksa | "Dari diagram yang sama, Flowles menyusun dokumen SOP format PermenPAN-RB. Dasar hukumnya diambil dari peraturan yang saya unggah, judulnya dibaca dari dokumen aslinya, bukan dikarang AI." |
+| **1:05–1:30** · Kedalaman AI 1: keterlacakan dan approval berlapis | Tab **Telusur**: kartu Persetujuan & SLA (3 lapis, 2 tanpa SLA, waktu maksimum belum pasti), klik **Pakai SLA** dengan kutipan pasal, timer muncul dan waktu maksimum terisi | "Setiap kalimat SOP terhubung ke elemennya. Flowles juga menghitung lapis persetujuan: tiga jabatan, dua tanpa batas waktu. Batas waktunya diambil dari pasal peraturan yang saya unggah dan dipasang sebagai timer pengingat. Sekarang waktu maksimum proses ini pasti." |
+| **1:30–1:50** · Kedalaman AI 2: bertanya balik dan merujuk peraturan | Kartu klarifikasi dijawab, kartu **Perubahan** dan sorotan hijau/kuning di kanvas; lalu tanya di chat dengan peraturan dari Pustaka Referensi, jawaban mengutip [R1] Pasal 4 | "Bila SOP tidak lengkap, AI bertanya, bukan menebak. Asisten juga merujuk peraturan instansi yang saya unggah, dan setiap kutipan pasal diperiksa kode." |
+| **1:50–2:10** · Kebenaran BPMN | Simulasi ▶ singkat (token berjalan, pilih cabang dengan ekspresi `${...}`), lalu tombol **Kualitas** di kanvas (0 galat bpmnlint), unduh `.bpmn`, buka di Camunda Modeler | "Diagram lolos bpmnlint tanpa galat dan sudah executable: default flow, ekspresi kondisi, penanggung jawab dari lane, dan form keputusan. File ini langsung bisa diimpor ke AlurKerja atau Camunda 7." |
+| **2:10–2:30** · Dokumen SOP | Ikon **Dokumen** di kanvas, **Isi otomatis** (garis kelengkapan naik), kolom Dasar Hukum bertanda "otomatis" terisi dari Pustaka Referensi, langkah Periksa | "Dari diagram yang sama, Flowles menyusun dokumen SOP format PermenPAN-RB. Dasar hukumnya diambil dari peraturan yang saya unggah, judulnya dibaca dari dokumen aslinya, bukan dikarang AI." |
 | **2:30–2:45** · Dampak | Tabel benchmark di README | "Dibandingkan pipeline awal kami dengan model yang sama: galat engine turun dari 62 ke nol, akurasi naik dari 88 ke 98 persen, dan cakupan SOP menjadi 100 persen." |
 | **2:45–3:00** · On-premise dan penutup | Pemilih model di chat, Admin → Koneksi AI (cloud dan Ollama berdampingan), lalu logo | "Untuk instansi yang datanya tidak boleh keluar, model dan pencarian peraturan bisa berjalan on-premise lewat Ollama. Flowles: dari SOP ke proses yang siap dijalankan." |
 
@@ -91,3 +91,15 @@ Tidak, sengaja. Peraturan dipecah per Pasal dan dicari dengan pencocokan kata ya
 
 **"Generate-nya bertahap per elemen?"**
 Model menghasilkan seluruh proses dalam satu jawaban terstruktur agar alurnya konsisten. Yang bertahap adalah log (setiap langkah pipeline muncul saat terjadi) dan animasi penggambaran di kanvas. Sampaikan ini terus terang bila ditanya.
+
+**"Apa bedanya dengan task inbox AlurKerja yang sudah punya SLA?"**
+Flowles tidak menjalankan proses. Flowles memastikan model yang diserahkan ke AlurKerja sudah punya SLA di setiap persetujuan, bersumber dari peraturan dan tercatat di SOP, sehingga engine punya batas waktu yang bisa ditegakkan dan jejak yang lengkap sejak hari pertama.
+
+**"Bagaimana Flowles tahu sebuah langkah adalah persetujuan?"**
+Dari struktur diagram: user task yang hasilnya menentukan gateway keputusan, atau task bernama setujui, tanda tangani, sahkan, dan sejenisnya. Analisisnya dihitung kode, bukan AI, jadi hasilnya sama setiap kali.
+
+**"Bagaimana saya tahu apa yang diubah AI?"**
+Setiap revisi dibandingkan dengan versi sebelumnya oleh kode. Kartu di chat menyebut elemen yang ditambah, diubah (misalnya pelaksananya), dan dihapus. Kanvas menyorotnya, dan versi sebelum dan sesudah bisa dibandingkan berdampingan. Bila tidak cocok, undo ke titik pesan itu.
+
+**"Apakah narasi simulasi dibuat AI secara real-time?"**
+Narasi langkah dirangkai kode dari diagram (pelaksana, tindakan, SLA, kutipan SOP), sehingga instan, akurat, dan tetap jalan on-premise. AI dipakai saat pengguna bertanya tentang langkah tertentu, dan jawabannya mengutip peraturan yang diverifikasi. Bila langkahnya salah, pengguna menandainya dan usulan perbaikannya masuk ke chat untuk dikonfirmasi.

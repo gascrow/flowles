@@ -15,9 +15,17 @@ export interface WorkspaceSettings {
   defaultSwimlane: boolean;
   /** Draw a newly generated diagram from start to end with a short delay. */
   animateDrawing: boolean;
+  /**
+   * Next-step suggestions while writing the SOP: 'pattern' never uses the AI (no tokens); 'manual'
+   * shows pattern suggestions and asks the AI only when the user clicks; 'auto' asks the AI after a pause.
+   */
+  writingAi: WritingAi;
 }
 
-export const DEFAULT_SETTINGS: WorkspaceSettings = { showLog: true, autoOpenLog: true, defaultView: 'both', defaultSwimlane: false, animateDrawing: true };
+export type WritingAi = 'pattern' | 'manual' | 'auto';
+const WRITING_AI: WritingAi[] = ['pattern', 'manual', 'auto'];
+
+export const DEFAULT_SETTINGS: WorkspaceSettings = { showLog: true, autoOpenLog: true, defaultView: 'both', defaultSwimlane: false, animateDrawing: true, writingAi: 'manual' };
 
 const KEY = 'flowles.workspaceSettings';
 const EVENT = 'flowles:workspaceSettings';
@@ -31,6 +39,7 @@ export function parseSettings(raw: unknown): WorkspaceSettings {
     defaultView: VIEWS.includes(r.defaultView as ViewMode) ? (r.defaultView as ViewMode) : DEFAULT_SETTINGS.defaultView,
     defaultSwimlane: typeof r.defaultSwimlane === 'boolean' ? r.defaultSwimlane : DEFAULT_SETTINGS.defaultSwimlane,
     animateDrawing: typeof r.animateDrawing === 'boolean' ? r.animateDrawing : DEFAULT_SETTINGS.animateDrawing,
+    writingAi: WRITING_AI.includes(r.writingAi as WritingAi) ? (r.writingAi as WritingAi) : DEFAULT_SETTINGS.writingAi,
   };
 }
 

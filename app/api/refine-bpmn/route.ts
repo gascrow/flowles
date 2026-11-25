@@ -5,7 +5,7 @@ import { refineWithAnswer, refineWithInstruction } from '@/lib/ai/refine';
 import { prepareProcess } from '@/lib/bpmn/executable';
 import { createFlowlessLlm } from '@/lib/server/llm';
 import { analyzeProcess } from '@/lib/validation/quality';
-import { PipelineLog, logLint, logPreparation, logQuality } from '@/lib/ai/pipelineLog';
+import { PipelineLog, logApprovals, logLint, logPreparation, logQuality } from '@/lib/ai/pipelineLog';
 import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
 import { lintBpmnXml } from '@/lib/bpmn/lint';
 import { respond } from '@/lib/server/ndjson';
@@ -13,6 +13,8 @@ import { respond } from '@/lib/server/ndjson';
 export const maxDuration = 300;
 
 const MAX_ANSWER = 500;
+/** Change instructions may list several quality findings with their standard. */
+const MAX_INSTRUCTION = 3000;
 
 /**
  * Update the diagram from the user's answer to an AI clarification question (`questionId` + `answer`),
@@ -29,8 +31,9 @@ export async function POST(req: NextRequest) {
     if (typeof text !== 'string' || !text.trim()) {
       return NextResponse.json({ error: isInstruction ? 'Perintah perubahan kosong.' : 'Jawaban tidak boleh kosong.' }, { status: 400 });
     }
-    if (text.length > MAX_ANSWER) {
-      return NextResponse.json({ error: `${isInstruction ? 'Perintah perubahan' : 'Jawaban'} maksimal ${MAX_ANSWER} karakter.` }, { status: 400 });
+    const max = isInstruction ? MAX_INSTRUCTION : MAX_ANSWER;
+    if (text.length > max) {
+      return NextResponse.json({ error: `${isInstruction ? 'Perintah perubahan' : 'Jawaban'} maksimal ${max} karakter.` }, { status: 400 });
     }
     const question = isInstruction
       ? null
@@ -65,6 +68,7 @@ export async function POST(req: NextRequest) {
       logPreparation(log, result.process, updated);
       const quality = analyzeProcess(updated);
       logQuality(log, quality);
+      logApprovals(log, updated);
       try {
         logLint(log, await lintBpmnXml(generateBpmnXml(updated, { isSwimlane: true })));
       } catch {

@@ -2,6 +2,7 @@ import type { SOPProcessExtraction } from '../types/process';
 import type { RepairRound } from './repair';
 import type { QualityReport } from '../validation/quality';
 import type { BpmnLintResult } from '../bpmn/lint';
+import { analyzeApprovals, approvalSummary } from '../validation/approvals';
 
 /**
  * Process log: what the pipeline actually did for one request (model calls, validation, quality
@@ -101,6 +102,13 @@ export function logQuality(log: PipelineLog, report: QualityReport) {
     `skor akhir ${report.score}/100 · ${report.errors} galat, ${report.warnings} peringatan${coverage}`,
     report.errors ? 'warn' : 'ok'
   );
+}
+
+/** Approval layers, approvals without a deadline and the maximum duration (computed by code). */
+export function logApprovals(log: PipelineLog, process: SOPProcessExtraction) {
+  const a = analyzeApprovals(process);
+  if (!a.approvals.length) return;
+  log.log('sla', approvalSummary(a), a.withoutSla.length ? 'warn' : 'ok');
 }
 
 export function logLint(log: PipelineLog, result: BpmnLintResult) {

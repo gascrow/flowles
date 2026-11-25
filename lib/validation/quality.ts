@@ -25,6 +25,8 @@ export interface QualityIssue {
   elementId?: string;
   fixableBy: QualityFixer;
   docUrl: string;
+  /** For SOP traceability findings: the full SOP sentence. */
+  sentence?: string;
 }
 
 export interface QualityReport {
@@ -423,6 +425,7 @@ export function analyzeProcess(data: SOPProcessExtraction): QualityReport {
         hint: 'Tambahkan langkah, keputusan, atau event yang mewakili kalimat ini.',
         fixableBy: 'ai',
         docUrl: MISTAKES_URL,
+        sentence: s.text,
       });
     }
     const asked = new Set((data.clarifications || []).filter((c) => !c.answer).map((c) => c.elementId));

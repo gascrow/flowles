@@ -11,6 +11,9 @@ import { useSelectedReferences, MAX_SELECTED_REFERENCES } from '@/lib/references
 import { listReferences, ReferenceRow } from '@/lib/api/references';
 import { ChatAttachment, MAX_ATTACHMENTS, describeAttachment, makeAttachment } from '@/lib/chat/attachments';
 import { Plus, Sparkles, CheckCircle2, RefreshCw, Upload, Loader2, BookOpen, X, Search, FileText, Copy, Check, Square, ArrowUp, Paperclip, Library, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { AiWorking, ShimmerText } from '@/components/ui/AiWorking';
+import { ChangeList } from '@/components/canvas/CompareVersionsModal';
+import { diffSummary, type ProcessDiff } from '@/lib/bpmn/diff';
 import { ModelPicker } from './ModelPicker';
 
 interface ChatPanelProps {
@@ -29,12 +32,21 @@ interface ChatPanelProps {
   currentChatId?: string | null;
   /** Text of the busy indicator (defaults to the diagram generation text). */
   processingLabel?: string;
+  /** Last real log line, shown under the label. */
+  processingDetail?: string;
   /** Confirm or dismiss an action the assistant proposed (build or change the diagram). */
   onConfirmAction?: (messageId: string, confirm: boolean) => void;
   /** Stop the running AI request (answer, generation or change). */
   onStop?: () => void;
   /** Undo the chat to a user message (restores the state before it; asks for confirmation). */
   onUndoTo?: (messageId: string) => void;
+  /** Revision results that can be compared before/after in this session. */
+  comparableIds?: Set<string>;
+  onCompareRevision?: (messageId: string) => void;
+  /** Show this revision's changes on the canvas again. */
+  onHighlightRevision?: (messageId: string) => void;
+  /** Select an element on the canvas (from the change list). */
+  onSelectElement?: (elementId: string) => void;
   /** Text put back into the message box after an undo. */
   restoredDraft?: { text: string; nonce: number } | null;
   activeProcess: SOPProcessExtraction | null;
@@ -53,9 +65,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onOpenChat,
   currentChatId = null,
   processingLabel,
+  processingDetail,
   onConfirmAction,
   onStop,
   onUndoTo,
+  comparableIds,
+  onCompareRevision,
+  onHighlightRevision,
+  onSelectElement,
   restoredDraft,
   activeProcess,
   onAnswerClarification,
@@ -346,6 +363,15 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     </div>
                   )}
 
+                  {msg.diff && (
+                    <RevisionCard
+                      diff={msg.diff}
+                      onSelect={onSelectElement}
+                      onHighlight={onHighlightRevision ? () => onHighlightRevision(msg.id) : undefined}
+                      onCompare={onCompareRevision && comparableIds?.has(msg.id) ? () => onCompareRevision(msg.id) : undefined}
+                    />
+                  )}
+
                   {msg.sources?.length ? (
                     <div className="mt-2 space-y-1">
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Sumber (terverifikasi)</p>
@@ -464,12 +490,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           </div>
         )}
 
-        {isProcessing && (
-          <div className="flex items-center space-x-2 text-xs text-neutral-900 dark:text-neutral-100 bg-neutral-100 dark:bg-neutral-800 p-3 rounded-2xl border border-neutral-200 dark:border-neutral-700">
-            <RefreshCw size={13} className="animate-spin text-neutral-600 dark:text-neutral-400" />
-            <span>{processingLabel || 'AI memproses naskah naratif SOP ke BPMN 2.0...'}</span>
-          </div>
-        )}
+        {isProcessing && <AiWorking label={processingLabel || 'Memproses'} detail={processingDetail} className="px-1 py-1" />}
 
         <div ref={messagesEndRef} />
       </div>
@@ -484,7 +505,12 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               ))}
               {isUploading && (
                 <div className="flex items-center gap-2 rounded-lg border border-dashed border-neutral-300 dark:border-neutral-600 px-2.5 py-1.5 text-[11px] text-neutral-500">
-                  <Loader2 size={12} className="animate-spin" /> Membaca berkas...
+                  <span className="dot-wave inline-flex items-center gap-[3px]" aria-hidden>
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                  <ShimmerText>Membaca berkas</ShimmerText>
                 </div>
               )}
               {(selectedRefs.length > 0 || reference) && (
@@ -873,3 +899,43 @@ const MenuItem: React.FC<{ icon: React.ReactNode; label: string; hint: string; o
     {more && <ChevronRight size={13} className="text-neutral-400 shrink-0" />}
   </button>
 );
+
+/** What an AI revision changed: summary, the change list (collapsed when long), highlight and compare. */
+const RevisionCard: React.FC<{ diff: ProcessDiff; onSelect?: (id: string) => void; onHighlight?: () => void; onCompare?: () => void }> = ({
+  diff,
+  onSelect,
+  onHighlight,
+  onCompare,
+}) => {
+  const total = diff.added.length + diff.changed.length + diff.removed.length;
+  const [open, setOpen] = useState(total <= 5);
+  return (
+    <div className="mt-2 rounded-xl border border-neutral-200 dark:border-neutral-700 px-2.5 py-2 space-y-1.5">
+      <div className="flex items-center gap-2 text-[11px]">
+        <span className="font-medium text-neutral-900 dark:text-neutral-100">Perubahan</span>
+        <span className="text-neutral-500 dark:text-neutral-400 truncate">{diffSummary(diff)}</span>
+        {total > 5 && (
+          <button onClick={() => setOpen((v) => !v)} className="ml-auto shrink-0 text-[10px] text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200">
+            {open ? 'Ringkas' : 'Lihat semua'}
+          </button>
+        )}
+      </div>
+      {open && <ChangeList diff={diff} onSelect={onSelect} />}
+      {(onHighlight || onCompare) && (
+        <div className="flex items-center gap-1.5 pt-0.5">
+          {onHighlight && (
+            <button onClick={onHighlight} className="text-[10px] px-2 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800">
+              Sorot di kanvas
+            </button>
+          )}
+          {onCompare && (
+            <button onClick={onCompare} className="text-[10px] px-2 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800">
+              Bandingkan sebelum/sesudah
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+

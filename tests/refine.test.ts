@@ -97,3 +97,40 @@ test('refine: an unusable model answer leaves the SOP and diagram unchanged', as
   assert.equal(result.narrative, SOP);
   assert.match(result.error!, /tidak dapat dipakai/);
 });
+
+test('answering a clarification that only renames a step keeps the SOP coverage and score', async () => {
+  const { keepTrace, clarificationLine } = await import('../lib/ai/refine');
+  const { traceProcess } = await import('../lib/ai/trace');
+  const { analyzeProcess } = await import('../lib/validation/quality');
+  const sop0 = 'SOP Cuti\n1. Pegawai mengajukan permohonan cuti.\n2. Kepala Bagian memeriksa permohonan.';
+  const before: any = {
+    processName: 'Cuti',
+    sopNarrative: sop0,
+    clarifications: [{ id: 'Q1', question: 'Apa nama resmi langkah pemeriksaan?', elementId: 'T2' }],
+    elements: [
+      { id: 'S', type: 'startEvent', name: 'Permohonan diterima', actor: 'Pegawai' },
+      { id: 'T1', type: 'userTask', name: 'Ajukan permohonan cuti', actor: 'Pegawai', sourceText: 'Pegawai mengajukan permohonan cuti.' },
+      { id: 'T2', type: 'userTask', name: 'Periksa permohonan', actor: 'Kepala Bagian', sourceText: 'Kepala Bagian memeriksa permohonan.' },
+      { id: 'E', type: 'endEvent', name: 'Permohonan diproses', actor: 'Kepala Bagian' },
+    ],
+    flows: [
+      { id: 'f1', sourceRef: 'S', targetRef: 'T1' },
+      { id: 'f2', sourceRef: 'T1', targetRef: 'T2' },
+      { id: 'f3', sourceRef: 'T2', targetRef: 'E' },
+    ],
+  };
+  const line = clarificationLine(before.clarifications[0].question, 'Verifikasi kelengkapan permohonan');
+  const sop1 = `${sop0}\n${line}`;
+  // The model renamed T2 and (wrongly) replaced its quote with the clarification line.
+  const fromModel = {
+    ...before,
+    clarifications: [{ ...before.clarifications[0], answer: 'Verifikasi kelengkapan permohonan' }],
+    elements: before.elements.map((e: any) => (e.id === 'T2' ? { ...e, name: 'Verifikasi kelengkapan permohonan', sourceText: line } : e)),
+  };
+  const fixed = keepTrace(before, fromModel, sop1);
+  assert.equal(fixed.elements.find((e: any) => e.id === 'T2')!.sourceText, 'Kepala Bagian memeriksa permohonan.', 'the original sentence stays traced');
+  const trace = traceProcess({ ...fixed, sopNarrative: sop1 }, sop1);
+  assert.equal(trace.coverage.percent, 100, 'the clarification line is covered by the element it was about');
+  const report = analyzeProcess({ ...fixed, sopNarrative: sop1 });
+  assert.equal(report.issues.filter((i) => i.rule === 'sop-sentence-not-modeled').length, 0);
+});

@@ -4,7 +4,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { SOPProcessExtraction } from '@/lib/types/process';
 import { traceProcess } from '@/lib/ai/trace';
 import { diffSopSentences } from '@/lib/ai/sopSync';
-import { Sparkles, CheckCircle2, AlertTriangle, Plus, Check, Trash2, RefreshCw } from 'lucide-react';
+import { ApprovalSlaCard, type SlaSource } from './ApprovalSlaCard';
+import { SopEditor } from './SopEditor';
+import { Sparkles, AlertTriangle, Plus, Check, Trash2, RefreshCw } from 'lucide-react';
 
 interface DocsPanelProps {
   currentText: string;
@@ -23,6 +25,8 @@ interface DocsPanelProps {
   onProposeChange?: (userText: string, instruction: string, sourceText?: string) => void;
   /** Accept an element the AI assumed: it is recorded in the SOP as a clarification. */
   onAcceptAssumption?: (elementId: string) => void;
+  /** Set a deadline (SLA + reminder timer) on an approval. */
+  onApplySla?: (elementId: string, duration: string, source?: SlaSource) => void;
   /** AI is working: action buttons are disabled. */
   busy?: boolean;
 }
@@ -52,10 +56,11 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
   onSelectElement,
   onProposeChange,
   onAcceptAssumption,
+  onApplySla,
   busy = false,
 }) => {
   const [mode, setMode] = useState<'edit' | 'trace'>('edit');
-  const selectedRef = useRef<HTMLDivElement | null>(null);
+  const selectedRef = useRef<HTMLElement | null>(null);
 
   const trace = useMemo(
     () => (process && currentText.trim() ? traceProcess(process, currentText) : null),
@@ -137,43 +142,45 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
 
         {mode === 'trace' && trace ? (
           <div className="space-y-4">
-            {/* Every SOP sentence and what it became in the diagram */}
-            <div className="space-y-1">
+            {/* Approval layers and deadlines (computed from the diagram) */}
+            {process && <ApprovalSlaCard process={process} onSelectElement={onSelectElement} onApplySla={onApplySla} busy={busy} />}
+
+            {/* Every SOP sentence on a timeline, and what it became in the diagram */}
+            <ol className="relative">
+              <span className="absolute left-[6px] top-2 bottom-2 w-px bg-neutral-300 dark:bg-neutral-700" aria-hidden />
               {trace.sentences.map((s) => {
                 const covered = s.elementIds.length > 0;
                 const isSelected = s.index === selectedSentence;
                 if (!s.isStep && !covered) {
                   return (
-                    <p key={s.index} className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 pt-2 px-2">
-                      {s.text}
-                    </p>
+                    <li key={s.index} className="relative pl-6 pt-3 pb-1 first:pt-0">
+                      <span className="absolute left-[3px] top-[18px] first:top-[6px] w-[7px] h-[7px] rounded-full border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900" aria-hidden />
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-400 dark:text-neutral-500">{s.text}</p>
+                    </li>
                   );
                 }
                 return (
-                  <div
-                    key={s.index}
-                    ref={isSelected ? selectedRef : undefined}
-                    className={`rounded-lg px-2 py-1.5 flex gap-2 ${isSelected ? 'bg-blue-50 dark:bg-blue-950/40 ring-1 ring-blue-300 dark:ring-blue-800' : 'hover:bg-neutral-50 dark:hover:bg-neutral-800/50'}`}
-                  >
-                    <span className="pt-0.5 shrink-0">
-                      {covered ? (
-                        <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" aria-label="tergambar" />
-                      ) : (
-                        <AlertTriangle size={13} className="text-amber-500" aria-label="belum tergambar" />
-                      )}
+                  <li key={s.index} ref={isSelected ? (selectedRef as React.Ref<HTMLLIElement>) : undefined} className="relative pl-6 py-1.5">
+                    <span
+                      className={`absolute left-0 top-[9px] w-[13px] h-[13px] rounded-full ring-4 ring-white dark:ring-neutral-900 flex items-center justify-center ${
+                        covered ? 'bg-emerald-500' : 'bg-amber-400'
+                      } ${isSelected ? 'scale-125' : ''} transition-transform`}
+                      aria-label={covered ? 'tergambar' : 'belum tergambar'}
+                    >
+                      {covered ? <Check size={8} strokeWidth={4} className="text-white" /> : <span className="w-1 h-1 rounded-full bg-white" />}
                     </span>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-xs sm:text-[13px] leading-relaxed text-neutral-900 dark:text-neutral-100">{s.text}</p>
+                    <div className={`rounded-lg px-2 py-1 -mx-2 ${isSelected ? 'bg-blue-50 dark:bg-blue-950/40' : ''}`}>
+                      <p className="text-[13px] leading-relaxed text-neutral-800 dark:text-neutral-100">{s.text}</p>
                       {covered ? (
-                        <div className="flex flex-wrap gap-1">
+                        <div className="mt-1 flex flex-wrap gap-1">
                           {s.elementIds.map((id) => (
                             <button
                               key={id}
                               onClick={() => onSelectElement?.(id)}
-                              className={`text-[10px] px-1.5 py-0.5 rounded border ${
+                              className={`text-[10px] px-1.5 py-px rounded-md ${
                                 id === selectedElementId
-                                  ? 'border-blue-300 bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200'
-                                  : 'border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:border-neutral-400'
+                                  ? 'bg-blue-600 text-white'
+                                  : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
                               }`}
                               title="Pilih di kanvas"
                             >
@@ -182,8 +189,8 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
                           ))}
                         </div>
                       ) : (
-                        <div className="flex items-center gap-2 text-[10px]">
-                          <span className="text-amber-700 dark:text-amber-300">Belum tergambar di diagram</span>
+                        <div className="mt-1 flex items-center gap-2 text-[10px]">
+                          <span className="text-amber-700 dark:text-amber-300">Belum tergambar</span>
                           {onProposeChange && (
                             <button
                               onClick={() =>
@@ -194,7 +201,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
                                 )
                               }
                               disabled={busy}
-                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-neutral-300 dark:border-neutral-600 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-40"
+                              className="inline-flex items-center gap-0.5 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white underline underline-offset-2 disabled:opacity-40"
                             >
                               <Plus size={10} /> Tambahkan ke diagram
                             </button>
@@ -202,10 +209,10 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
                         </div>
                       )}
                     </div>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
 
             {/* Elements the AI added that are not in the SOP */}
             {assumptions.length > 0 && (
@@ -257,12 +264,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
             )}
           </div>
         ) : (
-          <textarea
-            value={currentText}
-            onChange={(e) => onUpdateText(e.target.value)}
-            placeholder={`1. Tujuan Prosedur:\n...\n2. Pihak Terkait:\n- Karyawan\n- Manajer\n\n3. Langkah-langkah:\na. Karyawan mengajukan berkas\nb. Manajer memeriksa kelengkapan...`}
-            className="w-full min-h-[50vh] text-xs sm:text-sm text-neutral-900 dark:text-neutral-100 placeholder-neutral-300 dark:placeholder-neutral-600 outline-none resize-none font-sans leading-relaxed pt-2 bg-transparent"
-          />
+          <SopEditor value={currentText} onChange={onUpdateText} title={title} />
         )}
       </div>
 
