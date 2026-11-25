@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { HeaderToolbar } from '@/components/layout/HeaderToolbar';
 import { ChatPanel } from '@/components/chat/ChatPanel';
 import { DocsPanel } from '@/components/docs/DocsPanel';
-import { SimulationModal } from '@/components/canvas/SimulationModal';
-import { ValidationModal } from '@/components/canvas/ValidationModal';
+import { SimulationPanel, type SimHighlight } from '@/components/canvas/SimulationPanel';
+import { QualityPanel, type InspectMarks } from '@/components/canvas/QualityPanel';
+import type { QualityIssue } from '@/lib/validation/quality';
 import { SopDocumentModal } from '@/components/sop/SopDocumentModal';
 import { OrgTypeModal } from '@/components/onboarding/OrgTypeModal';
 import { useOrgType } from '@/lib/persona';
@@ -27,6 +28,14 @@ import { useChatModel } from '@/lib/ai/modelSelection';
 import { useWorkspaceSettings } from '@/lib/workspace/settings';
 import { readPipeline } from '@/lib/api/ndjson';
 import { acceptedAssumptionLine } from '@/lib/ai/sopSync';
+import { liveStageLabel } from '@/lib/ai/stageLabel';
+import { diffProcess, diffSummary, isEmptyDiff, type ProcessDiff } from '@/lib/bpmn/diff';
+import { CompareVersionsModal } from '@/components/canvas/CompareVersionsModal';
+import { analyzeProcess } from '@/lib/validation/quality';
+import { analyzeApprovals, applySla, approvalSummary, slaLine } from '@/lib/validation/approvals';
+
+/** Compare-view id of the latest change (standard fixes and SLA have no chat message). */
+const LAST_REVISION = '__last';
 
 const BpmnCanvas = dynamic(
   () => import('@/components/canvas/BpmnCanvas').then((mod) => mod.BpmnCanvas),
@@ -77,6 +86,13 @@ export default function WorkspacePage() {
 
   // Process log (bottom panel): real pipeline events from the server plus the editor's own steps.
   const [processLog, setProcessLog] = useState<PipelineEvent[]>([]);
+  // What the last AI revision changed: highlighted on the canvas until dismissed or the user edits.
+  const [changeHighlight, setChangeHighlight] = useState<{ added: string[]; changed: string[]; flows: string[] } | null>(null);
+  // Before/after versions of revisions in this session, for the compare view (by result message id).
+  const revisionsRef = useRef(new Map<string, { before: SOPProcessExtraction; after: SOPProcessExtraction; diff: ProcessDiff }>());
+  const [compareId, setCompareId] = useState<string | null>(null);
+  // The latest change of any kind (also standard fixes and SLA, which have no chat message).
+  const lastRevisionRef = useRef<{ before: SOPProcessExtraction; after: SOPProcessExtraction; diff: ProcessDiff } | null>(null);
   const [isLogOpen, setIsLogOpen] = useState(false);
   const addLog = (stage: string, message: string, level: LogLevel = 'info') =>
     setProcessLog((prev) => [...prev, { at: Date.now(), stage, message, level }].slice(-500));
@@ -117,7 +133,9 @@ export default function WorkspacePage() {
   // Pasca-MVP Features
   const [isSwimlane, setIsSwimlane] = useState<boolean>(false);
   const [isSimulationModalOpen, setIsSimulationModalOpen] = useState<boolean>(false);
+  const [simHighlight, setSimHighlight] = useState<SimHighlight | null>(null);
   const [isValidationModalOpen, setIsValidationModalOpen] = useState<boolean>(false);
+  const [inspectMarks, setInspectMarks] = useState<InspectMarks | null>(null);
   const [isSopDocumentOpen, setIsSopDocumentOpen] = useState<boolean>(false);
   const { orgType } = useOrgType();
   const { reference } = useReferenceSop();
@@ -342,6 +360,7 @@ export default function WorkspacePage() {
   ) => {
     setIsProcessing(true);
     setSopDocumentText(narrativeText);
+    const previousProcess = activeProcess;
 
     try {
       const controller = newRequest();
@@ -365,6 +384,9 @@ export default function WorkspacePage() {
       const referenceLine = usedReference ? `\nReferensi SOP: "${usedReference.title}" (AI mengikuti struktur dan nama jabatannya).` : '';
       const useSwimlane = swimlaneSetting !== undefined ? swimlaneSetting : isSwimlane;
       const xml = generateBpmnXml(extracted, { isSwimlane: useSwimlane });
+      const resultId = `msg_${Date.now()}_assistant`;
+      // Regenerating an existing diagram: show what changed compared with the previous version.
+      const regenDiff = previousProcess ? recordRevision(previousProcess, extracted, resultId) : null;
 
       setActiveProcess(extracted);
       setBpmnXml(xml);
@@ -379,11 +401,12 @@ export default function WorkspacePage() {
       autoTitleRef.current = false;
 
       const assistantMsg: ChatMessage = {
-        id: `msg_${Date.now()}_assistant`,
+        id: resultId,
         sender: 'assistant',
         content: `[${engine}]\nAlur proses "${extracted.processName}" diekstrak secara dinamis menjadi diagram BPMN 2.0 (${extracted.elements.length} entitas, ${extracted.flows.length} alur).${useSwimlane ? ' (Multi-Lane Swimlane Aktif)' : ''}${qualityLine ? `\n${qualityLine}` : ''}${referenceLine}`,
         timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
         processData: extracted,
+        ...(regenDiff ? { diff: regenDiff } : {}),
         status: 'success',
       };
 
@@ -417,6 +440,18 @@ export default function WorkspacePage() {
 
   const now = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
+  /** Compare two versions, log the summary, highlight the changes and keep both for the compare view. */
+  function recordRevision(before: SOPProcessExtraction, after: SOPProcessExtraction, messageId?: string): ProcessDiff {
+    const diff = diffProcess(before, after);
+    addLog('perubahan', diffSummary(diff), isEmptyDiff(diff) ? 'warn' : 'ok');
+    setChangeHighlight(
+      isEmptyDiff(diff) ? null : { added: diff.added.map((d) => d.id), changed: diff.changed.map((d) => d.id), flows: diff.flowsAdded }
+    );
+    if (messageId) revisionsRef.current.set(messageId, { before, after, diff });
+    if (!isEmptyDiff(diff)) lastRevisionRef.current = { before, after, diff };
+    return diff;
+  }
+
   /**
    * Update the diagram with the AI: from an answer to a clarification question, or from a change the
    * user confirmed in the chat. The result is saved right away, like a generated diagram.
@@ -442,7 +477,8 @@ export default function WorkspacePage() {
       runningActionRef.current = null;
       if (!ok) throw new Error(json.error || 'Gagal memperbarui diagram.');
       const updated: SOPProcessExtraction = json.processData;
-      const added = updated.elements.length - before.elements.length;
+      const resultId = `msg_${Date.now()}_assistant`;
+      const diff = recordRevision(before, updated, resultId);
       const xml = generateBpmnXml(updated, { isSwimlane });
       setActiveProcess(updated);
       setBpmnXml(xml);
@@ -450,16 +486,17 @@ export default function WorkspacePage() {
       setMessages((prev) => [
         ...prev,
         {
-          id: `msg_${Date.now()}_assistant`,
+          id: resultId,
           sender: 'assistant',
           content:
             `[${json.engine}]\n${doneText}` +
-            (added !== 0 ? ` (${added > 0 ? '+' : ''}${added} elemen)` : '') +
+            (isEmptyDiff(diff) ? ', tetapi model tidak mengubah diagram' : '') +
             '.' +
             (json.quality ? `\nSkor kualitas: ${json.quality.score}/100` : '') +
             (json.quality?.coverage ? `, cakupan SOP ${json.quality.coverage.percent}%.` : ''),
           timestamp: now(),
           processData: updated,
+          diff,
           status: 'success',
         },
       ]);
@@ -661,6 +698,7 @@ export default function WorkspacePage() {
     if (!window.confirm(message)) return;
 
     setMessages(all.slice(0, index));
+    setChangeHighlight(null);
     setRestoredDraft({ text: target.content, nonce: Date.now() });
     setSelectedElementId(null);
     setSopDocumentText(cp.sop);
@@ -700,7 +738,7 @@ export default function WorkspacePage() {
    * A change proposed from the document panel ("add this sentence", "remove this assumption"): it goes
    * into the chat as a request with a confirm card, so it gets an undo point and a log like any change.
    */
-  const handleProposeChange = (userText: string, instruction: string, sourceText = '') => {
+  const handleProposeChange = (userText: string, instruction: string, sourceText = '', origin: 'dokumen' | 'simulasi' = 'dokumen') => {
     if (isProcessing || isThinking) return;
     setIsChatOpen(true);
     setChatNotice(null);
@@ -711,14 +749,14 @@ export default function WorkspacePage() {
       {
         id: `msg_${t + 1}_assistant`,
         sender: 'assistant',
-        content: 'Usulan perubahan dari panel Dokumen. Periksa, lalu klik "Terapkan ke diagram".',
+        content: `Usulan perubahan dari ${origin === 'simulasi' ? 'simulasi' : 'panel Dokumen'}. Periksa, lalu klik "Terapkan ke diagram".`,
         timestamp: now(),
         // Covered by the SOP already: the SOP text is not extended with a "Perubahan" line.
         action: { kind: 'refine', instruction, sourceText },
         actionState: 'pending',
       },
     ]);
-    addLog('telusur', 'usulan perubahan dibuat dari panel Dokumen (menunggu konfirmasi)');
+    addLog(origin === 'simulasi' ? 'simulasi' : 'telusur', `usulan perubahan dibuat dari ${origin === 'simulasi' ? 'simulasi' : 'panel Dokumen'} (menunggu konfirmasi)`);
   };
 
   /** Accept an element the AI assumed: record it in the SOP so it is traced from now on. */
@@ -736,6 +774,53 @@ export default function WorkspacePage() {
     setSopDocumentText(sop);
     setDirty(true);
     addLog('telusur', `asumsi AI "${el.name || el.id}" diterima dan dicatat di SOP sebagai klarifikasi`, 'ok');
+  };
+
+  /** Give an approval a deadline: SLA + reminder timer, recorded in the SOP (with its legal source). */
+  const handleApplySla = (elementId: string, duration: string, source?: { locator: string; title: string }) => {
+    if (!activeProcess || isProcessing || isThinking) return;
+    const el = activeProcess.elements.find((e) => e.id === elementId);
+    if (!el) return;
+    const line = slaLine({ name: el.name || el.id, actor: el.actor }, duration, source);
+    const next = applySla({ ...activeProcess, sopNarrative: sopDocumentText }, elementId, duration, line);
+    if (!next) {
+      addLog('sla', `batas waktu "${duration}" tidak dapat dibaca untuk "${el.name || el.id}"`, 'warn');
+      return;
+    }
+    recordRevision(activeProcess, next);
+    setActiveProcess(next);
+    setSopDocumentText(next.sopNarrative || sopDocumentText);
+    setBpmnXml(generateBpmnXml(next, { isSwimlane }));
+    setDirty(true);
+    addLog('sla', `SLA ${duration} ditetapkan untuk "${el.name || el.id}"${source ? ` dari ${source.locator} ${source.title}` : ''}; timer pengingat ditambahkan`, 'ok');
+    addLog('sla', approvalSummary(analyzeApprovals(next)), 'info');
+  };
+
+  /** A standard quality fix (no AI): applied at once, highlighted, and logged. */
+  const handleQualityFix = (next: SOPProcessExtraction, label: string) => {
+    if (!activeProcess || isProcessing) return;
+    recordRevision(activeProcess, next);
+    setActiveProcess(next);
+    setBpmnXml(generateBpmnXml(next, { isSwimlane }));
+    setDirty(true);
+    addLog('kualitas', `perbaikan standar diterapkan: ${label}`, 'ok');
+  };
+
+  /** Quality findings that need the AI: one targeted change request, recorded in the chat with an undo point. */
+  const handleQualityAiFix = (issues: QualityIssue[]) => {
+    if (!activeProcess || isProcessing || isThinking || !issues.length) return;
+    const list = issues
+      .slice(0, 12)
+      .map((i) => `- ${i.message.slice(0, 200)}${i.elementId ? ` (elemen id ${i.elementId})` : ''}. Standar: ${i.hint.slice(0, 160)}`)
+      .join('\n');
+    const instruction = `Perbaiki HANYA temuan kualitas BPMN berikut sesuai aturan bpmn.id. Jangan mengubah elemen, nama, atau alur lain, dan pertahankan id elemen yang sudah ada. Untuk kalimat SOP yang belum tergambar, tambahkan elemennya dan isi sourceText dengan kalimat SOP itu persis:\n${list}`;
+    setMessages((prev) => [
+      ...prev,
+      { id: `msg_${Date.now()}_user`, sender: 'user', content: `Perbaiki ${issues.length} temuan kualitas BPMN:\n${issues.map((i) => `- ${i.message}`).join('\n')}`, timestamp: now(), checkpoint: takeCheckpoint() },
+    ]);
+    addLog('kualitas', `${issues.length} temuan dikirim ke AI untuk diperbaiki`);
+    // The SOP text is not extended: these are notation fixes, not process changes.
+    refineDiagram({ instruction, sourceText: '' }, `${issues.length} temuan kualitas diperbaiki`);
   };
 
   /** Stop button: abort the running request; a confirmed card becomes clickable again. */
@@ -819,12 +904,16 @@ export default function WorkspacePage() {
       attachmentTextRef.current = '';
       setDirty(false);
       if (d.xml) {
+        setChangeHighlight(null);
+        // Keep the swimlane setting of the saved diagram, so later changes are drawn the same way.
+        setIsSwimlane(/<(bpmn:)?laneSet\b/.test(d.xml));
         setBpmnXml(d.xml);
         setActiveProcess(d.process || null);
         setChatNotice(
           history.length ? null : `File "${d.title}" dibuka. Percakapannya tidak tersimpan karena file ini dibuat sebelum ada riwayat chat.`
         );
       } else {
+        setChangeHighlight(null);
         setBpmnXml(null);
         setActiveProcess(null);
         setChatNotice(null);
@@ -966,6 +1055,7 @@ export default function WorkspacePage() {
     setDirty(false);
     lastSavedChatRef.current = '';
     setActiveProcess(null);
+    setChangeHighlight(null);
     setBpmnXml(null);
     setSopDocumentText('');
     setSelectedElementId(null);
@@ -1000,6 +1090,57 @@ export default function WorkspacePage() {
     }
     setIsSwimlane(nextState);
   };
+
+  /** Modeling tools shown on the canvas, next to the zoom controls. */
+  const qualityScore = useMemo(() => (activeProcess ? analyzeProcess(activeProcess).score : null), [activeProcess]);
+  /**
+   * Before/after of a revision: kept in memory for this session; after a reload the latest revision can
+   * still be compared, using the undo point of the user message before it and the current diagram.
+   */
+  const getRevision = (id: string): { before: SOPProcessExtraction; after: SOPProcessExtraction; diff: ProcessDiff } | null => {
+    if (id === LAST_REVISION) return lastRevisionRef.current;
+    const kept = revisionsRef.current.get(id);
+    if (kept) return kept;
+    const all = messages;
+    const index = all.findIndex((m) => m.id === id);
+    const msg = all[index];
+    if (index < 0 || !msg.diff || !activeProcess) return null;
+    if (all.slice(index + 1).some((m) => m.diff || m.processData || m.summary)) return null; // not the latest result
+    const prevUser = all.slice(0, index).reverse().find((m) => m.sender === 'user' && m.checkpoint);
+    const before = prevUser?.checkpoint?.process;
+    return before ? { before, after: activeProcess, diff: msg.diff } : null;
+  };
+  const comparableIds = useMemo(
+    () => new Set(messages.filter((m) => m.diff && getRevision(m.id)).map((m) => m.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [messages, activeProcess]
+  );
+  /** Before/after of the latest change: this session's, else the latest revision in the chat history. */
+  const compareLatest = () => {
+    if (lastRevisionRef.current) return setCompareId(LAST_REVISION);
+    const m = [...messages].reverse().find((x) => x.diff);
+    if (m && getRevision(m.id)) setCompareId(m.id);
+  };
+  const latestDiff = lastRevisionRef.current?.diff || [...messages].reverse().find((m) => m.diff)?.diff || null;
+  const canvasTools = {
+    isSwimlane,
+    onToggleSwimlane: handleToggleSwimlane,
+    onSimulate: () => {
+      setIsValidationModalOpen(false);
+      openWithSyncedProcess(setIsSimulationModalOpen)();
+    },
+    onCheckQuality: () => {
+      setIsSimulationModalOpen(false);
+      openWithSyncedProcess(setIsValidationModalOpen)();
+    },
+    qualityScore,
+    onOpenDocument: activeProcess ? openWithSyncedProcess(setIsSopDocumentOpen) : undefined,
+    // Latest change of this session, or the latest one recorded in the chat history.
+    onShowChanges: latestDiff
+      ? () => setChangeHighlight({ added: latestDiff.added.map((x) => x.id), changed: latestDiff.changed.map((x) => x.id), flows: latestDiff.flowsAdded })
+      : undefined,
+  };
+
 
   // Export .bpmn XML file (syncs from active canvas modeler if modified)
   const handleExportBpmn = async () => {
@@ -1062,10 +1203,6 @@ export default function WorkspacePage() {
         onToggleChat={() => setIsChatOpen(!isChatOpen)}
         isChatOpen={isChatOpen}
         hasDiagram={Boolean(bpmnXml)}
-        onOpenSimulationModal={openWithSyncedProcess(setIsSimulationModalOpen)}
-        onOpenValidationModal={openWithSyncedProcess(setIsValidationModalOpen)}
-        isSwimlane={isSwimlane}
-        onToggleSwimlane={handleToggleSwimlane}
         onSave={handleSave}
         saveState={!bpmnXml ? 'none' : isDirty ? 'dirty' : 'saved'}
       />
@@ -1090,6 +1227,7 @@ export default function WorkspacePage() {
               onSelectElement={selectElementOnCanvas}
               onProposeChange={handleProposeChange}
               onAcceptAssumption={handleAcceptAssumption}
+                onApplySla={handleApplySla}
               busy={isProcessing || isThinking}
             />
           </div>
@@ -1108,6 +1246,12 @@ export default function WorkspacePage() {
               onImportError={handleImportError}
               onSelectionChange={setSelectedElementId}
               revealKey={revealKey}
+              tools={canvasTools}
+              highlight={changeHighlight}
+              simulation={simHighlight}
+              inspect={inspectMarks}
+              onDismissHighlight={() => setChangeHighlight(null)}
+              onCompareChange={compareLatest}
             />
           </main>
         )}
@@ -1131,6 +1275,7 @@ export default function WorkspacePage() {
                 onSelectElement={selectElementOnCanvas}
                 onProposeChange={handleProposeChange}
                 onAcceptAssumption={handleAcceptAssumption}
+                onApplySla={handleApplySla}
                 busy={isProcessing || isThinking}
               />
             </div>
@@ -1157,6 +1302,12 @@ export default function WorkspacePage() {
                 onImportError={handleImportError}
                 onSelectionChange={setSelectedElementId}
                 revealKey={revealKey}
+                tools={canvasTools}
+                highlight={changeHighlight}
+                simulation={simHighlight}
+                inspect={inspectMarks}
+                onDismissHighlight={() => setChangeHighlight(null)}
+                onCompareChange={compareLatest}
               />
             </main>
           </>
@@ -1191,10 +1342,18 @@ export default function WorkspacePage() {
               onOpenChat={handleOpenChat}
               currentChatId={currentChatId}
               isProcessing={isProcessing || isThinking}
-              processingLabel={isThinking ? 'Asisten sedang mengetik...' : undefined}
+              processingLabel={isThinking ? 'Asisten menyusun jawaban' : liveStageLabel(processLog, 'Membaca naskah SOP')}
+              processingDetail={isThinking ? undefined : processLog[processLog.length - 1]?.message}
               onConfirmAction={handleConfirmAction}
               onStop={handleStop}
               onUndoTo={handleUndoTo}
+              comparableIds={comparableIds}
+              onCompareRevision={setCompareId}
+              onHighlightRevision={(id) => {
+                const d = messagesRef.current.find((m) => m.id === id)?.diff;
+                if (d) setChangeHighlight({ added: d.added.map((x) => x.id), changed: d.changed.map((x) => x.id), flows: d.flowsAdded });
+              }}
+              onSelectElement={selectElementOnCanvas}
               restoredDraft={restoredDraft}
               activeProcess={activeProcess}
               onAnswerClarification={handleAnswerClarification}
@@ -1216,6 +1375,15 @@ export default function WorkspacePage() {
 
       {/* 3. Pasca-MVP Modals */}
 
+      {compareId && getRevision(compareId) && (
+        <CompareVersionsModal
+          beforeXml={generateBpmnXml(getRevision(compareId)!.before, { isSwimlane })}
+          afterXml={generateBpmnXml(getRevision(compareId)!.after, { isSwimlane })}
+          diff={getRevision(compareId)!.diff}
+          onClose={() => setCompareId(null)}
+        />
+      )}
+
       <OrgTypeModal />
 
       <SopDocumentModal
@@ -1234,22 +1402,33 @@ export default function WorkspacePage() {
         }}
       />
 
-      <SimulationModal
-        isOpen={isSimulationModalOpen}
-        onClose={() => setIsSimulationModalOpen(false)}
-        processData={activeProcess}
-        bpmnXml={bpmnXml}
-      />
+      {isSimulationModalOpen && activeProcess && (
+        <SimulationPanel
+          process={activeProcess}
+          onClose={() => setIsSimulationModalOpen(false)}
+          onHighlight={setSimHighlight}
+          ask={{ sop: sopDocumentText, referenceIds, model: chatModel || undefined, orgType }}
+          onProposeChange={(userText, instruction) => {
+            setIsSimulationModalOpen(false);
+            handleProposeChange(userText, instruction, '', 'simulasi');
+          }}
+        />
+      )}
 
-      <ValidationModal
-        isOpen={isValidationModalOpen}
-        onClose={() => setIsValidationModalOpen(false)}
-        processData={activeProcess}
-        onApplyRepairedProcess={(repaired) => {
-          setActiveProcess(repaired);
-          setBpmnXml(generateBpmnXml(repaired, { isSwimlane }));
-        }}
-      />
+      {isValidationModalOpen && activeProcess && (
+        <QualityPanel
+          process={activeProcess}
+          onClose={() => setIsValidationModalOpen(false)}
+          onMarks={setInspectMarks}
+          onApplyFix={handleQualityFix}
+          onAiFix={handleQualityAiFix}
+          onCompareLast={() => lastRevisionRef.current && setCompareId(LAST_REVISION)}
+          aiBusy={isProcessing}
+          aiLabel={liveStageLabel(processLog, 'AI memperbaiki temuan')}
+          aiDetail={processLog[processLog.length - 1]?.message}
+          aiError={processLog[processLog.length - 1]?.level === 'error' ? processLog[processLog.length - 1].message : undefined}
+        />
+      )}
     </div>
   );
 }

@@ -7,11 +7,9 @@ import { ViewMode } from '@/lib/types/process';
 import { FlowlesLogo } from './FlowlesLogo';
 import {
   Download,
-  Eye,
+  Settings,
+  ChevronRight,
   FileText,
-  Play,
-  ShieldCheck,
-  Layers,
   PanelRightClose,
   PanelRightOpen,
   Save as SaveIcon,
@@ -27,7 +25,7 @@ import {
 import { AuthUser } from '@/lib/auth/session';
 import { loadCurrentUser } from '@/lib/auth/clientSession';
 import { useTheme } from '@/lib/theme/ThemeContext';
-import { WorkspaceSettingsMenu } from '@/components/workspace/WorkspaceSettingsMenu';
+import { WorkspaceSettingsPanel } from '@/components/workspace/WorkspaceSettingsMenu';
 
 interface HeaderToolbarProps {
   viewMode: ViewMode;
@@ -41,10 +39,6 @@ interface HeaderToolbarProps {
   onToggleChat: () => void;
   isChatOpen: boolean;
   hasDiagram: boolean;
-  onOpenSimulationModal?: () => void;
-  onOpenValidationModal?: () => void;
-  isSwimlane: boolean;
-  onToggleSwimlane: () => void;
   /** Return false when saving failed so the button shows an error instead of "Saved". */
   onSave?: () => void | boolean | Promise<boolean>;
   /**
@@ -65,10 +59,6 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
   onToggleChat,
   isChatOpen,
   hasDiagram,
-  onOpenSimulationModal,
-  onOpenValidationModal,
-  isSwimlane,
-  onToggleSwimlane,
   onSave,
   saveState = 'dirty',
 }) => {
@@ -78,6 +68,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
   const [tempTitle, setTempTitle] = useState(fileName);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [profileView, setProfileView] = useState<'menu' | 'settings'>('menu');
   const [savedNotice, setSavedNotice] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -169,7 +160,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
             <button
               onClick={() => setIsMoreMenuOpen(!isMoreMenuOpen)}
               className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors text-xs font-bold"
-              title="Opsi Lanjutan Dokumen & Ekspor"
+              title="Unduh file"
             >
               •••
             </button>
@@ -181,7 +172,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                   className="absolute top-full left-0 mt-2 w-56 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-2xl py-2 z-50 text-xs text-neutral-800 dark:text-neutral-200 animate-in fade-in zoom-in-95"
                 >
                   <div className="px-3 py-1 text-[10px] uppercase font-bold text-neutral-400 dark:text-neutral-500">
-                    Ekspor & Unduhan
+                    Unduh
                   </div>
                   <button
                     onClick={() => {
@@ -216,52 +207,11 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                       disabled={!hasDiagram}
                       className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2 disabled:opacity-40"
                     >
-                      <FileText size={16} className="text-blue-600 dark:text-blue-400" />
-                      <span>Dokumen SOP</span>
+                      <FileText size={14} className="text-neutral-500" />
+                      <span>Dokumen SOP (PDF)</span>
                     </button>
                   )}
 
-                  <div className="border-t border-neutral-100 dark:border-neutral-800 my-1" />
-                  <div className="px-3 py-1 text-[10px] uppercase font-bold text-neutral-400 dark:text-neutral-500">
-                    Fitur Pemodelan
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      setIsMoreMenuOpen(false);
-                      onToggleSwimlane();
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
-                  >
-                    <Layers size={14} className="text-blue-600 dark:text-blue-400" />
-                    <span>{isSwimlane ? 'Matikan Swimlane' : 'Aktifkan Multi-Lane Swimlane'}</span>
-                  </button>
-
-                  {onOpenSimulationModal && (
-                    <button
-                      onClick={() => {
-                        setIsMoreMenuOpen(false);
-                        onOpenSimulationModal();
-                      }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
-                    >
-                      <Play size={14} className="text-emerald-600 dark:text-emerald-400" />
-                      <span>Simulasi Alur Proses</span>
-                    </button>
-                  )}
-
-                  {onOpenValidationModal && (
-                    <button
-                      onClick={() => {
-                        setIsMoreMenuOpen(false);
-                        onOpenValidationModal();
-                      }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center space-x-2"
-                    >
-                      <ShieldCheck size={14} className="text-blue-600 dark:text-blue-400" />
-                      <span>Periksa Kualitas BPMN</span>
-                    </button>
-                  )}
                 </div>
               </>
             )}
@@ -307,18 +257,6 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
 
       {/* Right: Save Button, Theme Toggle, AI Button & User Avatar */}
       <div className="flex items-center gap-2 lg:gap-3 min-w-0 justify-end">
-        {/* SOP document (PermenPAN-RB) as PDF */}
-        {onOpenSopDocument && hasDiagram && (
-          <button
-            onClick={onOpenSopDocument}
-            className="hidden md:inline-flex shrink-0 items-center gap-1.5 h-8 px-2.5 xl:px-3.5 rounded-[20px] border border-neutral-300 dark:border-neutral-700 text-xs font-medium text-neutral-900 dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
-            title="Buat dokumen SOP format PermenPAN-RB dan unduh sebagai PDF"
-          >
-            <Eye size={16} />
-            <span className='hidden xl:inline'>Preview</span>
-          </button>
-        )}
-
         {/* Save Button from Figma: outline pill border-[#acacac] rounded-[20px] */}
         <button
           onClick={handleSaveClick}
@@ -355,7 +293,6 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
           )}
         </button>
 
-        <WorkspaceSettingsMenu />
 
         {/* Theme Toggle Button */}
         <button
@@ -385,19 +322,33 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         {/* User Profile Avatar with Role & Menu */}
         <div className="relative pl-1">
           <button
-            onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
+            onClick={() => {
+              setProfileView('menu');
+              setIsProfileMenuOpen(!isProfileMenuOpen);
+            }}
             className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold text-sm shadow-sm hover:ring-2 hover:ring-neutral-200 transition-all overflow-hidden"
             title="Menu Akun"
           >
-            {user?.name ? user.name.slice(0, 2).toUpperCase() : <User size={18} />}
+            {user?.profile_image_url && !user.profile_image_url.startsWith('/user.png') ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.profile_image_url} alt={user.name || 'Foto profil'} className="w-full h-full object-cover" />
+            ) : user?.name ? (
+              user.name.slice(0, 2).toUpperCase()
+            ) : (
+              <User size={18} />
+            )}
           </button>
 
           {isProfileMenuOpen && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setIsProfileMenuOpen(false)} />
               <div
-                className="absolute right-0 top-full mt-2 w-52 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-xl py-2 z-50 text-xs animate-in fade-in zoom-in-95"
+                className={`absolute right-0 top-full mt-2 ${profileView === 'settings' ? 'w-80' : 'w-56'} bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-xl py-2 z-50 text-xs animate-in fade-in zoom-in-95 max-h-[calc(100vh-80px)] overflow-y-auto`}
               >
+                {profileView === 'settings' ? (
+                  <WorkspaceSettingsPanel onBack={() => setProfileView('menu')} />
+                ) : (
+                <>
                 <div className="px-3.5 py-2 border-b border-neutral-100 dark:border-neutral-800">
                   <p className="font-bold text-neutral-900 dark:text-white truncate">{user?.name || 'Pengguna'}</p>
                   <p className="text-[11px] text-neutral-400 truncate">{user?.email}</p>
@@ -424,12 +375,24 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                 )}
 
                 <button
+                  onClick={() => setProfileView('settings')}
+                  className="w-full flex items-center space-x-2 px-3.5 py-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-left transition"
+                >
+                  <Settings size={14} className="text-neutral-900 dark:text-white" />
+                  <span className="font-sm flex-1">Pengaturan workspace</span>
+                  <ChevronRight size={13} className="text-neutral-400" />
+                </button>
+
+                <div className="border-t border-neutral-100 dark:border-neutral-800 my-1" />
+                <button
                   onClick={handleLogout}
                   className="w-full flex items-center space-x-2 px-3.5 py-2.5 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-left transition font-sm"
                 >
                   <LogOut size={14} />
                   <span>Keluar (Logout)</span>
                 </button>
+                </>
+                )}
               </div>
             </>
           )}

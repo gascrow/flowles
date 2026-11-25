@@ -107,6 +107,8 @@ export interface ChatMessage {
   sources?: Array<{ id: string; title: string; locator: string; excerpt: string }>;
   /** On user messages: the editor state just before this message, so the chat can be undone to here. */
   checkpoint?: { process: SOPProcessExtraction | null; sop: string; title: string };
+  /** On result messages of an AI revision: what changed in the diagram. */
+  diff?: import('../bpmn/diff').ProcessDiff;
   status?: 'idle' | 'extracting' | 'converting' | 'success' | 'error';
 }
 

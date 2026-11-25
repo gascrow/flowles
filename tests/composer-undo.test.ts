@@ -28,6 +28,7 @@ test('workspace settings: stored values are validated, unknown values fall back 
     defaultView: 'canvas',
     defaultSwimlane: true,
     animateDrawing: DEFAULT_SETTINGS.animateDrawing,
+    writingAi: DEFAULT_SETTINGS.writingAi,
   });
   assert.equal(parseSettings({ defaultView: 'fullscreen' }).defaultView, DEFAULT_SETTINGS.defaultView);
 });

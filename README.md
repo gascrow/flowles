@@ -23,6 +23,14 @@ Dokumen SOP PermenPAN-RB / ISO ◄── BPMN 2.0 dialek Camunda 7 ◄── Nor
 
 Flowles adalah **jembatan pemodelan** menuju AlurKerja. Flowles tidak menjalankan proses dan tidak meniru fitur AlurKerja (task inbox, assignment, notifikasi).
 
+### Menjawab tiga masalah di Panduan Peserta
+
+| Masalah | Jawaban Flowles |
+|---|---|
+| **Modeling mahal**: cerita bisnis jadi BPMN butuh analis dan berhari-hari | SOP berbahasa Indonesia menjadi BPMN executable dalam hitungan detik: galat engine 62 → 0, akurasi 98%, setiap elemen terlacak ke kalimat SOP, dan AI bertanya balik bila SOP tidak lengkap. |
+| **SOP tercecer**: prosedur hidup di WhatsApp, spreadsheet, PDF | Catatan grup chat, PDF, DOCX, dan tabel PermenPAN-RB (sampai 5 berkas sekaligus) menjadi satu proses BPMN dan satu dokumen SOP resmi yang dijaga tetap sinkron. Peraturan instansi dikumpulkan di Pustaka Referensi. |
+| **Approval berlapis**: tanpa kepastian SLA dan tanpa jejak | **Analisis Persetujuan & SLA**: jumlah lapis persetujuan dan jabatan, persetujuan tanpa SLA, dan waktu maksimum proses, dihitung kode dari diagram. Batas waktu dicari dari peraturan di Pustaka Referensi (dengan kutipan pasal) dan dipasang sebagai timer pengingat yang executable. Jejaknya dicatat engine AlurKerja saat proses berjalan. |
+
 ## Hasil terukur
 
 Pipeline lama Flowles (commit `83b44f9`) dibandingkan dengan pipeline sekarang. Keduanya memakai model yang sama (`gemini-3.5-flash`) pada SOP fiktif pemerintah dan korporat. Laporan lengkap ada di [`docs/benchmark/README.md`](docs/benchmark/README.md).
@@ -44,7 +52,7 @@ Catatan kejujuran:
 
 | Kriteria | Yang dibuktikan Flowles |
 |---|---|
-| Relevansi masalah | Input SOP apa adanya: narasi, tabel PermenPAN-RB, catatan informal, unggahan PDF/DOCX/TXT. Lane = jabatan. Output dokumen SOP AP PermenPAN-RB No. 35/2012. Persona pemerintah atau perusahaan. |
+| Relevansi masalah | Menjawab tiga masalah di Panduan (tabel di atas). Input SOP apa adanya: narasi, tabel PermenPAN-RB, catatan informal, unggahan PDF/DOCX/TXT. Lane = jabatan. Output dokumen SOP AP PermenPAN-RB No. 35/2012. Persona pemerintah atau perusahaan. |
 | Kedalaman AI | Ekstraksi dibatasi JSON Schema, loop self-repair berbasis aturan bpmn.id, keterlacakan setiap elemen ke kalimat SOP, pertanyaan klarifikasi, asisten percakapan yang hanya mengusulkan perubahan (dengan konfirmasi), Pustaka Referensi (RAG) dengan sitasi yang diverifikasi kode, dasar hukum dokumen SOP yang diambil dari peraturan yang diunggah, panel Telusur (asumsi AI dan peringatan naskah tidak sinkron), log proses langsung dari setiap panggilan model. |
 | Kebenaran BPMN | bpmnlint `recommended` ditambah pemeriksaan kesiapan engine. Gateway eksplisit, default flow, ekspresi JUEL, `candidateGroups`, form keputusan, timer ISO 8601, `historyTimeToLive`. |
 | Dampak terukur | Tabel di atas, ditambah skrip benchmark yang bisa diulang. |
@@ -96,10 +104,12 @@ Login dengan akun **User** (bukan admin): Dashboard, riwayat chat, dan Pustaka R
 2. **Keterlacakan**: buka tab **Telusur** di panel Docs. Setiap kalimat SOP bertanda ✓ dengan chip elemen; klik chip untuk memilih elemen di kanvas. Kalimat yang belum tergambar punya tombol **Tambahkan ke diagram**.
 3. **AI bertanya balik**: jawab salah satu kartu klarifikasi. Diagram diperbarui dan jawabannya menjadi baris "Klarifikasi" di SOP.
 4. **Asisten dan Pustaka Referensi**: unggah peraturan di **Dashboard → Pustaka Referensi**, ketik `@` di chat untuk memilihnya, lalu tanyakan misalnya "berapa lama batas pemeriksaan cuti?". Jawaban mengutip [R1] dengan pasalnya, dan sitasinya diperiksa kode.
-5. **Kebenaran BPMN**: buka menu **Periksa Kualitas BPMN**. bpmnlint menunjukkan 0 galat. Unduh `.bpmn (AlurKerja / Camunda 7)`.
-6. **Dokumen SOP**: buka **Preview**, klik **Isi otomatis (AI)**, lalu buka tab **Periksa**. Dasar hukum terisi dari peraturan di Pustaka Referensi. Unduh PDF format PermenPAN-RB.
-7. **Kendali pengguna**: tunjukkan tombol stop (atau Esc), undo ke titik pesan tertentu, dan **Riwayat** chat.
-8. **On-premise**: tunjukkan pemilih model di chat dan **Admin → Koneksi AI**, tempat cloud dan Ollama diatur berdampingan.
+5. **Kebenaran BPMN**: klik **Kualitas** di bilah alat kanvas (di sebelah zoom, dengan skor kualitas). Temuan digaris di diagram; terapkan perbaikan standar, kirim sisanya ke AI. bpmnlint menunjukkan 0 galat. Unduh `.bpmn (AlurKerja / Camunda 7)` dari menu ••• di sebelah nama file.
+6. **Dokumen SOP**: klik ikon **Dokumen** di bilah alat kanvas, klik **Isi otomatis**, ikuti langkah Identitas → Mutu baku → Pendukung → Periksa sambil garis kelengkapan naik. Dasar hukum terisi dari peraturan di Pustaka Referensi. Unduh PDF format PermenPAN-RB.
+7. **Simulasi**: klik ▶ di bilah alat kanvas. Jalankan langkah demi langkah, pilih jawaban di keputusan, lalu tanyakan sesuatu tentang langkah aktif (misalnya dasar aturannya). Tutup dengan ringkasan jalur.
+8. **Persetujuan & SLA**: di kartu atas tab Telusur, tunjukkan jumlah lapis persetujuan, persetujuan tanpa SLA, dan waktu maksimum. Klik **Pakai SLA** pada usulan yang mengutip pasal peraturan. Timer pengingat muncul di diagram dan angka waktu maksimum diperbarui.
+9. **Kendali pengguna**: setelah jawaban klarifikasi atau perintah di chat, tunjukkan kartu **Perubahan** (apa yang ditambah dan diubah), sorotan hijau dan kuning di kanvas, dan **Bandingkan sebelum/sesudah**. Lalu tombol stop (atau Esc), undo ke titik pesan tertentu, dan **Riwayat** chat.
+10. **On-premise**: tunjukkan pemilih model di chat dan **Admin → Koneksi AI**, tempat cloud dan Ollama diatur berdampingan.
 
 ### Akun juri
 
@@ -137,9 +147,22 @@ Halaman `/demo` hanya tur tampilan dashboard. Fitur AI di User Tools membutuhkan
 - **Lampiran**: PDF/DOCX/TXT/MD yang diunggah tampil sebagai kartu pratinjau (nama, ukuran, halaman, cuplikan) dan baru diproses setelah dikonfirmasi.
 - **Log proses langsung** (`lib/ai/pipelineLog.ts`, NDJSON stream): setiap panggilan model, validasi, temuan kualitas, putaran self-repair, normalisasi, dan bpmnlint muncul saat terjadi, seperti panel terminal. Semua baris adalah kejadian nyata pipeline. Pintasan Ctrl+`.
 - **Animasi penggambaran**: diagram baru muncul dari start ke end, elemen demi elemen (efek visual pada diagram yang sudah jadi; bisa dimatikan).
+- **Simulasi naratif** (`lib/simulation/narrate.ts`, tombol ▶ di kanvas): panel di samping kanvas menjalankan proses seperti engine. Token berjalan dari start, langkah aktif dan jalur yang dilewati disorot di diagram, cabang paralel menunggu di join-nya, dan di setiap keputusan pengguna memilih jawabannya (ekspresi engine-nya ditampilkan). Narasi setiap langkah (pelaksana, tindakan, SLA dan pengingat, form keputusan, kutipan kalimat SOP) dirangkai kode dan ditampilkan dengan efek mengetik, jadi instan, jalan on-premise, dan tidak mengarang. **Tanya tentang langkah ini** mengirim pertanyaan ke asisten dengan konteks langkah aktif (sitasi peraturan diverifikasi), dan **tandai tidak sesuai** mengubah masukan pengguna menjadi usulan perubahan di chat yang perlu dikonfirmasi. Di akhir tampil ringkasan jalur: jumlah langkah, jabatan, dan waktu maksimum jalur itu.
+- **Jejak perubahan** (`lib/bpmn/diff.ts`): setiap revisi AI (jawaban klarifikasi, perintah di chat, aksi dari Telusur) dan setiap SLA yang dipasang dibandingkan dengan versi sebelumnya oleh kode. Kartu hasil di chat menampilkan daftar **ditambah / diubah (misalnya pelaksana Kepala Bagian → Sekretaris Dinas) / dihapus**, yang bisa diklik untuk memilih elemennya. Kanvas menyorot elemen baru (hijau) dan yang diubah (kuning) sampai disembunyikan atau Anda mulai mengedit; legenda di bawah kanvas punya tombol **Bandingkan**, dan sorotan yang sudah disembunyikan bisa ditampilkan lagi dengan ikon riwayat di bilah alat kanvas untuk perubahan terakhir apa pun, termasuk perbaikan standar, ganti nama, dan SLA yang tidak lewat chat. **Bandingkan sebelum/sesudah** menampilkan kedua versi berdampingan di viewer read-only. Ringkasannya juga tercatat di log dan riwayat chat.
 - **Kendali pengguna**: tombol stop atau Esc membatalkan panggilan model; salin per pesan atau seluruh chat; undo ke titik pesan tertentu dengan konfirmasi; **Riwayat** chat tersimpan per file di backend.
 - **Pemilih model**: pengguna memilih model dari daftar yang diizinkan admin (cloud atau Ollama lokal), atau Otomatis.
-- **Pengaturan workspace** (ikon gir): log, animasi, swimlane, tampilan bawaan, dan daftar pintasan keyboard (Enter, Esc, Ctrl+S, Ctrl+`, @).
+- **Pengaturan workspace** (menu akun di foto profil → Pengaturan workspace): log, animasi, swimlane, tampilan bawaan, dan daftar pintasan keyboard (Enter, Esc, Ctrl+S, Ctrl+`, @).
+
+### Analisis Persetujuan & SLA (`lib/validation/approvals.ts`, `lib/references/sla.ts`)
+
+Kartu di atas tab **Telusur** panel Docs, dihitung kode dari diagram setiap kali diagram berubah:
+
+- **Lapis persetujuan**: langkah persetujuan (user task sebelum gateway keputusan, atau bernama setujui/tanda tangani/sahkan) pada jalur terpanjang, beserta jabatannya, misalnya Kepala Subbagian Umum → Kepala Bagian → Sekretaris Daerah.
+- **Persetujuan tanpa SLA**: persetujuan yang bisa menunggu tanpa batas waktu.
+- **Waktu maksimum proses**: jumlah SLA di jalur paling lambat dari start ke end (loop revisi diabaikan). Bila ada langkah tanpa SLA, angkanya ditulis "≥" dan jumlah langkahnya disebut.
+- **SLA dari peraturan**: untuk langkah tanpa batas waktu, kode mencari kalimat di peraturan yang dipilih yang menyebut jabatan dan tindakan yang sama beserta batas waktunya ("paling lama 1 (satu) hari kerja"). Usulan selalu tampil dengan kutipan dan pasalnya. Syarat pengajuan di muka ("paling lambat 3 hari kerja sebelum tanggal cuti") tidak dihitung sebagai SLA. Tidak ada panggilan AI di langkah ini.
+- **Pakai SLA / Tetapkan**: Flowles mengisi SLA langkah itu, menambahkan timer non-interrupting yang mengirim pengingat bila batas waktu terlewati (persetujuannya tetap menunggu), dan mencatat baris "Batas waktu: … (Pasal 5 Peraturan …)" di SOP agar tetap terlacak. Diagram tetap lolos bpmnlint.
+- Log proses mencatat ringkasannya setiap kali diagram dibuat atau diubah, misalnya "3 lapis persetujuan (3 jabatan), 2 dari 3 persetujuan tanpa SLA, waktu maksimum minimal 1 hari".
 
 ### Pustaka Referensi (RAG ringan, `lib/references/`)
 
@@ -156,20 +179,25 @@ Halaman `/demo` hanya tur tampilan dashboard. Fitur AI di User Tools membutuhkan
   - gateway = pertanyaan.
 - Setiap temuan punya pesan untuk pengguna non-teknis, skor 0–100, dan pihak yang memperbaikinya: `auto`, `ai`, atau `user`.
 - `lib/ai/repair.ts` mengirim temuan `ai` kembali ke LLM, paling banyak 2 putaran. Jawaban baru hanya dipakai bila hasilnya lebih baik.
+- **Panel Kualitas** (tombol perisai di kanvas) tampil di samping diagram. Setiap temuan digaris merah atau kuning di diagram, dan klik temuan memfokuskan elemennya. Setiap temuan menyebut standar bpmn.id yang dilanggar beserta saran perbaikannya, dikelompokkan menjadi:
+  - **Perbaikan standar** (`lib/validation/quickFix.ts`): instan tanpa AI, misalnya nama task tanpa pelaksana ("Staf mengajukan permintaan" → "Ajukan Permintaan"), keputusan sebagai pertanyaan ("Cek stok barang" → "Stok barang?"), label cabang, satu jalur default, langkah pengingat setelah timer, atau **menghubungkan kalimat SOP ke langkah yang sudah tergambar** (misalnya "Staf merevisi permohonan ulang" ↔ "Revisi Permohonan") alih-alih menambah langkah ganda;
+  - **Perlu pemahaman proses**: dikirim ke AI dalam **satu** permintaan terarah (JSON Schema, log berjalan). Hasilnya disorot di diagram, tercatat di chat dengan titik undo, dan panel menyebut berapa temuan yang teratasi atau tersisa;
+  - **Perlu keputusan Anda**: hal yang bergantung pada isi SOP, dengan isian ganti nama bila relevan.
 
 ### Keterlacakan SOP dan pertanyaan klarifikasi
 
 - **Keterlacakan** (`lib/ai/trace.ts`): setiap elemen membawa kutipan kalimat SOP asalnya (`sourceText`). Pencocokan memahami imbuhan bahasa Indonesia ("memeriksa" ↔ "periksa").
 - **Cakupan SOP**: persentase kalimat langkah yang sudah tergambar di diagram. Elemen yang tidak ada di SOP ditandai sebagai asumsi AI.
 - **Pertanyaan klarifikasi**: AI mengajukan paling banyak 3 pertanyaan dengan pilihan jawaban. Jawaban diproses `POST /api/refine-bpmn`.
-- **Panel Docs, tab Telusur**:
+- **Panel Docs, tab Edit**: naskah bisa dimulai dari **template** (Tujuan, Pihak yang terlibat, Langkah-langkah). Saat menulis, teks samar menyarankan isi berikutnya: tujuan dan jabatan langsung (tanpa AI), sedangkan **langkah berikutnya** disarankan dari pola umum SOP (ajukan → periksa → keputusan → catat/terbitkan → sampaikan → arsipkan) dengan jabatan yang Anda tulis, **tanpa AI dan tanpa token**. Saran yang lebih kontekstual bisa diminta dari AI dengan tombol **Sarankan dengan AI** (`POST /api/sop-suggest`). Di menu akun → Pengaturan workspace, pilih **Tanpa AI**, **AI saat diminta** (bawaan), atau **AI otomatis**. Tab untuk memakai saran, Esc untuk mengabaikan.
+- **Panel Docs, tab Telusur**: kalimat SOP tampil sebagai timeline.
   - status per kalimat SOP: ✓ tergambar (dengan chip elemen) atau ⚠ belum tergambar (dengan tombol **Tambahkan ke diagram**);
   - **Asumsi AI**: elemen yang tidak disebut di SOP. **Terima** mencatatnya ke SOP sebagai klarifikasi, **Hapus** diusulkan lewat chat;
   - **peringatan tidak sinkron**: bila naskah diedit setelah diagram dibuat, panel menyebut kalimat yang berubah dan menawarkan **Perbarui diagram**.
 
 ### Dokumen SOP (PermenPAN-RB atau format umum)
 
-Tombol **Preview** di User Tools membuka editor dokumen dengan dua template:
+Ikon **Dokumen** di bilah alat kanvas (juga "Dokumen SOP (PDF)" di menu ••• nama file) membuka editor dokumen dengan dua template:
 
 - **SOP AP PermenPAN-RB No. 35/2012**:
   - halaman identitas;
@@ -177,7 +205,7 @@ Tombol **Preview** di User Tools membuka editor dokumen dengan dua template:
   - diagram.
 - **Format umum (gaya ISO 9001)**.
 
-**Isi otomatis (AI)** hanya mengisi kolom yang masih kosong. Dasar hukum hanya diterima bila peraturan itu disebut di naskah SOP atau berasal dari **Pustaka Referensi** yang dipilih di chat. Untuk peraturan dari pustaka, judul resminya ("Peraturan … Nomor 7 Tahun 2024 tentang …") dibaca kode dari kepala dokumen yang diunggah, bukan ditulis AI, dan hanya dipakai bila isinya relevan dengan SOP. Pengecekannya dilakukan oleh kode. Tab **Periksa** menjalankan pemeriksaan silang, misalnya batas waktu di SOP yang berbeda dengan SLA di diagram. **Unduh PDF** memakai dialog cetak browser.
+Editor dokumen disusun sebagai 4 langkah (Identitas, Mutu baku, Pendukung, Periksa) dengan garis kelengkapan dokumen. **Isi otomatis** hanya mengisi kolom yang masih kosong, dan kolom yang diisinya diberi tanda "otomatis" sampai Anda memeriksanya. Dasar hukum hanya diterima bila peraturan itu disebut di naskah SOP atau berasal dari **Pustaka Referensi** yang dipilih di chat. Untuk peraturan dari pustaka, judul resminya ("Peraturan … Nomor 7 Tahun 2024 tentang …") dibaca kode dari kepala dokumen yang diunggah, bukan ditulis AI, dan hanya dipakai bila isinya relevan dengan SOP. Pengecekannya dilakukan oleh kode. Tab **Periksa** menjalankan pemeriksaan silang, misalnya batas waktu di SOP yang berbeda dengan SLA di diagram. **Unduh PDF** memakai dialog cetak browser.
 
 ### Unggah SOP
 
@@ -234,19 +262,19 @@ app/
   dashboard/          Dashboard, Discover SOP & Preset
   admin/              User management, Koneksi AI, pengaturan
   api/                generate-bpmn, refine-bpmn, repair-bpmn, lint-bpmn, chat-assist,
-                      models, references, diagrams, upload-sop, sop-document/autofill, admin/*
+                      models, references, sla-suggest, sop-suggest, diagrams, upload-sop, sop-document/autofill, admin/*
 lib/
   ai/                 prompt, JSON schema, self-repair, refine, trace, asisten, log proses, sinkron SOP
   bpmn/               normalize, executable, xmlGenerator, lint, fromCanvas, animasi, fit kanvas
-  references/         Pustaka Referensi: pencarian, sitasi, dasar hukum
+  references/         Pustaka Referensi: pencarian, sitasi, dasar hukum, SLA dari peraturan
   chat/               riwayat chat, lampiran, titik undo
   workspace/          pengaturan workspace
-  validation/         quality.ts (aturan bpmn.id, skor, cakupan)
+  validation/         quality.ts (aturan bpmn.id, skor, cakupan), approvals.ts (lapis persetujuan, SLA)
   sop/                dokumen SOP PermenPAN-RB / ISO, isi otomatis, pemeriksaan silang
   discover/           pustaka SOP referensi dan pencarian
   server/             klien LLM (fallback, retry, batal), stream NDJSON, konfigurasi model, notifikasi admin
 components/           chat, canvas, docs, sop, discover, references, workspace, admin, onboarding, layout
-tests/                100 tes node:test (npm test)
+tests/                120 tes node:test (npm test)
 scripts/              benchmark-lint, benchmark-llm, benchmark-report, export-reference, baseline/
 docs/benchmark/       laporan benchmark, estimasi waktu manual, diagram referensi
 backend/              FastAPI
@@ -255,7 +283,7 @@ backend/              FastAPI
 ## Tes dan benchmark
 
 ```bash
-npm test                                                   # 100 tes unit dan pipeline
+npm test                                                   # 120 tes unit dan pipeline
 npm run benchmark:lint                                     # 12 diagram sampel, generator lama vs baru
 npm run benchmark:report -- models/gemini-3.5-flash        # benchmark LLM, sebelum vs sesudah
 npm run benchmark:report -- models/gemini-3.5-flash --failed   # ulang SOP yang gagal karena kuota
@@ -274,7 +302,7 @@ Tes dan benchmark membutuhkan Node.js 22 atau lebih baru, karena `bpmn-moddle` h
 - Rencana pengembangan:
   - deploy langsung ke engine AlurKerja;
   - review diagram oleh tim;
-  - batas waktu dari peraturan di Pustaka Referensi dipakai sebagai timer SLA;
+  - unggah SOP dari spreadsheet (XLSX/CSV);
   - OCR untuk PDF hasil scan.
 
 ---
@@ -302,7 +330,8 @@ Variabel lain yang tersedia:
 
 | Variabel | Fungsi |
 |---|---|
-| `FLOWLESS_LLM_TIMEOUT_MS` | Batas waktu tiap panggilan LLM |
+| `FLOWLESS_LLM_TIMEOUT_MS` | Batas waktu tiap panggilan LLM (model terakhir di daftar) |
+| `FLOWLESS_LLM_FALLBACK_AFTER_MS` | Model yang belum menjawab setelah waktu ini (bawaan 60000) dilewati ke model cadangan berikutnya |
 | `FLOWLESS_LLM_JSON_SCHEMA=false` | Matikan JSON Schema bila penyedia menolaknya |
 
 Pilihan model dari halaman admin disimpan di `.data/flowless-models.json` (di-gitignore).

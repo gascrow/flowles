@@ -6,7 +6,7 @@ import { createFlowlessLlm } from '@/lib/server/llm';
 import { analyzeProcess } from '@/lib/validation/quality';
 import { findReferenceSop } from '@/lib/discover/library';
 import { requireUser } from '@/lib/auth/session';
-import { PipelineLog, logLint, logPreparation, logQuality, logRepairRounds } from '@/lib/ai/pipelineLog';
+import { PipelineLog, logApprovals, logLint, logPreparation, logQuality, logRepairRounds } from '@/lib/ai/pipelineLog';
 import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
 import { lintBpmnXml } from '@/lib/bpmn/lint';
 import type { SOPProcessExtraction } from '@/lib/types/process';
@@ -20,6 +20,7 @@ async function finish(raw: SOPProcessExtraction, narrative: string, log: Pipelin
   logPreparation(log, raw, processData);
   const quality = analyzeProcess(processData);
   logQuality(log, quality);
+  logApprovals(log, processData);
   try {
     logLint(log, await lintBpmnXml(generateBpmnXml(processData, { isSwimlane: true })));
   } catch (err) {

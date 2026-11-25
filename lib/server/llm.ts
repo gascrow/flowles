@@ -7,6 +7,12 @@ import { orderModels } from '../ai/models';
 
 /** Local models on a laptop are slow; override with FLOWLESS_LLM_TIMEOUT_MS. */
 const LLM_TIMEOUT_MS = Number(process.env.FLOWLESS_LLM_TIMEOUT_MS) || 180000;
+/**
+ * A model that has not answered after this long is skipped for the next one in the list (a hanging
+ * cloud model would otherwise keep the user waiting minutes). The last model always gets the full time,
+ * so a single slow local model is not cut off. Override with FLOWLESS_LLM_FALLBACK_AFTER_MS.
+ */
+const FALLBACK_AFTER_MS = Number(process.env.FLOWLESS_LLM_FALLBACK_AFTER_MS) || 60000;
 /** Set FLOWLESS_LLM_JSON_SCHEMA=false for a provider that rejects `response_format: json_schema`. */
 const USE_JSON_SCHEMA = (process.env.FLOWLESS_LLM_JSON_SCHEMA || 'true').toLowerCase() !== 'false';
 
@@ -54,6 +60,7 @@ export async function createFlowlessLlm(
   const exhaustedUntil: Map<string, number> = exhausted || new Map();
   (globalThis as any).__flowlesExhaustedModels = exhaustedUntil;
 
+  const timeoutFor = (model: string) => (model === models[models.length - 1] ? LLM_TIMEOUT_MS : Math.min(LLM_TIMEOUT_MS, FALLBACK_AFTER_MS));
   const post = (path: string, model: string, messages: LlmMessage[]) =>
     fetch(`${base}${path}`, {
       method: 'POST',
@@ -67,7 +74,7 @@ export async function createFlowlessLlm(
           ? { response_format: { type: 'json_schema', json_schema: { name: schemaName, schema } } }
           : {}),
       }),
-      signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(LLM_TIMEOUT_MS)]) : AbortSignal.timeout(LLM_TIMEOUT_MS),
+      signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(timeoutFor(model))]) : AbortSignal.timeout(timeoutFor(model)),
     });
 
   const attempt = async (model: string, messages: LlmMessage[]): Promise<Attempt> => {
@@ -92,6 +99,7 @@ export async function createFlowlessLlm(
       const content = (data as any)?.choices?.[0]?.message?.content;
       return typeof content === 'string' ? { kind: 'ok', content } : { kind: 'failed', detail: 'jawaban kosong' };
     } catch (err) {
+      if ((err as Error)?.name === 'TimeoutError') return { kind: 'failed', detail: `tidak menjawab dalam ${Math.round(timeoutFor(model) / 1000)} s` };
       return { kind: 'failed', detail: String(err).slice(0, 160) };
     }
   };

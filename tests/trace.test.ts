@@ -118,3 +118,16 @@ test('trace: a decision with an empty quote still links when its question matche
   const q = { ...process, elements: process.elements.map((e) => (e.id === 'G' ? { ...e, name: 'Nominal di atas 5 juta?', sourceText: '' } : e)) };
   assert.equal(traceProcess(q).elementSentence['G'], null);
 });
+
+test('trace: a chat change-history line is not a missing SOP step', async () => {
+  const { traceProcess } = await import('../lib/ai/trace');
+  const sop = 'SOP\n1. Pegawai mengajukan permohonan cuti.\nPerubahan: Ubah pelaksana langkah persetujuan menjadi Sekretaris Dinas.\nPerubahan: 1. Ubah pelaksana userTask \'Setujui\' dari Kepala Bagian menjadi Sekretaris Dinas (sesuaikan lane).';
+  const process = {
+    processName: 'P',
+    elements: [{ id: 'T1', type: 'userTask', name: 'Ajukan permohonan cuti', actor: 'Pegawai', sourceText: 'Pegawai mengajukan permohonan cuti.' }],
+    flows: [],
+  } as any;
+  const t = traceProcess(process, sop);
+  assert.equal(t.coverage.percent, 100);
+  assert.ok(t.sentences.filter((s) => /Ubah pelaksana/.test(s.text)).every((s) => !s.isStep));
+});

@@ -16,9 +16,31 @@ export function clarificationLine(question: string, answer: string): string {
   return `Klarifikasi: ${question.trim()} Jawaban: ${answer.trim()}`;
 }
 
+/**
+ * An element that already existed keeps the SOP sentence it was traced to: a revision that only
+ * renames or re-assigns it must not leave that sentence "not modeled" (models sometimes replace the
+ * quote with the clarification line). The new quote is kept only if the old sentence is still covered
+ * by another element or is no longer in the SOP.
+ */
+export function keepTrace(before: SOPProcessExtraction, after: SOPProcessExtraction, narrative: string): SOPProcessExtraction {
+  const old = new Map(before.elements.map((e) => [e.id, (e.sourceText || '').trim()]));
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+  const text = norm(narrative);
+  const elements = after.elements.map((e) => ({ ...e }));
+  for (const e of elements) {
+    const was = old.get(e.id);
+    const now = (e.sourceText || '').trim();
+    if (!was || norm(was) === norm(now) || !text.includes(norm(was))) continue;
+    const stillCovered = elements.some((o) => o !== e && norm(o.sourceText || '') === norm(was));
+    if (!stillCovered) e.sourceText = was;
+  }
+  return { ...after, elements };
+}
+
 /** The line added to the SOP for a change the user asked for in the chat. */
 export function changeLine(instruction: string): string {
-  return `Perubahan: ${instruction.trim()}`;
+  // One line, so a numbered instruction stays one change entry.
+  return `Perubahan: ${instruction.replace(/\s*\n\s*/g, ' ').trim()}`;
 }
 
 /**
@@ -83,7 +105,7 @@ async function applyRefinement(
     maxRepairs: 1,
     narrative: updatedNarrative,
   });
-  const result = repaired.process!;
+  const result = keepTrace(process, repaired.process!, updatedNarrative);
 
   // Mark the answered question (if any), keep the other open ones, add genuinely new questions.
   const previous = (process.clarifications || []).map((c) =>

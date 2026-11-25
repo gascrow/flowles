@@ -155,7 +155,14 @@ export function traceProcess(process: SOPProcessExtraction, narrative = process.
   const best = (query: string, threshold: number): number | null => {
     const q = norm(query);
     if (!q) return null;
-    const exact = sentences.findIndex((s) => norm(s.text).includes(q) || (q.length > 20 && q.includes(norm(s.text))));
+    // Exact sentence first; then a sentence containing the quote; then a quote containing a whole
+    // sentence (a fragment like '".' normalizes to nothing and must never match everything).
+    const same = sentences.findIndex((s) => norm(s.text) === q);
+    if (same >= 0) return same;
+    const exact = sentences.findIndex((s) => {
+      const t = norm(s.text);
+      return t.length >= 3 && (t.includes(q) || (q.length > 20 && t.length >= 12 && q.includes(t)));
+    });
     if (exact >= 0) return exact;
     const qw = words(query);
     let bestIdx: number | null = null;
@@ -198,6 +205,31 @@ export function traceProcess(process: SOPProcessExtraction, narrative = process.
         elementSentence[el.id] === null
     )
     .map((el) => el.id);
+
+  // "Perubahan: ..." lines are the change history written by chat revisions (e.g. a new position for a
+  // step). When no element quotes them, they describe an edit already made, not a step to draw.
+  const lineOf = (s: SopSentence) => {
+    const from = narrative.lastIndexOf('\n', Math.max(0, s.start - 1)) + 1;
+    const to = narrative.indexOf('\n', s.start);
+    return narrative.slice(from, to < 0 ? undefined : to).trim();
+  };
+  for (const s of sentences) if (s.isStep && !s.elementIds.length && /^perubahan\s*:/i.test(lineOf(s))) s.isStep = false;
+  // An answered clarification recorded in the SOP ("Klarifikasi: <question> Jawaban: <answer>") that only
+  // changed an existing element (a new name, another position) is covered by the element it was about;
+  // without such an element the answer is a note, not a step to draw.
+  const answered = (process.clarifications || []).filter((c) => c.answer && c.question);
+  const elementIds = new Set(process.elements.map((e) => e.id));
+  for (const s of sentences) {
+    if (!s.isStep || s.elementIds.length) continue;
+    const line = lineOf(s);
+    if (!/^klarifikasi\s*:/i.test(line)) continue;
+    const c = answered.find((q) => norm(line).includes(norm(q.question).replace(/[?]+$/, '').trim()));
+    if (!c) continue;
+    if (c.elementId && elementIds.has(c.elementId)) s.elementIds.push(c.elementId);
+    else s.isStep = false;
+  }
+  // A question is not a step to draw (e.g. a clarification question that was written into the SOP).
+  for (const s of sentences) if (s.isStep && !s.elementIds.length && /\?\s*$/.test(s.text)) s.isStep = false;
 
   const steps = sentences.filter((s) => s.isStep);
   const covered = steps.filter((s) => s.elementIds.length > 0).length;
