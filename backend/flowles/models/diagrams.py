@@ -26,6 +26,7 @@ class Diagram(Base):
     content = Column(Text, nullable=True)  # SOP narrative
     xml = Column(Text, nullable=True)  # BPMN 2.0 XML
     process = Column(JSON, nullable=True)  # SOPProcessExtraction JSON
+    chat = Column(JSON, nullable=True)  # chat messages of the editor session that made this diagram
 
     status = Column(Text, nullable=False, default='draft')
     category = Column(Text, nullable=True)
@@ -53,6 +54,7 @@ class DiagramModel(BaseModel):
     content: Optional[str] = None
     xml: Optional[str] = None
     process: Optional[dict] = None
+    chat: Optional[list] = None
     status: str = 'draft'
     category: Optional[str] = None
     elements_count: int = 0
@@ -70,6 +72,7 @@ class DiagramModel(BaseModel):
 STATUSES = ('draft', 'completed', 'verified')
 MAX_XML_CHARS = 5_000_000
 MAX_TEXT_CHARS = 1_000_000
+MAX_CHAT_MESSAGES = 500
 
 
 class DiagramUpdateForm(BaseModel):
@@ -80,6 +83,7 @@ class DiagramUpdateForm(BaseModel):
     content: Optional[str] = Field(default=None, max_length=MAX_TEXT_CHARS)
     xml: Optional[str] = Field(default=None, max_length=MAX_XML_CHARS)
     process: Optional[dict] = None
+    chat: Optional[list[dict]] = Field(default=None, max_length=MAX_CHAT_MESSAGES)
     status: Optional[str] = Field(default=None, pattern='^(draft|completed|verified)$')
     category: Optional[str] = Field(default=None, max_length=200)
     elements_count: Optional[int] = Field(default=None, ge=0)

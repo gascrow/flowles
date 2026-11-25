@@ -39,6 +39,12 @@ export function parseDynamicSopNarrative(text: string): SOPProcessExtraction {
   const firstLineIsHeading =
     processTitle !== 'Alur Proses Bisnis' && cleanText.includes('\n') && !/[.!?]$/.test(firstLine);
 
+  // 1.5. Detect Tabular SOP (Format SOP AP PermenPAN-RB / Markdown Table)
+  const tableRows = extractSopTableRows(cleanText);
+  if (tableRows && tableRows.length > 0) {
+    return buildProcessFromTable(processTitle, tableRows, cleanText);
+  }
+
   // 2. Extract Candidate Action Steps
   const rawLines = cleanText
     .split(/\r?\n/)
@@ -229,5 +235,173 @@ export function parseDynamicSopNarrative(text: string): SOPProcessExtraction {
     elements,
     flows,
     sopNarrative: text,
+  };
+}
+
+interface SopTableRow {
+  task: string;
+  actor: string;
+  sla?: string;
+  output?: string;
+}
+
+function extractSopTableRows(text: string): SopTableRow[] | null {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.includes('|'));
+  if (lines.length < 3) return null;
+
+  const headerIdx = lines.findIndex((l) => /kegiatan|aktivitas|langkah|uraian/i.test(l));
+  if (headerIdx === -1) return null;
+
+  const headers = lines[headerIdx]
+    .split('|')
+    .map((c) => c.trim().toLowerCase())
+    .filter(Boolean);
+
+  const taskCol = headers.findIndex((h) => /kegiatan|aktivitas|langkah|uraian/i.test(h));
+  const actorCol = headers.findIndex((h) => /pelaksana|aktor|jabatan|penanggung/i.test(h));
+  const timeCol = headers.findIndex((h) => /waktu|durasi|sla/i.test(h));
+  const outCol = headers.findIndex((h) => /output|hasil|kelengkapan/i.test(h));
+
+  const rows: SopTableRow[] = [];
+  for (let i = headerIdx + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^[|\s\-:]+$/.test(line)) continue;
+    const cols = line
+      .split('|')
+      .map((c) => c.trim())
+      .filter(Boolean);
+    if (cols.length < 2) continue;
+
+    const task = taskCol >= 0 && cols[taskCol] ? cols[taskCol] : cols[1];
+    const actor = actorCol >= 0 && cols[actorCol] ? cols[actorCol] : 'Pelaksana Proses';
+    const sla = timeCol >= 0 && cols[timeCol] ? cols[timeCol] : undefined;
+    const output = outCol >= 0 && cols[outCol] ? cols[outCol] : undefined;
+
+    if (task && task.length > 3) {
+      rows.push({ task, actor, sla, output });
+    }
+  }
+
+  return rows.length > 0 ? rows : null;
+}
+
+function buildProcessFromTable(
+  processTitle: string,
+  rows: SopTableRow[],
+  rawText: string
+): SOPProcessExtraction {
+  const elements: ProcessElement[] = [];
+  const flows: ProcessFlow[] = [];
+
+  const startId = 'StartEvent_1';
+  elements.push({
+    id: startId,
+    type: 'startEvent',
+    name: `Mulai ${processTitle}`,
+    actor: rows[0].actor || 'Inisiator',
+  });
+
+  let prevId = startId;
+  let idx = 1;
+
+  rows.forEach((row) => {
+    const isDecision =
+      row.task.toLowerCase().startsWith('jika') ||
+      row.task.toLowerCase().includes('persetujuan') ||
+      row.task.toLowerCase().includes('evaluasi') ||
+      row.task.toLowerCase().includes('apakah');
+
+    if (isDecision) {
+      const gwId = `Gateway_${idx++}`;
+      let gwName = row.task.slice(0, 30);
+      if (!gwName.endsWith('?')) gwName += '?';
+
+      elements.push({
+        id: gwId,
+        type: 'exclusiveGateway',
+        name: gwName,
+        actor: row.actor,
+        slaDuration: row.sla,
+        description: row.output ? `Output: ${row.output}` : undefined,
+      });
+
+      flows.push({
+        id: `Flow_${prevId}_${gwId}`,
+        sourceRef: prevId,
+        targetRef: gwId,
+      });
+
+      const approveId = `Task_${idx++}`;
+      elements.push({
+        id: approveId,
+        type: 'userTask',
+        name: 'Proses Lanjut (Disetujui)',
+        actor: row.actor,
+      });
+      flows.push({
+        id: `Flow_${gwId}_Approve`,
+        sourceRef: gwId,
+        targetRef: approveId,
+        condition: 'Disetujui / Sesuai',
+      });
+
+      const rejectEndId = `EndEvent_Revisi_${idx++}`;
+      elements.push({
+        id: rejectEndId,
+        type: 'endEvent',
+        name: 'Pengajuan Ditolak / Revisi',
+        actor: row.actor,
+      });
+      flows.push({
+        id: `Flow_${gwId}_Reject`,
+        sourceRef: gwId,
+        targetRef: rejectEndId,
+        condition: 'Ditolak / Tidak Lengkap',
+      });
+
+      prevId = approveId;
+    } else {
+      const taskId = `Task_${idx++}`;
+      elements.push({
+        id: taskId,
+        type: 'userTask',
+        name: row.task,
+        actor: row.actor,
+        slaDuration: row.sla,
+        description: row.output ? `Output: ${row.output}` : undefined,
+      });
+
+      flows.push({
+        id: `Flow_${prevId}_${taskId}`,
+        sourceRef: prevId,
+        targetRef: taskId,
+      });
+
+      prevId = taskId;
+    }
+  });
+
+  const endId = 'EndEvent_1';
+  elements.push({
+    id: endId,
+    type: 'endEvent',
+    name: 'Proses Selesai',
+    actor: rows[rows.length - 1].actor || 'Sistem',
+  });
+
+  flows.push({
+    id: `Flow_${prevId}_${endId}`,
+    sourceRef: prevId,
+    targetRef: endId,
+  });
+
+  return {
+    processName: processTitle,
+    elements,
+    flows,
+    sopNarrative: rawText,
   };
 }

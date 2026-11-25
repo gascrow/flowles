@@ -68,8 +68,8 @@ export interface AiPreset {
   prompt: string;
 }
 
-/** Sidebar view: 'all' | 'archive' | 'trash' | 'presets' | 'styles' | 'models' | `folder:<id>` */
-export type SidebarView = 'all' | 'archive' | 'trash' | 'presets' | 'styles' | 'models' | `folder:${string}`;
+/** Sidebar view: 'all' | 'archive' | 'trash' | 'presets' | 'references' | 'styles' | 'models' | `folder:<id>` */
+export type SidebarView = 'all' | 'archive' | 'trash' | 'presets' | 'references' | 'styles' | 'models' | `folder:${string}`;
 /** Tabs inside "All Files" */
 export type FilesTab = 'all' | 'recents' | 'created' | 'folders' | 'unsorted';
 export type SettingsSection = 'members' | 'api' | 'team' | 'profile' | 'appearance';
@@ -294,7 +294,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
         const savedPersonal = (saved.teams || []).find((t) => t.id === `team-${u.id}`);
         const personal: Team = {
           id: `team-${u.id}`,
-          name: savedPersonal?.name || `${u.name}'s Team`,
+          name: savedPersonal?.name || `Tim ${u.name}`,
           plan: 'Free',
           initial: (savedPersonal?.name || u.name || 'U').charAt(0).toUpperCase(),
           color: TEAM_COLORS[0],
@@ -615,7 +615,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
         searchQuery,
         setSearchQuery,
         settingsSection,
-        openSettings: (s = 'members') => setSettingsSection(s),
+        openSettings: (s = 'profile') => setSettingsSection(s),
         closeSettings: () => setSettingsSection(null),
       }}
     >

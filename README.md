@@ -1,149 +1,351 @@
-# SOP2Flow - AI-Powered SOP to Executable BPMN 2.0 Diagram
+# Flowles: SOP berbahasa Indonesia → BPMN 2.0 yang valid dan executable
 
-Aplikasi MVP berbasis web untuk mentransformasikan narasi Standar Operasional Prosedur (SOP) berbahasa Indonesia menjadi diagram visual **BPMN 2.0** interaktif secara instan menggunakan pipeline JSON perantara dan pustaka `bpmn-js`.
+Flowles menerjemahkan naskah SOP (narasi, tabel PermenPAN-RB, atau catatan informal) menjadi diagram **BPMN 2.0 yang lolos bpmnlint dan siap dijalankan di AlurKerja / Camunda 7**, lengkap dengan dokumen SOP resmi. AI menjelaskan asal setiap elemen di naskah SOP, bertanya balik bila SOP tidak lengkap, dan merujuk peraturan yang diunggah pengguna. Setiap langkah AI terlihat di log proses, dan tidak ada diagram yang dibuat atau diubah tanpa konfirmasi pengguna.
 
----
-
-## Fitur Utama
-
-1. **Split Workspace Layout (Figma Aligned):**
-   - **Header Toolbar:** Kontrol status dokumen, judul yang dapat diedit langsung, segmented switcher (`Docs` | `Split` | `Canvas`), tombol `Save` (penyimpanan lokal browser), tombol `Export` (.bpmn XML & SVG), serta tombol `Close` / `Flowles AI`.
-   - **BPMN Interactive Canvas:** Didukung modul `bpmn-js` dengan kemampuan zoom, pan, navigasi kanvas, serta indikator zoom level persentase dropdown.
-   - **Floating Element Palette:** Palet elemen mengambang di sisi kiri kanvas dengan simbol standar BPMN 2.0 (Start Event, Intermediate Event, End Event, Gateway, User Task, Subprocess, Data Store, Pool/Lane).
-   - **AI Assistant Chat Panel:** Panel interaksi percakapan di sisi kanan dengan preset SOP cepat, dukungan unggah berkas teks SOP, dan card input modern.
-   - **Docs Mode:** Tampilan naskah dokumen naratif penuh dengan opsi penyuntingan langsung dan salin cepat.
-
-2. **Pipeline Transformasi Antara (JSON -> BPMN 2.0 XML):**
-   - Mengikuti skema ketat PRD Bab 6.1 (`SOPProcessExtraction`: `elements`, `flows`, `processName`).
-   - Algoritma tata letak horizontal otomatis sekuensial ($\Delta X = 160\text{px}$) dengan penanganan percabangan *Exclusive Gateway* (XOR) ke sumbu Y.
-   - Luaran XML memenuhi spesifikasi BPMN 2.0 standar industri dengan Diagram Interchange (`BPMNDiagram`, `BPMNPlane`, `BPMNShape`, dan `BPMNEdge`).
+Dibuat untuk **ANGEL Innovation Hackathon 2026, Industrial Challenge JAVAN × AlurKerja, ruang solusi A (teks → BPMN)**.
 
 ---
 
-## Struktur Berkas Proyek
+## Masalah
 
-```text
-├── app/
-│   ├── globals.css                # Asset CSS bpmn-js dan konfigurasi Tailwind
-│   ├── layout.tsx                 # Layout root HTML & Metadata
-│   └── page.tsx                   # Workspace orchestrator & state manager
-├── components/
-│   ├── canvas/
-│   │   ├── BpmnCanvas.tsx         # Client-side dynamic canvas bpmn-js
-│   │   ├── BpmnPalette.tsx        # Floating toolbar palette kiri
-│   │   └── RawJsonModal.tsx       # Modal inspeksi JSON schema (PRD 6.1)
-│   ├── chat/
-│   │   └── ChatPanel.tsx          # Panel chat kanan & input naskah SOP
-│   ├── docs/
-│   │   └── DocsPanel.tsx          # Panel narasi dokumen SOP penuh
-│   └── layout/
-│       └── HeaderToolbar.tsx      # Top Navigation Bar & Action buttons
-├── lib/
-│   ├── bpmn/
-│   │   └── xmlGenerator.ts        # Generator BPMN 2.0 XML + Horizontal Auto-Layout
-│   ├── mock/
-│   │   └── sampleSop.ts           # Preset SOP Bahasa Indonesia & heuristic extractor
-│   └── types/
-│       └── process.ts             # Definisi skema TypeScript JSON perantara
-└── PRD.md                         # Product Requirement Document
+Instansi pemerintah dan tim bisnis punya ratusan SOP berupa dokumen teks. Untuk menjalankannya di workflow engine seperti AlurKerja, SOP itu harus digambar ulang sebagai BPMN oleh analis yang paham notasi dan aturan engine. Pekerjaan ini lambat, dan hasilnya sering tidak valid: gateway tanpa kondisi, jalur buntu, atau user task tanpa penanggung jawab.
+
+## Solusi
+
+```
+Naskah SOP ──► AI ekstraksi (JSON Schema) ──► Pemeriksaan kualitas bpmn.id ──► AI self-repair (≤ 2 putaran)
+   (teks / PDF / DOCX)                                                              │
+                                                                                    ▼
+Dokumen SOP PermenPAN-RB / ISO ◄── BPMN 2.0 dialek Camunda 7 ◄── Normalisasi + pengayaan executable + layout lane
+                                         │
+                                         └──► Unduh .bpmn → AlurKerja Studio / Camunda Modeler → deploy
 ```
 
+Flowles adalah **jembatan pemodelan** menuju AlurKerja. Flowles tidak menjalankan proses dan tidak meniru fitur AlurKerja (task inbox, assignment, notifikasi).
+
+### Menjawab tiga masalah di Panduan Peserta
+
+| Masalah | Jawaban Flowles |
+|---|---|
+| **Modeling mahal**: cerita bisnis jadi BPMN butuh analis dan berhari-hari | SOP berbahasa Indonesia menjadi BPMN executable dalam hitungan detik: galat engine 62 → 0, akurasi 98%, setiap elemen terlacak ke kalimat SOP, dan AI bertanya balik bila SOP tidak lengkap. |
+| **SOP tercecer**: prosedur hidup di WhatsApp, spreadsheet, PDF | Catatan grup chat, PDF, DOCX, dan tabel PermenPAN-RB (sampai 5 berkas sekaligus) menjadi satu proses BPMN dan satu dokumen SOP resmi yang dijaga tetap sinkron. Peraturan instansi dikumpulkan di Pustaka Referensi. |
+| **Approval berlapis**: tanpa kepastian SLA dan tanpa jejak | **Analisis Persetujuan & SLA**: jumlah lapis persetujuan dan jabatan, persetujuan tanpa SLA, dan waktu maksimum proses, dihitung kode dari diagram. Batas waktu dicari dari peraturan di Pustaka Referensi (dengan kutipan pasal) dan dipasang sebagai timer pengingat yang executable. Jejaknya dicatat engine AlurKerja saat proses berjalan. |
+
+## Hasil terukur
+
+Pipeline lama Flowles (commit `83b44f9`) dibandingkan dengan pipeline sekarang. Keduanya memakai model yang sama (`gemini-3.5-flash`) pada SOP fiktif pemerintah dan korporat. Laporan lengkap ada di [`docs/benchmark/README.md`](docs/benchmark/README.md).
+
+| Ukuran | Sebelum | Sesudah |
+|---|---|---|
+| Galat bpmnlint + kesiapan engine | 62 | **0** |
+| Diagram siap dijalankan engine | 0 dari 5 | **5 dari 5** |
+| Cakupan kalimat SOP di diagram | 94,8% | **100%** |
+| Akurasi terhadap ground truth | 88% | **98%** |
+| Waktu per SOP | 14,6 s | 13,9 s |
+| 12 diagram sampel (generator saja, tanpa LLM) | 92 galat + 16 peringatan | **0 + 0** |
+
+Catatan kejujuran:
+- Benchmark LLM baru selesai pada 5 dari 10 SOP, karena kuota harian Gemini gratis habis. Ulangi sisanya dengan `npm run benchmark:report -- models/gemini-3.5-flash --failed`.
+- Perbandingan dengan pembuatan manual (sekitar 1 jam per SOP oleh analis, dibanding kurang dari 20 detik dengan Flowles) masih **estimasi** dari diagram referensi. Rinciannya di [`docs/benchmark/manual-time.md`](docs/benchmark/manual-time.md).
+
+## Pemetaan ke kriteria penilaian
+
+| Kriteria | Yang dibuktikan Flowles |
+|---|---|
+| Relevansi masalah | Menjawab tiga masalah di Panduan (tabel di atas). Input SOP apa adanya: narasi, tabel PermenPAN-RB, catatan informal, unggahan PDF/DOCX/TXT. Lane = jabatan. Output dokumen SOP AP PermenPAN-RB No. 35/2012. Persona pemerintah atau perusahaan. |
+| Kedalaman AI | Ekstraksi dibatasi JSON Schema, loop self-repair berbasis aturan bpmn.id, keterlacakan setiap elemen ke kalimat SOP, pertanyaan klarifikasi, asisten percakapan yang hanya mengusulkan perubahan (dengan konfirmasi), Pustaka Referensi (RAG) dengan sitasi yang diverifikasi kode, dasar hukum dokumen SOP yang diambil dari peraturan yang diunggah, panel Telusur (asumsi AI dan peringatan naskah tidak sinkron), log proses langsung dari setiap panggilan model. |
+| Kebenaran BPMN | bpmnlint `recommended` ditambah pemeriksaan kesiapan engine. Gateway eksplisit, default flow, ekspresi JUEL, `candidateGroups`, form keputusan, timer ISO 8601, `historyTimeToLive`. |
+| Dampak terukur | Tabel di atas, ditambah skrip benchmark yang bisa diulang. |
+| Kesiapan on-premise | Backend FastAPI sendiri. Model cloud atau Ollama lokal diatur dari **Admin → Koneksi AI**, dan pengguna memilih model yang diizinkan admin langsung dari chat. Output dibatasi JSON Schema agar model kecil tetap patuh. Pencarian Pustaka Referensi berjalan tanpa layanan embedding eksternal. Ada parser lokal bila tidak ada model sama sekali. |
+
 ---
 
-## Menjalankan server pengembangan
+## Coba dalam 5 menit
 
-Buka dua terminal di root repositori.
+Prasyarat: Node.js 22 atau lebih baru, Python 3.11 atau lebih baru, dan satu API key Gemini (atau Ollama untuk mode on-premise).
 
-**Terminal 1, backend** (port 8080). Perintah ini sama dengan `backend/dev.sh`, plus `--reload`.
+**1. Backend** (port 8080):
 
 ```bash
 cd backend
-uvicorn flowles.main:app --host 127.0.0.1 --port 8080 --reload
+python3 -m venv .venv && .venv/bin/pip install -r requirements-slim.txt
+.venv/bin/uvicorn flowles.main:app --host 127.0.0.1 --port 8080 --reload
 ```
 
-**Terminal 2, frontend** (port 3000):
+**2. Frontend** (port 3000), di terminal kedua:
 
 ```bash
+cp .env.example .env
+npm install
 npm run dev
 ```
 
-Buka [http://localhost:3000](http://localhost:3000).
+**3. Akun dan model:**
 
-Build produksi frontend:
+1. Buka http://localhost:3000/register. Pengguna pertama menjadi admin.
+2. Isi API key di **Admin → Koneksi AI**, lalu pilih model utama (misalnya `models/gemini-3.5-flash`) dan model cadangan. Tombol **Tes** menunjukkan waktu respons tiap model.
+3. Isi `FLOWLESS_API_TOKEN` di `.env` dengan token admin backend, lalu restart `npm run dev`. Cara mendapatkan token ada di bagian [Konfigurasi lanjutan](#konfigurasi-lanjutan).
+4. Buka **User Tools** (`/tools`), pilih contoh SOP atau unggah PDF, lalu klik **Buat diagram** di kartu konfirmasi.
+
+Migrasi database backend (tabel riwayat chat dan Pustaka Referensi) berjalan otomatis saat backend dinyalakan. Setelah menarik versi terbaru, restart backend sekali.
+
+Build produksi:
 
 ```bash
 npm run build
 npm run start
 ```
 
-## Memasukkan API key
+### Alur demo yang disarankan
 
-Kunci Gemini, OpenAI, dan Anthropic disimpan di backend, satu baris per penyedia. Urutan kunci harus sama dengan urutan URL. Indeks yang sama memilih kunci saat frontend mengirim id model.
+Login dengan akun **User** (bukan admin): Dashboard, riwayat chat, dan Pustaka Referensi ada di akun User.
 
-Panel chat **tidak** menyimpan kunci penyedia di browser. Admin mengisi `FLOWLESS_API_TOKEN` dan `FLOWLESS_MODEL_ID` lewat **badge Server/NLU** di chat (verifikasi admin backend, disimpan server-side di `.data/flowless-runtime.json`) **atau** root `.env` (lihat bagian 2). Root `.env` mengalahkan file runtime. Unggah SOP memakai `POST /api/upload-sop` (same-origin Next), bukan Open WebUI `/api/v1/files`.
+1. **SOP pemerintah**: pilih contoh "Penerbitan Izin Usaha" atau unggah PDF. Asisten menampilkan kartu konfirmasi. Klik **Buat diagram**, lalu perhatikan log proses berjalan langsung (model, pemeriksaan kualitas, self-repair, bpmnlint) dan diagram swimlane digambar dari start ke end.
+2. **Keterlacakan**: buka tab **Telusur** di panel Docs. Setiap kalimat SOP bertanda ✓ dengan chip elemen; klik chip untuk memilih elemen di kanvas. Kalimat yang belum tergambar punya tombol **Tambahkan ke diagram**.
+3. **AI bertanya balik**: jawab salah satu kartu klarifikasi. Diagram diperbarui dan jawabannya menjadi baris "Klarifikasi" di SOP.
+4. **Asisten dan Pustaka Referensi**: unggah peraturan di **Dashboard → Pustaka Referensi**, ketik `@` di chat untuk memilihnya, lalu tanyakan misalnya "berapa lama batas pemeriksaan cuti?". Jawaban mengutip [R1] dengan pasalnya, dan sitasinya diperiksa kode.
+5. **Kebenaran BPMN**: klik **Kualitas** di bilah alat kanvas (di sebelah zoom, dengan skor kualitas). Temuan digaris di diagram; terapkan perbaikan standar, kirim sisanya ke AI. bpmnlint menunjukkan 0 galat. Unduh `.bpmn (AlurKerja / Camunda 7)` dari menu ••• di sebelah nama file.
+6. **Dokumen SOP**: klik ikon **Dokumen** di bilah alat kanvas, klik **Isi otomatis**, ikuti langkah Identitas → Mutu baku → Pendukung → Periksa sambil garis kelengkapan naik. Dasar hukum terisi dari peraturan di Pustaka Referensi. Unduh PDF format PermenPAN-RB.
+7. **Simulasi**: klik ▶ di bilah alat kanvas. Jalankan langkah demi langkah, pilih jawaban di keputusan, lalu tanyakan sesuatu tentang langkah aktif (misalnya dasar aturannya). Tutup dengan ringkasan jalur.
+8. **Persetujuan & SLA**: di kartu atas tab Telusur, tunjukkan jumlah lapis persetujuan, persetujuan tanpa SLA, dan waktu maksimum. Klik **Pakai SLA** pada usulan yang mengutip pasal peraturan. Timer pengingat muncul di diagram dan angka waktu maksimum diperbarui.
+9. **Kendali pengguna**: setelah jawaban klarifikasi atau perintah di chat, tunjukkan kartu **Perubahan** (apa yang ditambah dan diubah), sorotan hijau dan kuning di kanvas, dan **Bandingkan sebelum/sesudah**. Lalu tombol stop (atau Esc), undo ke titik pesan tertentu, dan **Riwayat** chat.
+10. **On-premise**: tunjukkan pemilih model di chat dan **Admin → Koneksi AI**, tempat cloud dan Ollama diatur berdampingan.
 
-Untuk panggilan browser ke backend (jika ada), set `CORS_ALLOW_ORIGIN` agar mencakup `http://localhost:3000` dan `http://127.0.0.1:3000` (default `backend/dev.sh` dan `backend/.env.example` sudah menyertakannya).
+### Akun juri
 
-### 1. Kunci penyedia di backend
+Halaman `/demo` hanya tur tampilan dashboard. Fitur AI di User Tools membutuhkan login:
 
-Set variabel ini di environment proses backend **sebelum menjalankan pertama kali**. Nilai awal masuk ke database lewat `DEFAULT_CONFIG`. Perubahan environment berikutnya tidak menimpa baris yang sudah tersimpan.
+1. Daftarkan akun di `/register`, lalu setujui di **Admin → User Management** dengan peran User.
+2. Pastikan kuota model cukup (Gemini paid tier disarankan) dan model cadangan sudah diisi.
+3. Kirim email dan sandi akun itu ke juri lewat kanal resmi panitia.
+
+---
+
+## Fitur
+
+### BPMN yang valid dan executable (`lib/bpmn/`)
+
+1. **Normalisasi** (`normalize.ts`):
+   - implicit split dan join diganti gateway eksplisit;
+   - gateway yang sekaligus join dan fork dipisah;
+   - gateway tanpa fungsi dihapus.
+2. **Pengayaan executable** (`executable.ts`):
+   - satu default flow per exclusive gateway;
+   - ekspresi kondisi JUEL, misalnya `${berkasLengkap == 'lengkap'}`;
+   - form field enum pada user task yang menentukan keputusan;
+   - durasi berbahasa Indonesia diubah ke ISO 8601 (`2 hari` → `P2D`).
+3. **Generator XML** (`xmlGenerator.ts`):
+   - layout berlapis dengan routing yang menghindari elemen;
+   - satu lane per jabatan;
+   - atribut Camunda 7: `candidateGroups`, external task topic, `historyTimeToLive`;
+   - timer SLA (boundary event) dan timer tunggu.
+4. **Lint** (`lint.ts`): bpmnlint `recommended` ditambah pemeriksaan `executable/*`. Tersedia juga sebagai `POST /api/lint-bpmn`.
+
+### Chat asisten dan alur kerja (`components/chat/`, `app/tools/page.tsx`)
+
+- **Percakapan dulu, generate setelah konfirmasi.** `POST /api/chat-assist` menjawab pertanyaan tentang SOP dan diagram. Bila pengguna ingin membuat atau mengubah diagram, asisten hanya mengusulkan aksi dalam **kartu konfirmasi** (Buat diagram / Terapkan ke diagram). Naskah yang jelas berupa SOP langsung mendapat kartu tanpa memanggil model.
+- **Lampiran**: PDF/DOCX/TXT/MD yang diunggah tampil sebagai kartu pratinjau (nama, ukuran, halaman, cuplikan) dan baru diproses setelah dikonfirmasi.
+- **Log proses langsung** (`lib/ai/pipelineLog.ts`, NDJSON stream): setiap panggilan model, validasi, temuan kualitas, putaran self-repair, normalisasi, dan bpmnlint muncul saat terjadi, seperti panel terminal. Semua baris adalah kejadian nyata pipeline. Pintasan Ctrl+`.
+- **Animasi penggambaran**: diagram baru muncul dari start ke end, elemen demi elemen (efek visual pada diagram yang sudah jadi; bisa dimatikan).
+- **Simulasi naratif** (`lib/simulation/narrate.ts`, tombol ▶ di kanvas): panel di samping kanvas menjalankan proses seperti engine. Token berjalan dari start, langkah aktif dan jalur yang dilewati disorot di diagram, cabang paralel menunggu di join-nya, dan di setiap keputusan pengguna memilih jawabannya (ekspresi engine-nya ditampilkan). Narasi setiap langkah (pelaksana, tindakan, SLA dan pengingat, form keputusan, kutipan kalimat SOP) dirangkai kode dan ditampilkan dengan efek mengetik, jadi instan, jalan on-premise, dan tidak mengarang. **Tanya tentang langkah ini** mengirim pertanyaan ke asisten dengan konteks langkah aktif (sitasi peraturan diverifikasi), dan **tandai tidak sesuai** mengubah masukan pengguna menjadi usulan perubahan di chat yang perlu dikonfirmasi. Di akhir tampil ringkasan jalur: jumlah langkah, jabatan, dan waktu maksimum jalur itu.
+- **Jejak perubahan** (`lib/bpmn/diff.ts`): setiap revisi AI (jawaban klarifikasi, perintah di chat, aksi dari Telusur) dan setiap SLA yang dipasang dibandingkan dengan versi sebelumnya oleh kode. Kartu hasil di chat menampilkan daftar **ditambah / diubah (misalnya pelaksana Kepala Bagian → Sekretaris Dinas) / dihapus**, yang bisa diklik untuk memilih elemennya. Kanvas menyorot elemen baru (hijau) dan yang diubah (kuning) sampai disembunyikan atau Anda mulai mengedit; legenda di bawah kanvas punya tombol **Bandingkan**, dan sorotan yang sudah disembunyikan bisa ditampilkan lagi dengan ikon riwayat di bilah alat kanvas untuk perubahan terakhir apa pun, termasuk perbaikan standar, ganti nama, dan SLA yang tidak lewat chat. **Bandingkan sebelum/sesudah** menampilkan kedua versi berdampingan di viewer read-only. Ringkasannya juga tercatat di log dan riwayat chat.
+- **Kendali pengguna**: tombol stop atau Esc membatalkan panggilan model; salin per pesan atau seluruh chat; undo ke titik pesan tertentu dengan konfirmasi; **Riwayat** chat tersimpan per file di backend.
+- **Pemilih model**: pengguna memilih model dari daftar yang diizinkan admin (cloud atau Ollama lokal), atau Otomatis.
+- **Pengaturan workspace** (menu akun di foto profil → Pengaturan workspace): log, animasi, swimlane, tampilan bawaan, dan daftar pintasan keyboard (Enter, Esc, Ctrl+S, Ctrl+`, @).
+
+### Analisis Persetujuan & SLA (`lib/validation/approvals.ts`, `lib/references/sla.ts`)
+
+Kartu di atas tab **Telusur** panel Docs, dihitung kode dari diagram setiap kali diagram berubah:
+
+- **Lapis persetujuan**: langkah persetujuan (user task sebelum gateway keputusan, atau bernama setujui/tanda tangani/sahkan) pada jalur terpanjang, beserta jabatannya, misalnya Kepala Subbagian Umum → Kepala Bagian → Sekretaris Daerah.
+- **Persetujuan tanpa SLA**: persetujuan yang bisa menunggu tanpa batas waktu.
+- **Waktu maksimum proses**: jumlah SLA di jalur paling lambat dari start ke end (loop revisi diabaikan). Bila ada langkah tanpa SLA, angkanya ditulis "≥" dan jumlah langkahnya disebut.
+- **SLA dari peraturan**: untuk langkah tanpa batas waktu, kode mencari kalimat di peraturan yang dipilih yang menyebut jabatan dan tindakan yang sama beserta batas waktunya ("paling lama 1 (satu) hari kerja"). Usulan selalu tampil dengan kutipan dan pasalnya. Syarat pengajuan di muka ("paling lambat 3 hari kerja sebelum tanggal cuti") tidak dihitung sebagai SLA. Tidak ada panggilan AI di langkah ini.
+- **Pakai SLA / Tetapkan**: Flowles mengisi SLA langkah itu, menambahkan timer non-interrupting yang mengirim pengingat bila batas waktu terlewati (persetujuannya tetap menunggu), dan mencatat baris "Batas waktu: … (Pasal 5 Peraturan …)" di SOP agar tetap terlacak. Diagram tetap lolos bpmnlint.
+- Log proses mencatat ringkasannya setiap kali diagram dibuat atau diubah, misalnya "3 lapis persetujuan (3 jabatan), 2 dari 3 persetujuan tanpa SLA, waktu maksimum minimal 1 hari".
+
+### Pustaka Referensi (RAG ringan, `lib/references/`)
+
+- Pengguna mengunggah peraturan atau pedoman instansi di **Dashboard → Pustaka Referensi** (maksimal 50 dokumen, hanya pemiliknya yang bisa membaca).
+- Dokumen dipecah per Pasal/BAB, lalu dicari dengan pencocokan kata yang memahami imbuhan bahasa Indonesia dan bobot idf. Tidak butuh layanan embedding, jadi tetap jalan on-premise.
+- Bagian yang relevan masuk ke prompt sebagai sumber bernomor [R1], [R2]. Sitasi di jawaban diperiksa kode: sitasi ke sumber yang tidak diberikan dihapus.
+- Dokumen yang dipilih juga dipakai saat membuat diagram, dan menjadi **dasar hukum** di dokumen SOP (lihat di bawah).
+
+### Pemeriksaan kualitas dan AI self-repair
+
+- `lib/validation/quality.ts` memeriksa aturan katalog [bpmn.id/rules](https://bpmn.id/rules) dan konvensi penamaan:
+  - task = kata kerja + objek;
+  - event = objek + kata kerja pasif;
+  - gateway = pertanyaan.
+- Setiap temuan punya pesan untuk pengguna non-teknis, skor 0–100, dan pihak yang memperbaikinya: `auto`, `ai`, atau `user`.
+- `lib/ai/repair.ts` mengirim temuan `ai` kembali ke LLM, paling banyak 2 putaran. Jawaban baru hanya dipakai bila hasilnya lebih baik.
+- **Panel Kualitas** (tombol perisai di kanvas) tampil di samping diagram. Setiap temuan digaris merah atau kuning di diagram, dan klik temuan memfokuskan elemennya. Setiap temuan menyebut standar bpmn.id yang dilanggar beserta saran perbaikannya, dikelompokkan menjadi:
+  - **Perbaikan standar** (`lib/validation/quickFix.ts`): instan tanpa AI, misalnya nama task tanpa pelaksana ("Staf mengajukan permintaan" → "Ajukan Permintaan"), keputusan sebagai pertanyaan ("Cek stok barang" → "Stok barang?"), label cabang, satu jalur default, langkah pengingat setelah timer, atau **menghubungkan kalimat SOP ke langkah yang sudah tergambar** (misalnya "Staf merevisi permohonan ulang" ↔ "Revisi Permohonan") alih-alih menambah langkah ganda;
+  - **Perlu pemahaman proses**: dikirim ke AI dalam **satu** permintaan terarah (JSON Schema, log berjalan). Hasilnya disorot di diagram, tercatat di chat dengan titik undo, dan panel menyebut berapa temuan yang teratasi atau tersisa;
+  - **Perlu keputusan Anda**: hal yang bergantung pada isi SOP, dengan isian ganti nama bila relevan.
+
+### Keterlacakan SOP dan pertanyaan klarifikasi
+
+- **Keterlacakan** (`lib/ai/trace.ts`): setiap elemen membawa kutipan kalimat SOP asalnya (`sourceText`). Pencocokan memahami imbuhan bahasa Indonesia ("memeriksa" ↔ "periksa").
+- **Cakupan SOP**: persentase kalimat langkah yang sudah tergambar di diagram. Elemen yang tidak ada di SOP ditandai sebagai asumsi AI.
+- **Pertanyaan klarifikasi**: AI mengajukan paling banyak 3 pertanyaan dengan pilihan jawaban. Jawaban diproses `POST /api/refine-bpmn`.
+- **Panel Docs, tab Edit**: naskah bisa dimulai dari **template** (Tujuan, Pihak yang terlibat, Langkah-langkah). Saat menulis, teks samar menyarankan isi berikutnya: tujuan dan jabatan langsung (tanpa AI), sedangkan **langkah berikutnya** disarankan dari pola umum SOP (ajukan → periksa → keputusan → catat/terbitkan → sampaikan → arsipkan) dengan jabatan yang Anda tulis, **tanpa AI dan tanpa token**. Saran yang lebih kontekstual bisa diminta dari AI dengan tombol **Sarankan dengan AI** (`POST /api/sop-suggest`). Di menu akun → Pengaturan workspace, pilih **Tanpa AI**, **AI saat diminta** (bawaan), atau **AI otomatis**. Tab untuk memakai saran, Esc untuk mengabaikan.
+- **Panel Docs, tab Telusur**: kalimat SOP tampil sebagai timeline.
+  - status per kalimat SOP: ✓ tergambar (dengan chip elemen) atau ⚠ belum tergambar (dengan tombol **Tambahkan ke diagram**);
+  - **Asumsi AI**: elemen yang tidak disebut di SOP. **Terima** mencatatnya ke SOP sebagai klarifikasi, **Hapus** diusulkan lewat chat;
+  - **peringatan tidak sinkron**: bila naskah diedit setelah diagram dibuat, panel menyebut kalimat yang berubah dan menawarkan **Perbarui diagram**.
+
+### Dokumen SOP (PermenPAN-RB atau format umum)
+
+Ikon **Dokumen** di bilah alat kanvas (juga "Dokumen SOP (PDF)" di menu ••• nama file) membuka editor dokumen dengan dua template:
+
+- **SOP AP PermenPAN-RB No. 35/2012**:
+  - halaman identitas;
+  - halaman prosedur lanskap dengan kolom per pelaksana dan mutu baku;
+  - diagram.
+- **Format umum (gaya ISO 9001)**.
+
+Editor dokumen disusun sebagai 4 langkah (Identitas, Mutu baku, Pendukung, Periksa) dengan garis kelengkapan dokumen. **Isi otomatis** hanya mengisi kolom yang masih kosong, dan kolom yang diisinya diberi tanda "otomatis" sampai Anda memeriksanya. Dasar hukum hanya diterima bila peraturan itu disebut di naskah SOP atau berasal dari **Pustaka Referensi** yang dipilih di chat. Untuk peraturan dari pustaka, judul resminya ("Peraturan … Nomor 7 Tahun 2024 tentang …") dibaca kode dari kepala dokumen yang diunggah, bukan ditulis AI, dan hanya dipakai bila isinya relevan dengan SOP. Pengecekannya dilakukan oleh kode. Tab **Periksa** menjalankan pemeriksaan silang, misalnya batas waktu di SOP yang berbeda dengan SLA di diagram. **Unduh PDF** memakai dialog cetak browser.
+
+### Unggah SOP
+
+`POST /api/upload-sop` membaca PDF (teks), DOCX, TXT, dan MD hingga 10 MB. PDF hasil scan, PDF rusak, dan PDF berpassword mendapat pesan yang jelas. OCR belum didukung.
+
+### Personalisasi, Discover SOP, dan SOP referensi
+
+- **Persona** (`lib/persona.ts`): instansi pemerintah atau perusahaan. Persona mengatur contoh SOP, konteks prompt (jabatan resmi atau peran/divisi), dan template dokumen default.
+- **Discover SOP & Preset**: pustaka 12 SOP contoh fiktif yang bisa dicari dengan kata kunci. Setiap SOP bisa:
+  - dipakai sebagai titik awal;
+  - dijadikan **referensi**: AI mengikuti gaya pemecahan langkah, pola keputusan, dan nama jabatannya tanpa menyalin isi.
+
+  Server hanya menerima id dari pustaka, bukan teks bebas dari browser.
+
+### Koneksi AI (admin): cloud dan on-premise
+
+**Admin → Koneksi AI** mengatur semua koneksi model tanpa mengubah `.env`:
+
+- **Cloud**: Gemini, OpenAI, atau penyedia lain yang kompatibel dengan OpenAI. API key tidak pernah dikirim kembali ke browser; yang ditampilkan hanya 4 karakter terakhir.
+- **On-premise**: alamat server Ollama, status aktif, dan daftar model yang terpasang.
+- **Model**: model utama dan hingga 5 model cadangan. Model yang kehabisan kuota dilewati selama satu jam, dan chat menampilkan model mana yang menjawab. Pengguna bisa memilih salah satu model yang diizinkan dari chat; model di luar daftar admin diabaikan server.
+
+Lonceng notifikasi admin menampilkan akun yang menunggu persetujuan dan kejadian AI: kuota habis, model cadangan dipakai, atau semua model gagal.
+
+### Model AI on-premise (Ollama)
 
 ```bash
-ENABLE_OPENAI_API=True
-OPENAI_API_BASE_URLS=https://generativelanguage.googleapis.com/v1beta/openai;https://api.openai.com/v1;https://api.anthropic.com/v1
-OPENAI_API_KEYS=KUNCI_GEMINI;KUNCI_OPENAI;KUNCI_ANTHROPIC
+brew install ollama
+ollama serve
+ollama pull qwen2.5:7b
 ```
 
-Hapus penyedia yang tidak dipakai, bersama kuncinya. Contoh hanya Gemini:
+Aktifkan Ollama dan pilih modelnya di **Admin → Koneksi AI**.
 
-```bash
-OPENAI_API_BASE_URLS=https://generativelanguage.googleapis.com/v1beta/openai
-OPENAI_API_KEYS=KUNCI_GEMINI
+- Output dibatasi JSON Schema (`response_format: json_schema`, diteruskan ke Ollama sebagai `format`).
+- Batas waktu tiap panggilan diatur dengan `FLOWLESS_LLM_TIMEOUT_MS` (bawaan 180000).
+- `qwen2.5:7b` membutuhkan RAM 16 GB atau lebih.
+- `qwen2.5:3b` bisa berjalan di 8 GB tetapi lambat.
+- Tanpa model sama sekali, Flowles memakai parser lokal.
+
+---
+
+## Arsitektur dan struktur kode
+
+| Bagian | Isi |
+|---|---|
+| Frontend | Next.js 14 (app router), bpmn-js, Tailwind |
+| Backend | FastAPI (turunan Open WebUI) di `backend/`: akun, persetujuan admin, file diagram dan riwayat chat, Pustaka Referensi, serta koneksi model cloud dan Ollama lewat satu endpoint `/api/chat/completions` |
+| Server Next.js | API route di `app/api/` memanggil backend dengan token server; key penyedia tidak pernah sampai ke browser |
+
+```text
+app/
+  tools/              User Tools: chat, kanvas, docs, dokumen SOP
+  dashboard/          Dashboard, Discover SOP & Preset
+  admin/              User management, Koneksi AI, pengaturan
+  api/                generate-bpmn, refine-bpmn, repair-bpmn, lint-bpmn, chat-assist,
+                      models, references, sla-suggest, sop-suggest, diagrams, upload-sop, sop-document/autofill, admin/*
+lib/
+  ai/                 prompt, JSON schema, self-repair, refine, trace, asisten, log proses, sinkron SOP
+  bpmn/               normalize, executable, xmlGenerator, lint, fromCanvas, animasi, fit kanvas
+  references/         Pustaka Referensi: pencarian, sitasi, dasar hukum, SLA dari peraturan
+  chat/               riwayat chat, lampiran, titik undo
+  workspace/          pengaturan workspace
+  validation/         quality.ts (aturan bpmn.id, skor, cakupan), approvals.ts (lapis persetujuan, SLA)
+  sop/                dokumen SOP PermenPAN-RB / ISO, isi otomatis, pemeriksaan silang
+  discover/           pustaka SOP referensi dan pencarian
+  server/             klien LLM (fallback, retry, batal), stream NDJSON, konfigurasi model, notifikasi admin
+components/           chat, canvas, docs, sop, discover, references, workspace, admin, onboarding, layout
+tests/                120 tes node:test (npm test)
+scripts/              benchmark-lint, benchmark-llm, benchmark-report, export-reference, baseline/
+docs/benchmark/       laporan benchmark, estimasi waktu manual, diagram referensi
+backend/              FastAPI
 ```
 
-URL Gemini dan OpenAI di atas harus melayani `POST {url}/chat/completions`. URL `api.anthropic.com` dikenali backend untuk daftar model dan permintaan Anthropic native (`x-api-key`). Rute ekstraksi SOP memanggil `/openai/chat/completions`, yang meneruskan ke `{url}/chat/completions`. Untuk Anthropic pada rute itu, isi URL yang kompatibel dengan chat completions, bukan host native Anthropic.
-
-Kalau database backend sudah pernah dibuat, ganti kunci lewat admin:
+## Tes dan benchmark
 
 ```bash
-curl -X POST http://127.0.0.1:8080/openai/config/update \
-  -H "Authorization: Bearer TOKEN_ADMIN" \
+npm test                                                   # 120 tes unit dan pipeline
+npm run benchmark:lint                                     # 12 diagram sampel, generator lama vs baru
+npm run benchmark:report -- models/gemini-3.5-flash        # benchmark LLM, sebelum vs sesudah
+npm run benchmark:report -- models/gemini-3.5-flash --failed   # ulang SOP yang gagal karena kuota
+```
+
+Tes dan benchmark membutuhkan Node.js 22 atau lebih baru, karena `bpmn-moddle` hanya tersedia sebagai ESM.
+
+## Keterbatasan dan rencana
+
+- Benchmark LLM baru 5 dari 10 SOP, dan waktu manual masih estimasi (lihat bagian Hasil terukur).
+- PDF hasil scan belum dibaca (belum ada OCR).
+- Free tier Gemini dibatasi 20 permintaan per hari per model. Untuk hari demo, gunakan paid tier atau beberapa model cadangan.
+- Model lokal 3B di laptop RAM 8 GB terlalu lambat untuk demo. Gunakan mesin dengan RAM 16 GB atau lebih untuk mode on-premise.
+- Pencarian Pustaka Referensi memakai pencocokan kata, bukan embedding. Pertanyaan dengan sinonim yang jauh berbeda dari teks peraturan bisa tidak menemukan pasalnya.
+- Animasi penggambaran adalah efek visual pada diagram yang sudah jadi; model tetap menghasilkan seluruh proses dalam satu jawaban.
+- Rencana pengembangan:
+  - deploy langsung ke engine AlurKerja;
+  - review diagram oleh tim;
+  - unggah SOP dari spreadsheet (XLSX/CSV);
+  - OCR untuk PDF hasil scan.
+
+---
+
+## Konfigurasi lanjutan
+
+### Token backend untuk Next.js
+
+Next.js memanggil backend dengan token admin. Daftarkan atau login pengguna pertama, lalu salin field `token` dari respons:
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/v1/auths/signin \
   -H "Content-Type: application/json" \
-  -d "{\"ENABLE_OPENAI_API\":true,\"OPENAI_API_BASE_URLS\":[\"https://generativelanguage.googleapis.com/v1beta/openai\"],\"OPENAI_API_KEYS\":[\"KUNCI_GEMINI\"],\"OPENAI_API_CONFIGS\":{}}"
+  -d '{"email":"admin@example.com","password":"sandi-anda"}'
 ```
-
-### 2. Token pengguna dan id model (admin)
-
-Dua cara (env menang jika keduanya terisi):
-
-1. **UI chat:** klik badge Server/NLU → tempel token admin + model id → Simpan. Next memverifikasi lewat `GET /openai/config`, menulis `.data/flowless-runtime.json` (gitignored). Token tidak masuk `localStorage`.
-2. **Root `.env`:** salin `.env.example` → `.env`, isi `FLOWLESS_*`, restart `npm run dev`.
-
-Daftarkan pengguna pertama (pengguna pertama menjadi admin), lalu ambil field `token` dari respons:
-
-```bash
-curl -X POST http://127.0.0.1:8080/api/v1/auths/signup \
-  -H "Content-Type: application/json" \
-  -d "{\"name\":\"Admin\",\"email\":\"admin@example.com\",\"password\":\"ganti-sandi-ini\"}"
-```
-
-Login ulang memakai `POST /api/v1/auths/signin` dengan `email` dan `password` yang sama. Isi `FLOWLESS_API_TOKEN` dengan field `token`.
-
-Ambil id model dari koneksi yang baru diisi:
-
-```bash
-curl http://127.0.0.1:8080/openai/models \
-  -H "Authorization: Bearer TOKEN_DARI_SIGNIN"
-```
-
-Salin salah satu field `id` di dalam `data` ke `FLOWLESS_MODEL_ID`.
 
 ```bash
 FLOWLESS_BASE_URL=http://127.0.0.1:8080
 FLOWLESS_API_TOKEN=token_dari_signin
-FLOWLESS_MODEL_ID=id_model_dari_daftar
+FLOWLESS_MODEL_ID=models/gemini-3.5-flash                 # nilai awal; pilihan di Admin → Koneksi AI didahulukan
+FLOWLESS_FALLBACK_MODELS=models/gemini-3-flash-preview    # dipisah koma
 ```
 
-Simpan `.env`, lalu jalankan ulang `npm run dev`.
+Variabel lain yang tersedia:
 
-Di [http://localhost:3000](http://localhost:3000), ketik narasi SOP di panel chat dan kirim. Diagram memakai model pada `FLOWLESS_MODEL_ID`. Backend yang menempelkan kunci penyedia. Jika base URL, token, atau id model kosong, aplikasi memakai parser lokal.
+| Variabel | Fungsi |
+|---|---|
+| `FLOWLESS_LLM_TIMEOUT_MS` | Batas waktu tiap panggilan LLM (model terakhir di daftar) |
+| `FLOWLESS_LLM_FALLBACK_AFTER_MS` | Model yang belum menjawab setelah waktu ini (bawaan 60000) dilewati ke model cadangan berikutnya |
+| `FLOWLESS_LLM_JSON_SCHEMA=false` | Matikan JSON Schema bila penyedia menolaknya |
+
+Pilihan model dari halaman admin disimpan di `.data/flowless-models.json` (di-gitignore).
+
+### Kunci penyedia lewat environment backend
+
+Sebagai pengganti halaman Koneksi AI, kunci bisa diisi di environment backend **sebelum backend pertama kali dijalankan**:
+
+```bash
+ENABLE_OPENAI_API=True
+OPENAI_API_BASE_URLS=https://generativelanguage.googleapis.com/v1beta/openai
+OPENAI_API_KEYS=KUNCI_GEMINI
+```
+
+Setelah database backend dibuat, ubah kunci lewat **Admin → Koneksi AI**, bukan lewat environment.
+
+Untuk panggilan browser langsung ke backend, `CORS_ALLOW_ORIGIN` harus mencakup `http://localhost:3000`. Nilai bawaan di `backend/.env.example` sudah menyertakannya.

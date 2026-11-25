@@ -20,6 +20,7 @@ export default function AdminSettingsPage() {
   const [configured, setConfigured] = useState(false);
   const [source, setSource] = useState<'env' | 'file' | 'none'>('none');
   const [currentModel, setCurrentModel] = useState<string | null>(null);
+  const [baseUrl, setBaseUrl] = useState<string>('');
 
   const [isLoadingStatus, setIsLoadingStatus] = useState(true);
   const [isLoadingModels, setIsLoadingModels] = useState(false);
@@ -35,6 +36,7 @@ export default function AdminSettingsPage() {
         setConfigured(Boolean(data.configured));
         setSource(data.source || 'none');
         setCurrentModel(data.modelId || null);
+        setBaseUrl(data.baseUrl || '');
         if (data.modelId && !modelId) {
           setModelId(data.modelId);
         }
@@ -176,7 +178,7 @@ export default function AdminSettingsPage() {
             <div className="bg-neutral-50 dark:bg-neutral-800/60 p-3 sm:p-3.5 rounded-xl border border-neutral-100 dark:border-neutral-800 sm:col-span-2 lg:col-span-1 min-w-0">
               <span className="text-neutral-400 dark:text-neutral-500 block mb-1">Backend Base URL:</span>
               <span className="font-semibold text-neutral-800 dark:text-neutral-200 font-mono truncate block break-all">
-                http://127.0.0.1:8080
+                {baseUrl || '-'}
               </span>
             </div>
           </div>
@@ -184,6 +186,14 @@ export default function AdminSettingsPage() {
 
         {/* Configuration Form */}
         <div className="rounded-[24px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 sm:p-6 lg:p-7 shadow-xs">
+          {source === 'env' && (
+            <div className="mb-4 rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs text-amber-900 dark:text-amber-100 leading-relaxed">
+              Token backend sedang dibaca dari berkas <span className="font-mono">.env</span> (FLOWLESS_API_TOKEN) dan
+              didahulukan atas isian di sini. Untuk memilih model utama dan cadangan, gunakan halaman{' '}
+              <a href="/admin/ai" className="underline font-medium">Koneksi AI</a>; pilihan di sana didahulukan atas
+              FLOWLESS_MODEL_ID.
+            </div>
+          )}
           <form onSubmit={handleSave} className="space-y-4 sm:space-y-5">
             <div>
               <label className="block text-xs sm:text-sm font-semibold text-neutral-900 dark:text-white mb-1.5 flex items-center space-x-2">

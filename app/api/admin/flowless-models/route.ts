@@ -12,7 +12,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'FLOWLESS belum dikonfigurasi.' }, { status: 401 });
   }
 
-  const r = await backendFetch('/openai/models', { token: cfg.apiToken });
+  // /api/models lists every connection (OpenAI-compatible and Ollama); /openai/models only the former.
+  let r = await backendFetch('/api/models', { token: cfg.apiToken });
+  if (!r.ok && r.status !== 503) r = await backendFetch('/openai/models', { token: cfg.apiToken });
   if (r.status === 503) {
     return NextResponse.json({ error: 'Backend tidak terjangkau.' }, { status: 503 });
   }

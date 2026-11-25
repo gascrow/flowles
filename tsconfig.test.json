@@ -9,5 +9,5 @@
     "outDir": ".test-build",
     "rootDir": "."
   },
-  "include": ["tests/**/*.ts"]
+  "include": ["tests/**/*.ts", "scripts/**/*.ts"]
 }

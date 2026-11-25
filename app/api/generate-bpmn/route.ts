@@ -1,109 +1,123 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseDynamicSopNarrative } from '@/lib/ai/dynamicParser';
-import { parseLlmProcessJson } from '@/lib/ai/llmOutput';
-import { readFlowlessConfig } from '@/lib/server/flowlessConfig';
+import { extractWithSelfRepair } from '@/lib/ai/repair';
+import { prepareProcess } from '@/lib/bpmn/executable';
+import { createFlowlessLlm } from '@/lib/server/llm';
+import { analyzeProcess } from '@/lib/validation/quality';
+import { findReferenceSop } from '@/lib/discover/library';
 import { requireUser } from '@/lib/auth/session';
+import { PipelineLog, logApprovals, logLint, logPreparation, logQuality, logRepairRounds } from '@/lib/ai/pipelineLog';
+import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
+import { lintBpmnXml } from '@/lib/bpmn/lint';
+import type { SOPProcessExtraction } from '@/lib/types/process';
+import { loadReferenceDocs } from '@/lib/server/references';
+import { retrieveSources, sourcesBlock } from '@/lib/references/retrieve';
+import { RouteResult, respond } from '@/lib/server/ndjson';
 
-const LLM_TIMEOUT_MS = 45000;
+/** Normalize + executable enrichment, quality check and bpmnlint on the swimlane XML, all logged. */
+async function finish(raw: SOPProcessExtraction, narrative: string, log: PipelineLog) {
+  const processData = prepareProcess({ ...raw, sopNarrative: narrative });
+  logPreparation(log, raw, processData);
+  const quality = analyzeProcess(processData);
+  logQuality(log, quality);
+  logApprovals(log, processData);
+  try {
+    logLint(log, await lintBpmnXml(generateBpmnXml(processData, { isSwimlane: true })));
+  } catch (err) {
+    log.log('bpmnlint', `pemeriksaan gagal: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+  }
+  return { processData, quality };
+}
 
+export const maxDuration = 300;
+
+/**
+ * SOP → BPMN. With `stream: true` in the body, the process log is streamed line by line while the
+ * pipeline runs (model call, validation, quality, each repair round, normalization, bpmnlint).
+ */
 export async function POST(req: NextRequest) {
   // Uses the admin's stored LLM token, so only approved users may call it.
   const auth = await requireUser(req);
   if (auth instanceof NextResponse) return auth;
 
+  let body: any;
   try {
-    const body = await req.json();
-    const { narrative } = body;
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Permintaan tidak valid.' }, { status: 400 });
+  }
+  const { narrative } = body;
+  if (!narrative || typeof narrative !== 'string') {
+    return NextResponse.json({ error: 'Naskah narasi SOP tidak boleh kosong.' }, { status: 400 });
+  }
+  const orgType = body.orgType === 'pemerintah' || body.orgType === 'perusahaan' ? body.orgType : undefined;
+  // Optional reference SOP from the Discover library (only known ids, never free text from the client).
+  const ref = findReferenceSop(body.referenceId);
+  const reference = ref ? { title: ref.title, text: ref.text } : undefined;
+  const log = new PipelineLog();
 
-    if (!narrative || typeof narrative !== 'string') {
-      return NextResponse.json(
-        { error: 'Naskah narasi SOP tidak boleh kosong.' },
-        { status: 400 }
+  const run = async (): Promise<RouteResult> => {
+    const sentences = narrative.split(/[.!?\n]+/).filter((x: string) => x.trim().split(/\s+/).length >= 3).length;
+    log.log('input', `naskah SOP ${narrative.trim().split(/\s+/).length} kata, ±${sentences} kalimat${ref ? ` · referensi gaya: ${ref.title}` : ''}`);
+    // The user's reference documents: sections relevant to this SOP guide job titles and deadlines.
+    const docs = await loadReferenceDocs(body.referenceIds, auth.token);
+    const sources = docs.length ? retrieveSources(narrative, docs, 4) : [];
+    if (docs.length) {
+      log.log(
+        'referensi',
+        sources.length
+          ? `${sources.length} bagian relevan dipakai: ${sources.map((s) => `${s.title} (${s.locator})`).join('; ')}`
+          : `tidak ada bagian yang cocok di ${docs.length} dokumen referensi`,
+        sources.length ? 'ok' : 'warn'
       );
     }
-
-    const { baseUrl, apiToken: token, modelId } = await readFlowlessConfig();
-    const prompt = `Anda adalah Process Automation Architect & BPMN 2.0 Expert.
-Analisis narasi SOP berikut dan ekstrak menjadi representasi JSON BPMN 2.0 yang valid sesuai skema.
-PENTING: Hanya kembalikan output dalam format JSON murni tanpa markdown triple backticks.
-
-Skema JSON yang harus dihasilkan:
-{
-  "processName": "string",
-  "elements": [
-    {
-      "id": "string (misal: StartEvent_1, Task_1, Gateway_1, EndEvent_1)",
-      "type": "startEvent" | "userTask" | "serviceTask" | "exclusiveGateway" | "endEvent",
-      "name": "string (nama ringkas aktivitas)",
-      "actor": "string (pelaksana proses, misal: Karyawan, Manajer, Keuangan)",
-      "description": "string (deskripsi detail)"
-    }
-  ],
-  "flows": [
-    {
-      "id": "string (misal: Flow_1)",
-      "sourceRef": "string",
-      "targetRef": "string",
-      "condition": "string opsional (misal: Disetujui / Ditolak)"
-    }
-  ]
-}
-
-Narasi SOP:
-"""
-${narrative}
-"""`;
-
-    if (baseUrl && token && modelId) {
-      try {
-        const upstream = await fetch(
-          `${baseUrl.replace(/\/$/, '')}/openai/chat/completions`,
-          {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json',
+    const llm = await createFlowlessLlm({ signal: req.signal, onEvent: log.onLlmEvent, preferredModel: body.model });
+    if (llm) {
+      log.log('ekstraksi', `meminta ${llm.modelId} mengekstrak proses (keluaran dibatasi JSON Schema)`);
+      const result = await extractWithSelfRepair(narrative, llm.call, {
+        maxRepairs: 2,
+        orgType,
+        reference,
+        sources: sourcesBlock(sources),
+        onRound: (round) => logRepairRounds(log, [round]),
+        onRepairStart: (round, findings) => log.log('perbaikan', `meminta AI memperbaiki ${findings} temuan (putaran ${round})`),
+      });
+      if (req.signal.aborted) return { status: 499, body: { error: 'Dihentikan oleh pengguna.' } };
+      if (result.process) {
+        const { processData, quality } = await finish(result.process, narrative, log);
+        return {
+          status: 200,
+          body: {
+            success: true,
+            engine: llm.usedModel(),
+            processData,
+            selfRepair: {
+              rounds: result.rounds,
+              issuesBefore: result.issuesBefore,
+              issuesAfter: result.issuesAfter,
+              scoreBefore: result.scoreBefore,
+              scoreAfter: result.scoreAfter,
             },
-            body: JSON.stringify({
-              model: modelId,
-              stream: false,
-              temperature: 0.2,
-              messages: [{ role: 'user', content: prompt }],
-            }),
-            signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
-          }
-        );
-        if (upstream.ok) {
-          const upstreamData = await upstream.json();
-          const parsed = parseLlmProcessJson(upstreamData.choices?.[0]?.message?.content);
-          if (parsed) {
-            parsed.sopNarrative = narrative;
-            return NextResponse.json({
-              success: true,
-              engine: modelId,
-              processData: parsed,
-            });
-          }
-          console.warn('LLM output was not a valid process graph, falling back to local parser.');
-        } else {
-          console.warn(`Backend /openai/chat/completions returned ${upstream.status}, falling back.`);
-        }
-      } catch (upErr: any) {
-        console.warn('Backend /openai/chat/completions failed, falling back:', upErr);
+            quality,
+            reference: ref ? { id: ref.id, title: ref.title } : undefined,
+          },
+        };
       }
+      console.warn('LLM output was not a valid process graph after repair, falling back to local parser.');
+      log.log('ekstraksi', 'AI tidak menghasilkan proses yang valid; memakai parser lokal', 'warn');
+    } else {
+      log.log('ekstraksi', 'model AI belum dikonfigurasi; memakai parser lokal (tanpa AI)', 'warn');
     }
 
-    const dynamicResult = parseDynamicSopNarrative(narrative);
+    const parsed = parseDynamicSopNarrative(narrative);
+    log.log('ekstraksi', `parser lokal: ${parsed.elements.length} elemen, ${parsed.flows.length} alur`, 'ok');
+    const { processData, quality } = await finish(parsed, narrative, log);
+    return { status: 200, body: { success: true, engine: 'Parser lokal (tanpa AI)', processData, quality } };
+  };
 
-    return NextResponse.json({
-      success: true,
-      engine: 'SOP2Flow Dynamic NLU Engine (Semantic Parsing)',
-      processData: dynamicResult,
-    });
+  try {
+    return await respond(log, body.stream === true, run);
   } catch (err: any) {
-    return NextResponse.json(
-      { error: err.message || 'Terjadi kesalahan saat memproses SOP' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: err?.message || 'Terjadi kesalahan saat memproses SOP' }, { status: 500 });
   }
 }
