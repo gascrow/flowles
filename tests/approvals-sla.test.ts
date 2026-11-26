@@ -108,3 +108,15 @@ test('SLA from the reference library: the deadline must belong to that position 
   // Kepala Bagian has no deadline in the regulation; the Kepala Subbagian deadline is not borrowed.
   assert.equal(findSlaInReferences({ id: 'T3', name: 'Setujui permohonan', actor: 'Kepala Bagian' }, [perseda]), null);
 });
+
+test('SLA from a regulation belongs to the subject of the article, not to a position it mentions', () => {
+  const doc = {
+    id: 'r',
+    title: 'x',
+    text: 'PERATURAN BUPATI KABUPATEN CONTOH\nNOMOR 12 TAHUN 2025\nTENTANG\nTATA CARA CUTI\n\nPasal 7\nPetugas Kepegawaian mencatat cuti dan mengirimkan surat izin cuti kepada Pegawai paling lama 1 (satu) hari kerja.',
+  };
+  assert.equal(findSlaInReferences({ id: 'P', name: 'Terima surat izin cuti', actor: 'Pegawai' }, [doc]), null);
+  const s = findSlaInReferences({ id: 'K', name: 'Catat cuti', actor: 'Petugas Kepegawaian' }, [doc])!;
+  assert.equal(s.locator, 'Pasal 7');
+  assert.match(s.quote, /^Petugas Kepegawaian mencatat/);
+});

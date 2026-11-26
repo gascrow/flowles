@@ -44,8 +44,22 @@ Pipeline lama Flowles (commit `83b44f9`) dibandingkan dengan pipeline sekarang. 
 | Waktu per SOP | 14,6 s | 13,9 s |
 | 12 diagram sampel (generator saja, tanpa LLM) | 92 galat + 16 peringatan | **0 + 0** |
 
+### Dijalankan di engine Camunda 7
+
+Diagram Flowles di-deploy ke **Camunda Platform 7.22** (dasar AlurKerja) dan satu instance dijalankan sampai selesai: user task diselesaikan, service task dikerjakan lewat external task, timer dijalankan. Laporan: [`docs/benchmark/engine-run.md`](docs/benchmark/engine-run.md).
+
+| Ukuran | Hasil |
+|---|---|
+| Diagram ter-deploy tanpa galat | **23 dari 23** (6 sampel + 17 diagram nyata hasil AI) |
+| Instance selesai sampai end event | **23 dari 23** |
+| Task yang dijalankan engine | 100 user task, 6 service task, 1 timer |
+
+### On-premise dengan model lokal
+
+Pipeline yang sama dijalankan **tanpa layanan AI publik** dengan `qwen2.5:3b` lewat Ollama, di laptop RAM 8 GB. Pada SOP izin usaha mikro, cakupan SOP naik dari 57% ke **100%** dan akurasi dari 40% ke **90%**. Model 3B masih menyisakan 3 galat lint, jadi untuk produksi disarankan model 7B ke atas di server RAM 16 GB. Laporan: [`docs/benchmark/on-premise.md`](docs/benchmark/on-premise.md). Keamanan data: [`docs/SECURITY.md`](docs/SECURITY.md).
+
 Catatan kejujuran:
-- Benchmark LLM baru selesai pada 5 dari 10 SOP, karena kuota harian Gemini gratis habis. Ulangi sisanya dengan `npm run benchmark:report -- models/gemini-3.5-flash --failed`.
+- Benchmark LLM baru selesai pada 5 dari 10 SOP (semuanya SOP pemerintah), karena kuota harian Gemini gratis habis. Percobaan ulang pada 26 November juga terhenti karena kuota `gemini-3.5-flash` habis dan `gemini-3.5-flash-lite` sedang kelebihan beban (429/503). Ulangi sisanya dengan `npm run benchmark:report -- models/gemini-3.5-flash --failed`.
 - Perbandingan dengan pembuatan manual (sekitar 1 jam per SOP oleh analis, dibanding kurang dari 20 detik dengan Flowles) masih **estimasi** dari diagram referensi. Rinciannya di [`docs/benchmark/manual-time.md`](docs/benchmark/manual-time.md).
 
 ## Pemetaan ke kriteria penilaian
@@ -54,9 +68,9 @@ Catatan kejujuran:
 |---|---|
 | Relevansi masalah | Menjawab tiga masalah di Panduan (tabel di atas). Input SOP apa adanya: narasi, tabel PermenPAN-RB, catatan informal, unggahan PDF/DOCX/TXT. Lane = jabatan. Output dokumen SOP AP PermenPAN-RB No. 35/2012. Persona pemerintah atau perusahaan. |
 | Kedalaman AI | Ekstraksi dibatasi JSON Schema, loop self-repair berbasis aturan bpmn.id, keterlacakan setiap elemen ke kalimat SOP, pertanyaan klarifikasi, asisten percakapan yang hanya mengusulkan perubahan (dengan konfirmasi), Pustaka Referensi (RAG) dengan sitasi yang diverifikasi kode, dasar hukum dokumen SOP yang diambil dari peraturan yang diunggah, panel Telusur (asumsi AI dan peringatan naskah tidak sinkron), log proses langsung dari setiap panggilan model. |
-| Kebenaran BPMN | bpmnlint `recommended` ditambah pemeriksaan kesiapan engine. Gateway eksplisit, default flow, ekspresi JUEL, `candidateGroups`, form keputusan, timer ISO 8601, `historyTimeToLive`. |
+| Kebenaran BPMN | bpmnlint `recommended` ditambah pemeriksaan kesiapan engine. Gateway eksplisit, default flow, ekspresi JUEL, `candidateGroups`, form keputusan, timer ISO 8601, `historyTimeToLive`. **23 dari 23 diagram dijalankan sampai selesai di Camunda 7.22.** |
 | Dampak terukur | Tabel di atas, ditambah skrip benchmark yang bisa diulang. |
-| Kesiapan on-premise | Backend FastAPI sendiri. Model cloud atau Ollama lokal diatur dari **Admin → Koneksi AI**, dan pengguna memilih model yang diizinkan admin langsung dari chat. Output dibatasi JSON Schema agar model kecil tetap patuh. Pencarian Pustaka Referensi berjalan tanpa layanan embedding eksternal. Ada parser lokal bila tidak ada model sama sekali. |
+| Kesiapan on-premise | Backend FastAPI sendiri. Model cloud atau Ollama lokal diatur dari **Admin → Koneksi AI**, dan pengguna memilih model yang diizinkan admin langsung dari chat. Output dibatasi JSON Schema agar model kecil tetap patuh. Pencarian Pustaka Referensi berjalan tanpa layanan embedding eksternal. Ada parser lokal bila tidak ada model sama sekali. Diuji offline dengan Ollama, dan keamanan datanya dijelaskan di [`docs/SECURITY.md`](docs/SECURITY.md). |
 
 ---
 
@@ -274,7 +288,7 @@ lib/
   discover/           pustaka SOP referensi dan pencarian
   server/             klien LLM (fallback, retry, batal), stream NDJSON, konfigurasi model, notifikasi admin
 components/           chat, canvas, docs, sop, discover, references, workspace, admin, onboarding, layout
-tests/                120 tes node:test (npm test)
+tests/                122 tes node:test (npm test)
 scripts/              benchmark-lint, benchmark-llm, benchmark-report, export-reference, baseline/
 docs/benchmark/       laporan benchmark, estimasi waktu manual, diagram referensi
 backend/              FastAPI
@@ -283,8 +297,9 @@ backend/              FastAPI
 ## Tes dan benchmark
 
 ```bash
-npm test                                                   # 120 tes unit dan pipeline
+npm test                                                   # 122 tes unit dan pipeline
 npm run benchmark:lint                                     # 12 diagram sampel, generator lama vs baru
+CAMUNDA_URL=http://localhost:8090/engine-rest npm run engine:run -- *.bpmn   # deploy dan jalankan di Camunda 7
 npm run benchmark:report -- models/gemini-3.5-flash        # benchmark LLM, sebelum vs sesudah
 npm run benchmark:report -- models/gemini-3.5-flash --failed   # ulang SOP yang gagal karena kuota
 ```

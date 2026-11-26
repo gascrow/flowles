@@ -30,6 +30,7 @@ import { readPipeline } from '@/lib/api/ndjson';
 import { acceptedAssumptionLine } from '@/lib/ai/sopSync';
 import { liveStageLabel } from '@/lib/ai/stageLabel';
 import { diffProcess, diffSummary, isEmptyDiff, type ProcessDiff } from '@/lib/bpmn/diff';
+import { ensureEngineReady } from '@/lib/bpmn/engineReady';
 import { CompareVersionsModal } from '@/components/canvas/CompareVersionsModal';
 import { analyzeProcess } from '@/lib/validation/quality';
 import { analyzeApprovals, applySla, approvalSummary, slaLine } from '@/lib/validation/approvals';
@@ -1157,6 +1158,8 @@ export default function WorkspacePage() {
       }
     }
     if (!xmlToExport) return;
+    // Engine-ready even for diagrams saved by an older version (Camunda 7 requires historyTimeToLive).
+    xmlToExport = ensureEngineReady(xmlToExport);
     const blob = new Blob([xmlToExport], { type: 'application/xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

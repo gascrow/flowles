@@ -1,0 +1,8 @@
+SOP Pengadaan Barang Operasional
+
+1. Staf mengisi formulir permintaan barang beserta perkiraan biaya.
+2. Manajer Divisi memeriksa kebutuhan dan menyetujui permintaan paling lama 1 hari kerja; jika ditolak, permintaan dikembalikan ke Staf untuk direvisi.
+3. Jika nilai pengadaan di atas Rp5.000.000, Direktur Keuangan menyetujui anggaran; jika di bawahnya, langsung diteruskan ke Purchasing.
+4. Purchasing meminta penawaran dari minimal dua vendor dan membuat purchase order.
+5. Bagian Gudang menerima barang dan memeriksa kesesuaian dengan purchase order.
+6. Bagian Keuangan membayar tagihan vendor paling lama 14 hari kerja setelah barang diterima.

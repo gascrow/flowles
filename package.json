@@ -11,7 +11,8 @@
     "benchmark:lint": "tsc -p tsconfig.test.json && node .test-build/scripts/benchmark-lint.js",
     "benchmark:llm": "tsc -p tsconfig.test.json && node .test-build/scripts/benchmark-llm.js",
     "benchmark:report": "tsc -p tsconfig.test.json && node .test-build/scripts/benchmark-report.js",
-    "export:reference": "tsc -p tsconfig.test.json && node .test-build/scripts/export-reference.js"
+    "export:reference": "tsc -p tsconfig.test.json && node .test-build/scripts/export-reference.js",
+    "engine:run": "tsc -p tsconfig.test.json && node .test-build/scripts/engine-run.js"
   },
   "dependencies": {
     "bpmn-js": "^17.11.1",

@@ -161,3 +161,14 @@ test('canvas sync keeps timers, parallel gateways, default flows and expressions
   assert.equal(process.flows.find((f) => f.id === 'F10')!.isDefault, true);
   assert.equal(process.flows.find((f) => f.id === 'F9')!.expression, "${izinDisetujui == 'disetujui'}");
 });
+
+test('engine-ready export: older files get isExecutable and historyTimeToLive', async () => {
+  const { ensureEngineReady } = await import('../lib/bpmn/engineReady');
+  const old = '<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="P" isExecutable="false"><bpmn:startEvent id="S"/></bpmn:process></bpmn:definitions>';
+  const fixed = ensureEngineReady(old);
+  assert.match(fixed, /xmlns:camunda="http:\/\/camunda.org\/schema\/1.0\/bpmn"/);
+  assert.match(fixed, /<bpmn:process id="P" isExecutable="true" camunda:historyTimeToLive="180">/);
+  const current = ensureEngineReady(fixed);
+  assert.equal(current, fixed, 'files that already have both are unchanged');
+  assert.equal((current.match(/historyTimeToLive/g) || []).length, 1);
+});
