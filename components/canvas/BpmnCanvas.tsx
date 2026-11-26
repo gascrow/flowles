@@ -17,6 +17,7 @@ import {
   Play,
   ShieldCheck,
   History,
+  Rocket,
   FileText,
   Minus,
   Plus,
@@ -61,6 +62,8 @@ export interface CanvasTools {
   onOpenDocument?: () => void;
   /** Show the latest change on the diagram again (after it was hidden). */
   onShowChanges?: () => void;
+  /** Deploy to the process engine (Camunda 7) and run a test instance. */
+  onTestEngine?: () => void;
 }
 
 type ShapeType = 'startEvent' | 'userTask' | 'exclusiveGateway' | 'endEvent';
@@ -808,6 +811,12 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
                   {tools.qualityScore}
                 </span>
               )}
+            </button>
+          )}
+          {tools.onTestEngine && (
+            <button onClick={tools.onTestEngine} title="Uji di engine: deploy ke Camunda 7 dan jalankan instance uji sampai selesai" aria-label="Uji di engine" className="h-7 px-2 rounded-lg flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">
+              <Rocket size={14} />
+              <span className="hidden 2xl:inline">Uji di engine</span>
             </button>
           )}
           {tools.onOpenDocument && (

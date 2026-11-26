@@ -1,0 +1,74 @@
+{
+  "summary": {
+    "model": "qwen2.5:3b",
+    "date": "2026-11-25",
+    "sops": 1,
+    "before": {
+      "usable": 1,
+      "lintErrorsTotal": 4,
+      "lintWarningsTotal": 2,
+      "executableClean": 0,
+      "qualityAvg": 54,
+      "coverageAvg": 57,
+      "accuracyAvg": 0.4,
+      "secondsAvg": 37.121
+    },
+    "after": {
+      "usable": 1,
+      "lintErrorsTotal": 3,
+      "lintWarningsTotal": 0,
+      "executableClean": 0,
+      "qualityAvg": 0,
+      "coverageAvg": 100,
+      "accuracyAvg": 0.9,
+      "secondsAvg": 136.862,
+      "repairedSops": 1,
+      "aiIssuesFirstTotal": 11,
+      "aiIssuesFinalTotal": 10,
+      "questionsTotal": 3
+    }
+  },
+  "rows": [
+    {
+      "sop": "izin-usaha-mikro",
+      "kind": "pemerintah-narasi",
+      "before": {
+        "usable": true,
+        "lintErrors": 4,
+        "lintWarnings": 2,
+        "qualityScore": 54,
+        "coverage": 57,
+        "actorRecall": 0.8,
+        "decisionScore": 0,
+        "parallelOk": null,
+        "timerOk": null,
+        "accuracy": 0.4,
+        "elements": 7,
+        "seconds": 37.121
+      },
+      "after": {
+        "usable": true,
+        "lintErrors": 3,
+        "lintWarnings": 0,
+        "qualityScore": 0,
+        "coverage": 100,
+        "actorRecall": 0.8,
+        "decisionScore": 1,
+        "parallelOk": null,
+        "timerOk": null,
+        "accuracy": 0.9,
+        "elements": 9,
+        "seconds": 136.862,
+        "llmCalls": 3,
+        "aiIssuesFirst": 11,
+        "aiIssuesFinal": 10,
+        "repairRounds": 2,
+        "questions": [
+          "Siapa yang melakukan pemeriksaan kelengkapan berkas?",
+          "Siapa yang melakukan verifikasi teknis?",
+          "Siapa yang menandatangani surat izin?"
+        ]
+      }
+    }
+  ]
+}

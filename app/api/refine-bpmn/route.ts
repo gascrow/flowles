@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     const log = new PipelineLog();
     return await respond(log, stream === true, async () => {
       log.log('perubahan', isInstruction ? `perintah: ${text.slice(0, 160)}` : `jawaban klarifikasi: ${text.slice(0, 160)}`);
-      const llm = await createFlowlessLlm({ signal: req.signal, onEvent: log.onLlmEvent, preferredModel: model });
+      const llm = await createFlowlessLlm({ signal: req.signal, onEvent: log.onLlmEvent, preferredModel: model, feature: 'Ubah diagram' });
       if (!llm) return { status: 503, body: { error: 'Model AI belum dikonfigurasi oleh admin.' } };
 
       const sop = typeof narrative === 'string' && narrative.trim() ? narrative : processData.sopNarrative || '';

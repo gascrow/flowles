@@ -39,7 +39,15 @@ export function findSlaInReferences(step: { id: string; name: string; actor?: st
   for (const doc of docs) {
     const source = legalTitle(doc) || doc.title;
     for (const chunk of chunkDocument(doc)) {
-      const sentences = chunk.text.replace(/\s*\n\s*/g, ' ').split(/(?<=[.;])\s+(?=[A-Z(])/);
+      // Headings ("Pasal 5", "BAB II ...") end where the article text starts, so each sentence begins
+      // with its subject; wrapped lines inside a sentence are joined again.
+      const joined = chunk.text
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l) => (/^(pasal\s+\d+[a-z]?|bab\s+[ivxlc\d]+|bagian\s+\w+)\b/i.test(l) || (l === l.toUpperCase() && /[A-Z]/.test(l)) ? `${l.replace(/[.:]$/, '')}.` : l))
+        .join(' ');
+      const sentences = joined.split(/(?<=[.;])\s+(?=[A-Z(])/);
       for (const sentence of sentences) {
         const m = sentence.match(DEADLINE);
         if (!m) continue;
@@ -49,7 +57,10 @@ export function findSlaInReferences(step: { id: string; name: string; actor?: st
         // sentence ("... setelah disetujui" in another position's article is not this approver's deadline).
         // Without a position, the sentence must describe the same action (two words of the step name).
         const hasActor = actor.trim().length > 0;
-        const actorHit = hasActor && norm(sentence).includes(actor);
+        // The position must be the subject (it does the step), not an object ("... kepada Pegawai"):
+        // the sentence, or its main clause after "Jika ..., ", starts with the position.
+        const clauses = [sentence, sentence.includes(',') ? sentence.slice(sentence.indexOf(',') + 1) : ''];
+        const actorHit = hasActor && clauses.some((c) => c && norm(c).trimStart().startsWith(actor.trim()));
         const sentenceWords = words(sentence.slice(0, m.index));
         const nameHits = nameWords.filter((w) => sentenceWords.some((s) => wordsMatch(w, s))).length;
         if (hasActor ? !actorHit || nameHits === 0 : nameHits < 2) continue;
@@ -58,7 +69,7 @@ export function findSlaInReferences(step: { id: string; name: string; actor?: st
         const iso = toIsoDuration(duration);
         if (!iso) continue;
         if (!best || score > best.score) {
-          best = { elementId: step.id, duration, iso, quote: sentence.trim().replace(/^(?:Pasal\s+\d+[A-Za-z]?|BAB\s+[IVXLC\d]+)\s+/, ''), locator: chunk.locator, source, score };
+          best = { elementId: step.id, duration, iso, quote: sentence.trim(), locator: chunk.locator, source, score };
         }
       }
     }

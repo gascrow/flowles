@@ -1,13 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth/session';
 import { backendFetch } from '@/lib/server/backendProxy';
-import { readFlowlessConfig } from '@/lib/server/flowlessConfig';
-import { maskKey, providerOf } from '@/lib/server/aiConnections';
+import { getFlowlessConfigStatus, readFlowlessConfig, writeServiceToken } from '@/lib/server/flowlessConfig';
+import { maskKey, mintServiceToken, providerOf } from '@/lib/server/aiConnections';
+
+const RENEW_BEFORE_S = 30 * 24 * 3600;
 
 /** Current AI connections (cloud + on-premise), available models and the model choice. Keys are masked. */
 export async function GET(req: NextRequest) {
   const auth = await requireUser(req, { admin: true });
   if (auth instanceof NextResponse) return auth;
+
+  // A service token connected here is renewed quietly when it nears expiry, while an admin is signed in.
+  let service = await getFlowlessConfigStatus();
+  if (service.source === 'file' && service.expiresAt && service.expiresAt - Date.now() / 1000 < RENEW_BEFORE_S) {
+    const minted = await mintServiceToken(backendFetch, auth.token);
+    if (!('error' in minted) && minted.longLived) {
+      await writeServiceToken(minted.token, minted.expiresAt);
+      service = await getFlowlessConfigStatus();
+    }
+  }
 
   const [openai, ollama, models, cfg] = await Promise.all([
     backendFetch('/openai/config', { token: auth.token, timeoutMs: 10000 }),
@@ -40,6 +52,8 @@ export async function GET(req: NextRequest) {
       modelId: cfg.modelId || '',
       fallbackModels: cfg.fallbackModels,
       fromAdmin: cfg.modelSource === 'admin',
+      allowLocalModels: cfg.allowLocalModels,
     },
+    service: { source: service.source, expiresAt: service.expiresAt },
   });
 }

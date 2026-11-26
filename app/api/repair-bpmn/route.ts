@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Data proses tidak valid: ${error}` }, { status: 400 });
     }
 
-    const llm = await createFlowlessLlm();
+    const llm = await createFlowlessLlm({ feature: 'Perbaiki kualitas' });
     if (!llm) {
       return NextResponse.json({ error: 'Model AI belum dikonfigurasi oleh admin.' }, { status: 503 });
     }

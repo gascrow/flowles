@@ -4,18 +4,19 @@
 
 ### H-1
 
-- [ ] `git pull` pada branch demo, lalu jalankan `npm install`, `npm test` (120 lulus), dan `npm run build`.
+- [ ] `git pull` pada branch demo, lalu jalankan `npm install`, `npm test` (122 lulus), dan `npm run build`.
 - [ ] Kuota model cukup:
   - [ ] Gemini paid tier, **atau** minimal 3 model di daftar utama + cadangan di **Admin → Koneksi AI**.
   - [ ] Tekan **Tes** pada setiap model. Semuanya harus menjawab.
 - [ ] Restart backend sekali setelah `git pull`, agar migrasi riwayat chat dan Pustaka Referensi berjalan.
 - [ ] Akun juri sudah dibuat dan disetujui (peran User), lalu login sekali dengan akun itu.
-- [ ] Di akun demo (peran User), unggah satu peraturan ke **Dashboard → Pustaka Referensi**, misalnya peraturan tata cara cuti atau perizinan yang sesuai dengan SOP demo. Peraturan harus punya kepala "PERATURAN … NOMOR … TAHUN … TENTANG …" agar judulnya terbaca sebagai dasar hukum, dan sebaiknya menyebut batas waktu per jabatan ("Kepala Bagian memberikan persetujuan paling lama 2 (dua) hari kerja") agar kartu Persetujuan & SLA bisa mengusulkan SLA dari pasalnya.
-- [ ] Siapkan dua berkas SOP di desktop:
-  - [ ] PDF SOP pemerintah (teks, bukan scan);
-  - [ ] PDF atau DOCX SOP perusahaan.
+- [ ] Bahan demo sudah ada di folder ini:
+  - [`sop-cuti-pemerintah.txt`](sop-cuti-pemerintah.txt): SOP cuti dengan 5 jabatan. Batas waktu Kepala Bagian dan Sekretaris Daerah sengaja tidak ditulis, supaya kartu Persetujuan & SLA mengusulkannya dari pasal peraturan.
+  - [`sop-pengadaan-perusahaan.txt`](sop-pengadaan-perusahaan.txt): SOP pengadaan dengan 3 lapis persetujuan dan keputusan nilai di atas Rp5 juta.
+  - [`peraturan-cuti-contoh.txt`](peraturan-cuti-contoh.txt): peraturan **fiktif** berkepala resmi dengan batas waktu per jabatan (Pasal 4–7). Sudah diunggah ke Pustaka Referensi akun demo. Pilih dengan `@` di chat sebelum demo.
+- [ ] Hasil yang diharapkan untuk SOP cuti: kartu SLA mengusulkan **Pasal 5 (Kepala Bagian, 2 hari kerja)** dan **Pasal 6 (Sekretaris Daerah, 1 hari kerja)**, dan Dasar Hukum dokumen SOP terisi "Peraturan Bupati Kabupaten Contoh Nomor 12 Tahun 2025 tentang Tata Cara Pemberian Cuti Pegawai".
 - [ ] Rekam satu putaran demo penuh sebagai **video cadangan**, untuk dipakai bila internet atau kuota bermasalah saat tampil.
-- [ ] Unduh satu `.bpmn` hasil Flowles dan buka di Camunda Modeler atau bpmn.io sebagai bukti impor. Simpan tangkapan layarnya.
+- [ ] Bukti engine: jalankan Camunda 7 Run lokal (port 8090), unduh `.bpmn` hasil demo, lalu `CAMUNDA_URL=http://localhost:8090/engine-rest npm run engine:run -- hasil.bpmn`. Atau langsung dari aplikasi: tombol **Uji di engine** (ikon roket) di kanvas, lalu **Mulai di Tasklist** dan rekam layar Tasklist (`http://localhost:8090/camunda/app/tasklist`, `demo`/`demo`) saat tugas dikerjakan sampai habis. Hasil terakhir: 23 dari 23 diagram selesai ([`../benchmark/engine-run.md`](../benchmark/engine-run.md)).
 
 ### 30 menit sebelum tampil
 
@@ -103,3 +104,10 @@ Setiap revisi dibandingkan dengan versi sebelumnya oleh kode. Kartu di chat meny
 
 **"Apakah narasi simulasi dibuat AI secara real-time?"**
 Narasi langkah dirangkai kode dari diagram (pelaksana, tindakan, SLA, kutipan SOP), sehingga instan, akurat, dan tetap jalan on-premise. AI dipakai saat pengguna bertanya tentang langkah tertentu, dan jawabannya mengutip peraturan yang diverifikasi. Bila langkahnya salah, pengguna menandainya dan usulan perbaikannya masuk ke chat untuk dikonfirmasi.
+
+**"Apakah BPMN-nya benar-benar bisa dijalankan, bukan hanya lolos validator?"**
+Ya. 23 diagram, termasuk 17 hasil AI dari akun kami, di-deploy ke Camunda 7.22 dan setiap instance dijalankan sampai end event: 100 user task, 6 service task, 1 timer. Skrip dan hasilnya ada di repo (`npm run engine:run`, `docs/benchmark/engine-run.md`).
+
+**"Bagaimana kalau tidak boleh memakai AI cloud?"**
+Pipeline yang sama berjalan offline dengan Ollama. Pada model kecil (qwen2.5:3b, laptop 8 GB), cakupan SOP naik dari 57% ke 100% dan akurasi dari 40% ke 90%, tetapi masih ada 3 galat lint. Karena itu kami menyarankan model 7B di server RAM 16 GB untuk produksi. Data tidak keluar dari server; lihat `docs/SECURITY.md`.
+

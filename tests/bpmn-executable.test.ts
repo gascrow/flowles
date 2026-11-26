@@ -161,3 +161,38 @@ test('canvas sync keeps timers, parallel gateways, default flows and expressions
   assert.equal(process.flows.find((f) => f.id === 'F10')!.isDefault, true);
   assert.equal(process.flows.find((f) => f.id === 'F9')!.expression, "${izinDisetujui == 'disetujui'}");
 });
+
+test('engine-ready export: older files get isExecutable and historyTimeToLive', async () => {
+  const { ensureEngineReady } = await import('../lib/bpmn/engineReady');
+  const old = '<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="P" isExecutable="false"><bpmn:startEvent id="S"/></bpmn:process></bpmn:definitions>';
+  const fixed = ensureEngineReady(old);
+  assert.match(fixed, /xmlns:camunda="http:\/\/camunda.org\/schema\/1.0\/bpmn"/);
+  assert.match(fixed, /<bpmn:process id="P" isExecutable="true" camunda:historyTimeToLive="180">/);
+  const current = ensureEngineReady(fixed);
+  assert.equal(current, fixed, 'files that already have both are unchanged');
+  assert.equal((current.match(/historyTimeToLive/g) || []).length, 1);
+});
+
+test('engine test run: participant-like decisions and the Cockpit link', async () => {
+  const { decisionOptions, decisionVariables, cockpitUrl } = await import('../lib/engine/camunda');
+  const xml = "<x>${berkasLengkap == 'tidak_lengkap'}</x><y>${disetujui == 'ya'}</y><z>${disetujui == 'tidak'}</z>";
+  const opts = decisionOptions(xml);
+  // A negative-only branch is avoided first (default branch), a positive one is taken first.
+  assert.deepEqual(opts.get('berkasLengkap'), ['__lainnya__', 'tidak_lengkap']);
+  assert.deepEqual(opts.get('disetujui'), ['ya', '__lainnya__', 'tidak']);
+  assert.deepEqual(decisionVariables(opts, 0), { berkasLengkap: { value: '__lainnya__', type: 'String' }, disetujui: { value: 'ya', type: 'String' } });
+  assert.equal(decisionVariables(opts, 1).disetujui.value, '__lainnya__', 'a repeated step rotates the answers');
+  assert.equal(cockpitUrl('http://localhost:8090/engine-rest', 'Process_X:1:abc'), 'http://localhost:8090/camunda/app/cockpit/default/#/process-definition/Process_X:1:abc/runtime');
+  assert.equal(cockpitUrl('http://engine.example/api'), undefined);
+});
+
+test('each SOP gets its own process key; older files with the shared id are renamed on export', async () => {
+  const { processKey } = await import('../lib/bpmn/processKey');
+  const { ensureEngineReady } = await import('../lib/bpmn/engineReady');
+  assert.equal(processKey('SOP Pengajuan Resign Karyawan'), 'Process_SOP_Pengajuan_Resign_Karyawan');
+  assert.equal(processKey('  '), 'Process_SOP');
+  const old = '<bpmn:definitions xmlns:camunda="http://camunda.org/schema/1.0/bpmn"><bpmn:participant processRef="Process_SOP2Flow_1"/><bpmn:process id="Process_SOP2Flow_1" isExecutable="true" camunda:historyTimeToLive="180"/></bpmn:definitions>';
+  const fixed = ensureEngineReady(old, 'SOP Cuti');
+  assert.ok(!fixed.includes('Process_SOP2Flow_1'));
+  assert.equal((fixed.match(/Process_SOP_Cuti/g) || []).length, 2, 'process id and its reference both renamed');
+});

@@ -1,0 +1,218 @@
+{
+  "engine": "Camunda Platform 7 Run 7.22.0 (default)",
+  "ranAt": "2026-11-25T16:22:31.847Z",
+  "diagrams": 23,
+  "completed": 23,
+  "userTasks": 100,
+  "externalTasks": 6,
+  "timers": 1,
+  "results": [
+    {
+      "name": "cuti-korporat",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 3,
+      "externalTasks": 1,
+      "timers": 0,
+      "steps": 4
+    },
+    {
+      "name": "izin-pemerintah",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 6,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 6
+    },
+    {
+      "name": "reimburse-korporat",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 4,
+      "externalTasks": 1,
+      "timers": 0,
+      "steps": 4
+    },
+    {
+      "name": "izin-sla-paralel",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 3,
+      "externalTasks": 0,
+      "timers": 1,
+      "steps": 4
+    },
+    {
+      "name": "narasi-cuti",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 4,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 4
+    },
+    {
+      "name": "tabel-permenpan",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 4,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 4
+    },
+    {
+      "name": "00-Alur-onboarding-karyawan-baru-setup-pera",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 1,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 1
+    },
+    {
+      "name": "01-Pengurusan-Dokumen-Kependudukan",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 4,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 4
+    },
+    {
+      "name": "02-SOP-Pengurusan-Dokumen-Kependudukan",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 3,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 3
+    },
+    {
+      "name": "03-Alur-onboarding-karyawan-baru-setup-pera",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 3,
+      "externalTasks": 1,
+      "timers": 0,
+      "steps": 4
+    },
+    {
+      "name": "04-Penanganan-Komplain-Pelanggan",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 7,
+      "externalTasks": 1,
+      "timers": 0,
+      "steps": 8
+    },
+    {
+      "name": "05-Standar-Operasional-Prosedur-SOP-Tahun-2",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 2,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 2
+    },
+    {
+      "name": "06-Proses-Pengajuan-Cuti-Karyawan",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 7,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 6
+    },
+    {
+      "name": "07-Proses-Pengajuan-Cuti-Karyawan",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 13,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 13
+    },
+    {
+      "name": "08-Peminjaman-Ruangan-Kelas",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 1,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 1
+    },
+    {
+      "name": "09-SOP-Pengadaan-Barang-Operasional",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 6,
+      "externalTasks": 1,
+      "timers": 0,
+      "steps": 7
+    },
+    {
+      "name": "10-SOP-Pengajuan-Cuti-Pegawai-uji",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 5,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 5
+    },
+    {
+      "name": "11-SOP-Pengajuan-Cuti-Pegawai",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 4,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 4
+    },
+    {
+      "name": "12-SOP-Pengajuan-Cuti",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 3,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 3
+    },
+    {
+      "name": "13-Proses-Onboarding-dan-Penawaran-Kandidat",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 3,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 3
+    },
+    {
+      "name": "14-SOP-Servis-Lapangan",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 5,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 5
+    },
+    {
+      "name": "15-SOP-Pengajuan-Cuti-Kerja",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 4,
+      "externalTasks": 1,
+      "timers": 0,
+      "steps": 5
+    },
+    {
+      "name": "16-SOP-Pengajuan-Resign-Karyawan",
+      "deployed": true,
+      "completed": true,
+      "userTasks": 5,
+      "externalTasks": 0,
+      "timers": 0,
+      "steps": 5
+    }
+  ]
+}

@@ -3,7 +3,11 @@ import type { LlmCall, LlmMessage } from '../ai/repair';
 import { PROCESS_JSON_SCHEMA } from '../ai/schema';
 import { recordAiEvent } from './aiEvents';
 import type { LlmEvent } from '../ai/pipelineLog';
-import { orderModels } from '../ai/models';
+import { modelsToTry } from '../ai/models';
+import { recordUsage, usageFrom } from './aiUsage';
+
+/** Feature names for the usage chart, from the JSON schema a call asks for. */
+const FEATURE_OF: Record<string, string> = { process: 'Buat diagram', assistant: 'Asisten chat', suggestion: 'Saran tulisan', sop_document: 'Dokumen SOP' };
 
 /** Local models on a laptop are slow; override with FLOWLESS_LLM_TIMEOUT_MS. */
 const LLM_TIMEOUT_MS = Number(process.env.FLOWLESS_LLM_TIMEOUT_MS) || 180000;
@@ -17,7 +21,8 @@ const FALLBACK_AFTER_MS = Number(process.env.FLOWLESS_LLM_FALLBACK_AFTER_MS) || 
 const USE_JSON_SCHEMA = (process.env.FLOWLESS_LLM_JSON_SCHEMA || 'true').toLowerCase() !== 'false';
 
 
-type Attempt = { kind: 'ok'; content: string } | { kind: 'busy' | 'exhausted' | 'failed'; detail: string };
+type Usage = { promptTokens: number; completionTokens: number };
+type Attempt = ({ kind: 'ok'; content: string } | { kind: 'busy' | 'exhausted' | 'failed'; detail: string }) & { usage?: Usage };
 
 /** Error bodies come as `{error}` or `[{error}]` (Gemini through the backend), sometimes with HTTP 200. */
 function errorOf(data: unknown): { code?: number; message?: string } | null {
@@ -43,15 +48,18 @@ export async function createFlowlessLlm(
     onEvent?: (e: LlmEvent) => void;
     /** Model the user picked in the chat; used first only when it is one of the admin's models. */
     preferredModel?: unknown;
+    /** Feature name in Admin > Pemakaian AI; defaults from the schema name. */
+    feature?: string;
   } = {}
 ): Promise<{ call: LlmCall; modelId: string; usedModel: () => string } | null> {
   const schema = options.schema || (PROCESS_JSON_SCHEMA as unknown as Record<string, unknown>);
   const schemaName = options.schemaName || 'process';
+  const feature = options.feature || FEATURE_OF[schemaName] || schemaName;
   // Backup models come from Admin > Koneksi AI, or FLOWLESS_FALLBACK_MODELS (comma-separated).
-  const { baseUrl, apiToken, modelId, fallbackModels: FALLBACK_MODELS } = await readFlowlessConfig();
+  const { baseUrl, apiToken, modelId, fallbackModels: FALLBACK_MODELS, allowLocalModels } = await readFlowlessConfig();
   if (!baseUrl || !apiToken || !modelId) return null;
   const base = baseUrl.replace(/\/$/, '');
-  const models = orderModels([modelId, ...FALLBACK_MODELS], options.preferredModel);
+  const models = modelsToTry([modelId, ...FALLBACK_MODELS], options.preferredModel, allowLocalModels);
   // The first model to try: the user's pick when allowed, else the admin's main model.
   const firstModel = models[0];
   let lastUsed = firstModel;
@@ -97,7 +105,7 @@ export async function createFlowlessLlm(
       if (status === 429 || status === 503) return { kind: 'busy', detail: (message || text).slice(0, 160) };
       if (!res.ok || err) return { kind: 'failed', detail: `${status}: ${(message || text).slice(0, 160)}` };
       const content = (data as any)?.choices?.[0]?.message?.content;
-      return typeof content === 'string' ? { kind: 'ok', content } : { kind: 'failed', detail: 'jawaban kosong' };
+      return typeof content === 'string' ? { kind: 'ok', content, usage: usageFrom(data) } : { kind: 'failed', detail: 'jawaban kosong' };
     } catch (err) {
       if ((err as Error)?.name === 'TimeoutError') return { kind: 'failed', detail: `tidak menjawab dalam ${Math.round(timeoutFor(model) / 1000)} s` };
       return { kind: 'failed', detail: String(err).slice(0, 160) };
@@ -116,6 +124,14 @@ export async function createFlowlessLlm(
         }
         const started = Date.now();
         const r = await attempt(model, messages);
+        recordUsage({
+          model,
+          feature,
+          outcome: r.kind,
+          ms: Date.now() - started,
+          promptTokens: r.usage?.promptTokens || 0,
+          completionTokens: r.usage?.completionTokens || 0,
+        });
         if (options.signal?.aborted) {
           emit({ kind: 'aborted', model });
           return null;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth/session';
 import { getFlowlessBaseUrl } from '@/lib/server/flowlessConfig';
+import { recordUsage, usageFrom } from '@/lib/server/aiUsage';
 
 export const maxDuration = 120;
 
@@ -24,11 +25,14 @@ export async function POST(req: NextRequest) {
     const text = await res.text();
     const ms = Date.now() - started;
     let content = '';
+    let data: any = null;
     try {
-      content = JSON.parse(text)?.choices?.[0]?.message?.content || '';
+      data = JSON.parse(text);
+      content = data?.choices?.[0]?.message?.content || '';
     } catch {
       // error bodies may not be JSON
     }
+    recordUsage({ model, feature: 'Tes admin', outcome: res.ok && content ? 'ok' : 'failed', ms, ...usageFrom(data) });
     if (res.ok && content) return NextResponse.json({ ok: true, ms, reply: content.slice(0, 60) });
     const quota = /per day|quota|RESOURCE_EXHAUSTED/i.test(text);
     return NextResponse.json({

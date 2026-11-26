@@ -13,6 +13,7 @@ import {
   Wrench,
   Clock,
 } from 'lucide-react';
+import { AiUsagePanel } from '@/components/admin/AiUsagePanel';
 import { AdminTopbar } from '@/components/admin/AdminTopbar';
 import { loadCurrentUser } from '@/lib/auth/clientSession';
 import { StatCard } from '@/components/admin/StatCard';
@@ -140,7 +141,7 @@ export default function AdminDashboardPage() {
           <StatCard
             title="Status AI Model"
             value={stats?.aiConfigured ? 'Siap' : 'Belum diatur'}
-            subtitle={stats?.aiModelId ? `Model: ${stats.aiModelId}` : 'Konfigurasikan di Settings'}
+            subtitle={stats?.aiModelId ? `Model: ${stats.aiModelId}` : 'Atur di Koneksi AI'}
             icon={Cpu}
             badge={stats?.aiConfigured ? 'Terkonfigurasi' : 'Belum Konfig'}
             badgeColor={stats?.aiConfigured ? 'emerald' : 'amber'}
@@ -203,6 +204,7 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
+        <AiUsagePanel />
       </main>
     </div>
   );
