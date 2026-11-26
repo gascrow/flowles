@@ -110,12 +110,12 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({ currentPage = 'Admin' 
               </Link>
 
               <Link
-                href="/admin/settings"
+                href="/admin/ai"
                 className="flex items-center space-x-2.5 px-4 py-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 transition-colors"
                 onClick={() => setIsProfileMenuOpen(false)}
               >
                 <Shield size={15} className="text-neutral-500" />
-                <span>Pengaturan Sistem</span>
+                <span>Koneksi AI</span>
               </Link>
 
               <div className=" dark:border-neutral-800" />

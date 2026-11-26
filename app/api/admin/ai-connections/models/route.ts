@@ -13,6 +13,6 @@ export async function POST(req: NextRequest) {
     ? body.fallbackModels.filter((m: unknown) => typeof m === 'string' && m.trim()).slice(0, 5)
     : [];
   if (!modelId) return NextResponse.json({ error: 'Model utama wajib dipilih.' }, { status: 400 });
-  await writeModelChoice(modelId, fallbacks);
+  await writeModelChoice(modelId, fallbacks, body.allowLocalModels !== false);
   return NextResponse.json({ success: true });
 }

@@ -42,4 +42,6 @@ Rincian per diagram ada di [`engine-run.json`](engine-run.json).
 CAMUNDA_URL=http://localhost:8090/engine-rest npm run engine:run -- path/ke/diagram1.bpmn path/ke/diagram2.bpmn
 ```
 
-Hasil instance juga bisa dilihat di Camunda Cockpit (`http://localhost:8090/camunda`, akun bawaan `demo`/`demo`) → History.
+Dari aplikasi: buka diagram, lalu klik **Uji di engine** (ikon roket di bilah alat kanvas). Server Flowles memanggil REST engine di `CAMUNDA_URL`.
+
+Proses yang ter-deploy terlihat di Camunda Cockpit (`http://localhost:8090/camunda`, akun bawaan `demo`/`demo`) → Processes. Cockpit edisi Community tidak punya tampilan riwayat instance yang sudah selesai; status `COMPLETED` dibaca dari REST (`/history/process-instance`). Untuk melihat instance berjalan, pakai **Mulai di Tasklist** lalu kerjakan tugasnya di Tasklist.

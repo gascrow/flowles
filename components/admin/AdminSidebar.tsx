@@ -6,7 +6,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutGrid,
   Users,
-  Settings,
   Cpu,
   Menu,
   Wrench,
@@ -42,12 +41,6 @@ export const AdminSidebar: React.FC = () => {
       href: '/admin/ai',
       icon: Cpu,
       active: pathname.startsWith('/admin/ai'),
-    },
-    {
-      label: 'Settings',
-      href: '/admin/settings',
-      icon: Settings,
-      active: pathname.startsWith('/admin/settings'),
     },
   ];
 

@@ -19,6 +19,21 @@ export function modelLabel(id: string): string {
   return name;
 }
 
+/** Ollama ids carry a tag ("qwen2.5:3b"); cloud ids do not ("models/gemini-3.5-flash", "gpt-4o"). */
+export function isLocalModelId(id: string): boolean {
+  return /:/.test(id) && !id.startsWith('models/') && !/^https?:/.test(id);
+}
+
+/**
+ * Models to try, in order. The user's pick goes first when the admin allows it: one of the admin's
+ * models, or (when the admin allows local models) any model on the on-premise server.
+ */
+export function modelsToTry(allowed: string[], preferred: unknown, allowLocalModels: boolean): string[] {
+  const list = orderModels(allowed, preferred);
+  if (typeof preferred === 'string' && allowLocalModels && isLocalModelId(preferred) && !list.includes(preferred)) return [preferred, ...list];
+  return list;
+}
+
 /** Put the user's chosen model first when the admin allows it; otherwise keep the admin's order. */
 export function orderModels(allowed: string[], preferred: unknown): string[] {
   const list = Array.from(new Set(allowed.filter(Boolean)));

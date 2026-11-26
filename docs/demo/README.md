@@ -16,7 +16,7 @@
   - [`peraturan-cuti-contoh.txt`](peraturan-cuti-contoh.txt): peraturan **fiktif** berkepala resmi dengan batas waktu per jabatan (Pasal 4–7). Sudah diunggah ke Pustaka Referensi akun demo. Pilih dengan `@` di chat sebelum demo.
 - [ ] Hasil yang diharapkan untuk SOP cuti: kartu SLA mengusulkan **Pasal 5 (Kepala Bagian, 2 hari kerja)** dan **Pasal 6 (Sekretaris Daerah, 1 hari kerja)**, dan Dasar Hukum dokumen SOP terisi "Peraturan Bupati Kabupaten Contoh Nomor 12 Tahun 2025 tentang Tata Cara Pemberian Cuti Pegawai".
 - [ ] Rekam satu putaran demo penuh sebagai **video cadangan**, untuk dipakai bila internet atau kuota bermasalah saat tampil.
-- [ ] Bukti engine: jalankan Camunda 7 Run lokal (port 8090), unduh `.bpmn` hasil demo, lalu `CAMUNDA_URL=http://localhost:8090/engine-rest npm run engine:run -- hasil.bpmn`. Rekam layar Cockpit (`http://localhost:8090/camunda` → History) yang menunjukkan instance **Completed**. Hasil terakhir: 23 dari 23 diagram selesai ([`../benchmark/engine-run.md`](../benchmark/engine-run.md)).
+- [ ] Bukti engine: jalankan Camunda 7 Run lokal (port 8090), unduh `.bpmn` hasil demo, lalu `CAMUNDA_URL=http://localhost:8090/engine-rest npm run engine:run -- hasil.bpmn`. Atau langsung dari aplikasi: tombol **Uji di engine** (ikon roket) di kanvas, lalu **Mulai di Tasklist** dan rekam layar Tasklist (`http://localhost:8090/camunda/app/tasklist`, `demo`/`demo`) saat tugas dikerjakan sampai habis. Hasil terakhir: 23 dari 23 diagram selesai ([`../benchmark/engine-run.md`](../benchmark/engine-run.md)).
 
 ### 30 menit sebelum tampil
 

@@ -4,11 +4,16 @@
  * which Camunda 7.20+ requires at deployment. The generator already writes both; this protects files
  * that were saved before.
  */
+import { LEGACY_PROCESS_ID, processKey } from './processKey';
+
 export const DEFAULT_HISTORY_TTL = 180;
 const CAMUNDA_NS = 'http://camunda.org/schema/1.0/bpmn';
 
-export function ensureEngineReady(xml: string): string {
+export function ensureEngineReady(xml: string, name?: string): string {
   let out = xml;
+  // Older files all use one shared process id; give this SOP its own, so deploying it does not replace
+  // another SOP in the engine.
+  if (name && out.includes(`"${LEGACY_PROCESS_ID}"`)) out = out.split(`"${LEGACY_PROCESS_ID}"`).join(`"${processKey(name)}"`);
   // The camunda namespace on <definitions>.
   out = out.replace(/<((?:\w+:)?definitions)\b([^>]*)>/, (tag, name: string, attrs: string) =>
     /xmlns:camunda=/.test(attrs) ? tag : `<${name}${attrs} xmlns:camunda="${CAMUNDA_NS}">`

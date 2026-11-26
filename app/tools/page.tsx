@@ -31,6 +31,7 @@ import { acceptedAssumptionLine } from '@/lib/ai/sopSync';
 import { liveStageLabel } from '@/lib/ai/stageLabel';
 import { diffProcess, diffSummary, isEmptyDiff, type ProcessDiff } from '@/lib/bpmn/diff';
 import { ensureEngineReady } from '@/lib/bpmn/engineReady';
+import { EngineRunDialog, type EngineRunState } from '@/components/canvas/EngineRunDialog';
 import { CompareVersionsModal } from '@/components/canvas/CompareVersionsModal';
 import { analyzeProcess } from '@/lib/validation/quality';
 import { analyzeApprovals, applySla, approvalSummary, slaLine } from '@/lib/validation/approvals';
@@ -137,6 +138,7 @@ export default function WorkspacePage() {
   const [simHighlight, setSimHighlight] = useState<SimHighlight | null>(null);
   const [isValidationModalOpen, setIsValidationModalOpen] = useState<boolean>(false);
   const [inspectMarks, setInspectMarks] = useState<InspectMarks | null>(null);
+  const [engineRun, setEngineRun] = useState<EngineRunState | null>(null);
   const [isSopDocumentOpen, setIsSopDocumentOpen] = useState<boolean>(false);
   const { orgType } = useOrgType();
   const { reference } = useReferenceSop();
@@ -1136,6 +1138,7 @@ export default function WorkspacePage() {
     },
     qualityScore,
     onOpenDocument: activeProcess ? openWithSyncedProcess(setIsSopDocumentOpen) : undefined,
+    onTestEngine: bpmnXml ? () => handleTestEngine('run') : undefined,
     // Latest change of this session, or the latest one recorded in the chat history.
     onShowChanges: latestDiff
       ? () => setChangeHighlight({ added: latestDiff.added.map((x) => x.id), changed: latestDiff.changed.map((x) => x.id), flows: latestDiff.flowsAdded })
@@ -1144,6 +1147,51 @@ export default function WorkspacePage() {
 
 
   // Export .bpmn XML file (syncs from active canvas modeler if modified)
+  /** Deploy the current diagram to the process engine and run one test instance to the end. */
+  async function handleTestEngine(mode: 'run' | 'start' = 'run') {
+    let xml = bpmnXml;
+    const modeler = modelerRef.current;
+    if (modeler && bpmnXml && modeler.get('elementRegistry').getAll().length > 1) {
+      try {
+        xml = (await modeler.saveXML({ format: true })).xml || xml;
+      } catch {
+        // fall back to the stored XML
+      }
+    }
+    if (!xml) return;
+    setEngineRun({ status: 'running', mode });
+    addLog('engine', mode === 'start' ? 'men-deploy diagram ke Camunda 7 dan memulai instance untuk Tasklist' : 'men-deploy diagram ke Camunda 7 dan menjalankan instance uji');
+    try {
+      const res = await fetch('/api/engine', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ xml, name: fileName, mode }) });
+      const json = await res.json();
+      if (!res.ok) {
+        addLog('engine', json.error || 'uji di engine gagal', 'error');
+        setEngineRun({ status: 'error', error: json.error || 'Uji di engine gagal.', unreachable: Boolean(json.unreachable) });
+        return;
+      }
+      if (mode === 'start') {
+        if (!json.deployed) {
+          addLog('engine', json.error || 'diagram ditolak', 'error');
+          setEngineRun({ status: 'error', error: json.error || 'Engine menolak diagram.' });
+          return;
+        }
+        addLog('engine', `${json.engine}: instance dimulai, menunggu di ${json.firstTasks?.join(', ') || 'langkah pertama'}`, 'ok');
+        setEngineRun({ status: 'started', result: json });
+        return;
+      }
+      addLog(
+        'engine',
+        json.completed
+          ? `${json.engine}: instance selesai sampai end event (${json.userTasks} user task, ${json.externalTasks} service task, ${json.timers} timer)`
+          : `${json.engine}: ${json.deployed ? 'ter-deploy, instance belum selesai' : 'diagram ditolak'}: ${json.error}`,
+        json.completed ? 'ok' : 'warn'
+      );
+      setEngineRun({ status: 'done', result: json });
+    } catch (err: any) {
+      setEngineRun({ status: 'error', error: err?.message || 'Uji di engine gagal.' });
+    }
+  }
+
   const handleExportBpmn = async () => {
     let xmlToExport = bpmnXml;
     const modeler = modelerRef.current;
@@ -1159,7 +1207,7 @@ export default function WorkspacePage() {
     }
     if (!xmlToExport) return;
     // Engine-ready even for diagrams saved by an older version (Camunda 7 requires historyTimeToLive).
-    xmlToExport = ensureEngineReady(xmlToExport);
+    xmlToExport = ensureEngineReady(xmlToExport, fileName);
     const blob = new Blob([xmlToExport], { type: 'application/xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -1417,6 +1465,8 @@ export default function WorkspacePage() {
           }}
         />
       )}
+
+      {engineRun && <EngineRunDialog state={engineRun} onClose={() => setEngineRun(null)} onRetry={() => handleTestEngine('run')} onStart={() => handleTestEngine('start')} />}
 
       {isValidationModalOpen && activeProcess && (
         <QualityPanel

@@ -20,7 +20,11 @@ Bila instansi memilih model cloud, hanya teks yang dibutuhkan untuk satu permint
 
 ## Kunci API penyedia
 
-- Kunci disimpan di backend dan dipakai server Next.js lewat token server. Kunci **tidak pernah dikirim ke browser**. Halaman admin hanya menampilkan 4 karakter terakhir (`lib/server/aiConnections.ts`).
+- Kunci diisi di **Admin → Koneksi AI**, bukan di `.env`. Kunci disimpan di database backend dan dipakai server Next.js lewat token layanan. Kunci **tidak pernah dikirim ke browser**. Halaman admin hanya menampilkan 4 karakter terakhir (`lib/server/aiConnections.ts`).
+- **Token layanan** dibuat dengan tombol **Hubungkan layanan** (endpoint admin `POST /api/v1/auths/service-token`). Token bertipe *automation*: berumur 1 tahun, diperbarui otomatis, tidak ikut berakhir saat admin logout, dan langsung tidak berlaku bila akun admin dinonaktifkan atau kata sandinya diganti. Token ini juga tidak bisa dipakai sebagai sesi login di browser. Disimpan di `.data/flowless-runtime.json` dengan izin 0600 dan tidak pernah tampil di layar.
+- Database backend menyimpan kunci penyedia **tanpa enkripsi**; perlindungannya adalah izin file dan enkripsi disk server (lihat rencana di bawah).
+- **Model lokal:** unduh, muat, dan hapus model Ollama hanya bisa oleh admin, dengan nama model yang divalidasi, ke alamat Ollama yang diatur admin. Menghapus model meminta konfirmasi. Flowles tidak menjalankan perintah sistem di server.
+- **Log pemakaian AI** (`.data/ai-usage.jsonl`, 0600) berisi waktu, model, fitur, hasil, durasi, dan jumlah token. Naskah SOP, prompt, dan jawaban model tidak dicatat.
 - Berkas rahasia (`.env`, `.data/`) ada di `.gitignore`.
 
 ## Masukan pengguna dan keluaran AI
@@ -33,5 +37,5 @@ Bila instansi memilih model cloud, hanya teks yang dibutuhkan untuk satu permint
 ## Yang belum ada (rencana)
 
 - Log audit terpusat per pengguna untuk kebutuhan kepatuhan.
-- Enkripsi data saat tersimpan (at rest). Saat ini mengandalkan enkripsi disk server.
+- Enkripsi data saat tersimpan (at rest), termasuk kunci penyedia di database backend. Saat ini mengandalkan izin file dan enkripsi disk server.
 - Masuk lewat SSO instansi (SAML/OIDC).

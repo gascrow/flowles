@@ -48,6 +48,8 @@ Pipeline lama Flowles (commit `83b44f9`) dibandingkan dengan pipeline sekarang. 
 
 Diagram Flowles di-deploy ke **Camunda Platform 7.22** (dasar AlurKerja) dan satu instance dijalankan sampai selesai: user task diselesaikan, service task dikerjakan lewat external task, timer dijalankan. Laporan: [`docs/benchmark/engine-run.md`](docs/benchmark/engine-run.md).
 
+Uji yang sama tersedia di aplikasi: tombol **Uji di engine** (ikon roket di bilah alat kanvas) men-deploy diagram yang terbuka ke Camunda 7 dan menjalankan satu instance sampai selesai, lalu menampilkan setiap task yang dijalankan engine. **Mulai di Tasklist** memulai instance tanpa menyelesaikannya, supaya tugasnya dikerjakan orang di Camunda Tasklist. Setiap SOP di-deploy sebagai definisi proses tersendiri (id proses dari nama SOP, misalnya `Process_SOP_Pengajuan_Resign_Karyawan`). Alamat engine diatur dengan `CAMUNDA_URL` (bawaan `http://localhost:8090/engine-rest`).
+
 | Ukuran | Hasil |
 |---|---|
 | Diagram ter-deploy tanpa galat | **23 dari 23** (6 sampel + 17 diagram nyata hasil AI) |
@@ -97,8 +99,8 @@ npm run dev
 **3. Akun dan model:**
 
 1. Buka http://localhost:3000/register. Pengguna pertama menjadi admin.
-2. Isi API key di **Admin → Koneksi AI**, lalu pilih model utama (misalnya `models/gemini-3.5-flash`) dan model cadangan. Tombol **Tes** menunjukkan waktu respons tiap model.
-3. Isi `FLOWLESS_API_TOKEN` di `.env` dengan token admin backend, lalu restart `npm run dev`. Cara mendapatkan token ada di bagian [Konfigurasi lanjutan](#konfigurasi-lanjutan).
+2. Buka **Admin → Koneksi AI**, klik **Hubungkan layanan** (Flowles membuat token layanannya sendiri; tidak ada token yang disalin ke `.env`).
+3. Isi API key cloud dan/atau aktifkan on-premise, lalu pilih model utama (misalnya `models/gemini-3.5-flash`) dan model cadangan. Tombol **Tes** menunjukkan waktu respons tiap model.
 4. Buka **User Tools** (`/tools`), pilih contoh SOP atau unggah PDF, lalu klik **Buat diagram** di kartu konfirmasi.
 
 Migrasi database backend (tabel riwayat chat dan Pustaka Referensi) berjalan otomatis saat backend dinyalakan. Setelah menarik versi terbaru, restart backend sekali.
@@ -118,7 +120,7 @@ Login dengan akun **User** (bukan admin): Dashboard, riwayat chat, dan Pustaka R
 2. **Keterlacakan**: buka tab **Telusur** di panel Docs. Setiap kalimat SOP bertanda ✓ dengan chip elemen; klik chip untuk memilih elemen di kanvas. Kalimat yang belum tergambar punya tombol **Tambahkan ke diagram**.
 3. **AI bertanya balik**: jawab salah satu kartu klarifikasi. Diagram diperbarui dan jawabannya menjadi baris "Klarifikasi" di SOP.
 4. **Asisten dan Pustaka Referensi**: unggah peraturan di **Dashboard → Pustaka Referensi**, ketik `@` di chat untuk memilihnya, lalu tanyakan misalnya "berapa lama batas pemeriksaan cuti?". Jawaban mengutip [R1] dengan pasalnya, dan sitasinya diperiksa kode.
-5. **Kebenaran BPMN**: klik **Kualitas** di bilah alat kanvas (di sebelah zoom, dengan skor kualitas). Temuan digaris di diagram; terapkan perbaikan standar, kirim sisanya ke AI. bpmnlint menunjukkan 0 galat. Unduh `.bpmn (AlurKerja / Camunda 7)` dari menu ••• di sebelah nama file.
+5. **Kebenaran BPMN**: klik **Kualitas** di bilah alat kanvas (di sebelah zoom, dengan skor kualitas). Temuan digaris di diagram; terapkan perbaikan standar, kirim sisanya ke AI. bpmnlint menunjukkan 0 galat. Klik **Uji di engine** (ikon roket) bila Camunda 7 berjalan: diagram ter-deploy dan instance selesai sampai end event. Unduh `.bpmn (AlurKerja / Camunda 7)` dari menu ••• di sebelah nama file.
 6. **Dokumen SOP**: klik ikon **Dokumen** di bilah alat kanvas, klik **Isi otomatis**, ikuti langkah Identitas → Mutu baku → Pendukung → Periksa sambil garis kelengkapan naik. Dasar hukum terisi dari peraturan di Pustaka Referensi. Unduh PDF format PermenPAN-RB.
 7. **Simulasi**: klik ▶ di bilah alat kanvas. Jalankan langkah demi langkah, pilih jawaban di keputusan, lalu tanyakan sesuatu tentang langkah aktif (misalnya dasar aturannya). Tutup dengan ringkasan jalur.
 8. **Persetujuan & SLA**: di kartu atas tab Telusur, tunjukkan jumlah lapis persetujuan, persetujuan tanpa SLA, dan waktu maksimum. Klik **Pakai SLA** pada usulan yang mengutip pasal peraturan. Timer pengingat muncul di diagram dan angka waktu maksimum diperbarui.
@@ -236,11 +238,14 @@ Editor dokumen disusun sebagai 4 langkah (Identitas, Mutu baku, Pendukung, Perik
 
 ### Koneksi AI (admin): cloud dan on-premise
 
-**Admin → Koneksi AI** mengatur semua koneksi model tanpa mengubah `.env`:
+**Admin → Koneksi AI** mengatur semua koneksi model tanpa mengubah `.env` (halaman Settings lama sudah digabung ke sini):
 
+- **Layanan Flowles**: tombol **Hubungkan layanan** membuat token layanan berumur 1 tahun untuk server Next.js, disimpan di server (`.data/`, izin 0600) dan diperbarui otomatis 30 hari sebelum berakhir. Token tidak pernah tampil di layar. `FLOWLESS_API_TOKEN` di `.env` hanya dipakai sampai admin menghubungkan layanan.
 - **Cloud**: Gemini, OpenAI, atau penyedia lain yang kompatibel dengan OpenAI. API key tidak pernah dikirim kembali ke browser; yang ditampilkan hanya 4 karakter terakhir.
-- **On-premise**: alamat server Ollama, status aktif, dan daftar model yang terpasang.
-- **Model**: model utama dan hingga 5 model cadangan. Model yang kehabisan kuota dilewati selama satu jam, dan chat menampilkan model mana yang menjawab. Pengguna bisa memilih salah satu model yang diizinkan dari chat; model di luar daftar admin diabaikan server.
+- **On-premise**: alamat server Ollama, status aktif, dan **pengelolaan model lokal** tanpa terminal: unduh model dengan progres (atau pilih usulan sesuai RAM), muat ke memori atau keluarkan, dan hapus model. Menyalakan program Ollama sendiri tetap lewat layanan sistem server (`systemctl`/`brew services`); halaman menampilkan perintahnya bila server tidak berjalan.
+- **Model**: model utama dan hingga 5 model cadangan. Model yang kehabisan kuota dilewati selama satu jam, dan chat menampilkan model mana yang menjawab. Pengguna bisa memilih salah satu model yang diizinkan dari chat; model cloud di luar daftar admin diabaikan server. Sakelar **Izinkan pengguna memilih model lokal** menampilkan semua model yang terpasang di Ollama di pemilih model, dan model yang koneksinya mati ditandai tidak tersedia.
+
+**Dashboard admin → Pemakaian AI** menampilkan setiap panggilan model: token per hari (cloud dan lokal), per model (token, rata-rata waktu respons, gagal), dan per fitur, untuk 7, 14, atau 30 hari. Catatan disimpan di `.data/ai-usage.jsonl` tanpa naskah SOP atau prompt.
 
 Lonceng notifikasi admin menampilkan akun yang menunggu persetujuan dan kejadian AI: kuota habis, model cadangan dipakai, atau semua model gagal.
 
@@ -252,7 +257,7 @@ ollama serve
 ollama pull qwen2.5:7b
 ```
 
-Aktifkan Ollama dan pilih modelnya di **Admin → Koneksi AI**.
+Aktifkan Ollama di **Admin → Koneksi AI**, lalu unduh dan pilih modelnya dari halaman yang sama.
 
 - Output dibatasi JSON Schema (`response_format: json_schema`, diteruskan ke Ollama sebagai `format`).
 - Batas waktu tiap panggilan diatur dengan `FLOWLESS_LLM_TIMEOUT_MS` (bawaan 180000).
@@ -297,7 +302,7 @@ backend/              FastAPI
 ## Tes dan benchmark
 
 ```bash
-npm test                                                   # 122 tes unit dan pipeline
+npm test                                                   # 130 tes unit dan pipeline
 npm run benchmark:lint                                     # 12 diagram sampel, generator lama vs baru
 CAMUNDA_URL=http://localhost:8090/engine-rest npm run engine:run -- *.bpmn   # deploy dan jalankan di Camunda 7
 npm run benchmark:report -- models/gemini-3.5-flash        # benchmark LLM, sebelum vs sesudah
@@ -315,7 +320,7 @@ Tes dan benchmark membutuhkan Node.js 22 atau lebih baru, karena `bpmn-moddle` h
 - Pencarian Pustaka Referensi memakai pencocokan kata, bukan embedding. Pertanyaan dengan sinonim yang jauh berbeda dari teks peraturan bisa tidak menemukan pasalnya.
 - Animasi penggambaran adalah efek visual pada diagram yang sudah jadi; model tetap menghasilkan seluruh proses dalam satu jawaban.
 - Rencana pengembangan:
-  - deploy langsung ke engine AlurKerja;
+  - deploy langsung ke engine AlurKerja produksi (saat ini ke Camunda 7 lewat REST, dengan tombol Uji di engine);
   - review diagram oleh tim;
   - unggah SOP dari spreadsheet (XLSX/CSV);
   - OCR untuk PDF hasil scan.
@@ -326,7 +331,7 @@ Tes dan benchmark membutuhkan Node.js 22 atau lebih baru, karena `bpmn-moddle` h
 
 ### Token backend untuk Next.js
 
-Next.js memanggil backend dengan token admin. Daftarkan atau login pengguna pertama, lalu salin field `token` dari respons:
+Next.js memanggil backend dengan token layanan yang dibuat dari **Admin → Koneksi AI → Hubungkan layanan**. Untuk pemasangan otomatis tanpa UI, token awal bisa diisi di `.env`; setelah admin menghubungkan layanan, pengaturan di halaman admin yang berlaku. Token awal didapat dari respons login:
 
 ```bash
 curl -X POST http://127.0.0.1:8080/api/v1/auths/signin \
