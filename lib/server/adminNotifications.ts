@@ -40,8 +40,8 @@ export function buildAdminNotifications(input: {
       kind: 'ai-not-configured',
       severity: 'warning',
       title: 'Model AI belum dikonfigurasi',
-      message: 'Pengguna hanya mendapat parser lokal tanpa AI sampai token dan model diisi.',
-      href: '/admin/settings',
+      message: 'Pengguna hanya mendapat parser lokal tanpa AI. Buka Koneksi AI, klik Hubungkan layanan, lalu pilih model.',
+      href: '/admin/ai',
       at: 0,
     });
   }

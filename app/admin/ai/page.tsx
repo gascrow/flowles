@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Cloud, Server, Loader2, CheckCircle2, AlertCircle, Plug, Save, ArrowUp, ArrowDown, X, RefreshCw } from 'lucide-react';
+import { Cloud, Server, Loader2, CheckCircle2, AlertCircle, Plug, Save, ArrowUp, ArrowDown, X, RefreshCw, Link2 } from 'lucide-react';
 import { AdminTopbar } from '@/components/admin/AdminTopbar';
+import { LocalModelsPanel } from '@/components/admin/LocalModelsPanel';
 
 interface Connections {
   cloud: { enabled: boolean; provider: string; baseUrl: string; keySet: boolean; keyMasked: string | null };
   onprem: { enabled: boolean; url: string };
   models: Array<{ id: string; source: 'cloud' | 'onprem' }>;
-  choice: { modelId: string; fallbackModels: string[]; fromAdmin: boolean };
+  choice: { modelId: string; fallbackModels: string[]; fromAdmin: boolean; allowLocalModels: boolean };
+  service: { source: 'file' | 'env' | 'none'; expiresAt: number };
 }
 
 type TestResult = { ok: boolean; ms: number; reply?: string; error?: string };
@@ -57,6 +59,8 @@ export default function AiConnectionsPage() {
   const [mainModel, setMainModel] = useState('');
   const [fallbacks, setFallbacks] = useState<string[]>([]);
   const [savingModels, setSavingModels] = useState(false);
+  const [allowLocal, setAllowLocal] = useState(true);
+  const [connecting, setConnecting] = useState(false);
   const [tests, setTests] = useState<Record<string, TestResult | 'running'>>({});
 
   const load = useCallback(async () => {
@@ -73,6 +77,7 @@ export default function AiConnectionsPage() {
       setOnpremUrl(json.onprem.url || 'http://localhost:11434');
       setMainModel(json.choice.modelId);
       setFallbacks(json.choice.fallbackModels);
+      setAllowLocal(json.choice.allowLocalModels !== false);
       setError('');
     } catch (err: any) {
       setError(err?.message || 'Gagal memuat koneksi AI.');
@@ -125,13 +130,32 @@ export default function AiConnectionsPage() {
     setSavingModels(true);
     setFlash(null);
     try {
-      await post('/api/admin/ai-connections/models', { modelId: mainModel, fallbackModels: fallbacks });
+      await post('/api/admin/ai-connections/models', { modelId: mainModel, fallbackModels: fallbacks, allowLocalModels: allowLocal });
       setFlash({ ok: true, text: 'Model utama dan cadangan disimpan. Berlaku untuk permintaan berikutnya.' });
       await load();
     } catch (err: any) {
       setFlash({ ok: false, text: err.message });
     } finally {
       setSavingModels(false);
+    }
+  };
+
+  const connectService = async () => {
+    setConnecting(true);
+    setFlash(null);
+    try {
+      const json = await post('/api/admin/ai-connections/service', {});
+      setFlash({
+        ok: true,
+        text: json.longLived
+          ? 'Layanan terhubung. Token dibuat dan disimpan di server, berlaku 1 tahun dan diperbarui otomatis.'
+          : 'Layanan terhubung dengan sesi admin ini. Perbarui sebelum sesi berakhir.',
+      });
+      await load();
+    } catch (err: any) {
+      setFlash({ ok: false, text: err.message });
+    } finally {
+      setConnecting(false);
     }
   };
 
@@ -209,6 +233,28 @@ export default function AiConnectionsPage() {
           </div>
         )}
 
+        {/* Service connection: the Flowles web server's own access to its backend */}
+        {data && (
+          <section className={`${card} flex flex-wrap items-center gap-4`}>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${data.service.source === 'file' ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'}`}>
+              <Link2 size={18} />
+            </div>
+            <div className="flex-1 min-w-[220px]">
+              <h2 className="font-semibold text-neutral-900 dark:text-white">Layanan Flowles</h2>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                {data.service.source === 'file'
+                  ? `Terhubung dari halaman ini. Token disimpan di server (tidak di .env, tidak pernah tampil)${data.service.expiresAt ? `, berlaku sampai ${new Date(data.service.expiresAt * 1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.`
+                  : data.service.source === 'env'
+                    ? `Masih memakai token dari file .env${data.service.expiresAt ? ` yang berakhir ${new Date(data.service.expiresAt * 1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}. Klik Hubungkan layanan agar dikelola dari sini.`
+                    : 'Belum terhubung: pengguna hanya mendapat parser lokal tanpa AI. Klik Hubungkan layanan.'}
+              </p>
+            </div>
+            <button onClick={connectService} disabled={connecting} className={data.service.source === 'file' ? ghostBtn : primaryBtn}>
+              {connecting ? <Loader2 size={13} className="animate-spin" /> : <Link2 size={13} />} {data.service.source === 'file' ? 'Hubungkan ulang' : 'Hubungkan layanan'}
+            </button>
+          </section>
+        )}
+
         {/* Two connections side by side */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Cloud */}
@@ -281,27 +327,8 @@ export default function AiConnectionsPage() {
               <div>
                 <label className={label}>Alamat server Ollama</label>
                 <input className={input} value={onpremUrl} onChange={(e) => setOnpremUrl(e.target.value)} placeholder="http://localhost:11434" />
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1">
-                  Jalankan <span className="font-mono">ollama serve</span> lalu unduh model, misalnya{' '}
-                  <span className="font-mono">ollama pull qwen2.5:7b</span> (disarankan RAM 16 GB).
-                </p>
               </div>
-              <div>
-                <p className={label}>Model yang terpasang di server</p>
-                {onpremModels.length ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {onpremModels.map((m) => (
-                      <span key={m.id} className="px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-[11px] font-mono text-neutral-700 dark:text-neutral-300">
-                        {m.id}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                    {onpremOn ? 'Belum ada model, atau server Ollama tidak terjangkau.' : 'Koneksi on-premise nonaktif.'}
-                  </p>
-                )}
-              </div>
+              <LocalModelsPanel onChanged={load} />
               <div className="flex items-center justify-end pt-1">
                 <button onClick={saveOnprem} disabled={savingOnprem} className={primaryBtn}>
                   {savingOnprem ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Simpan on-premise
@@ -388,7 +415,14 @@ export default function AiConnectionsPage() {
             </div>
           </div>
 
-          <div className="flex justify-end pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+            <label className="flex items-center gap-2.5 text-xs text-neutral-700 dark:text-neutral-300">
+              <Toggle on={allowLocal} onChange={setAllowLocal} labelText="Izinkan pengguna memilih model lokal" />
+              <span>
+                Izinkan pengguna memilih <span className="font-medium">model lokal</span> mana pun yang terpasang di server Ollama
+                <span className="block text-[11px] text-neutral-500 dark:text-neutral-400">Model cloud tetap dibatasi pada model utama dan cadangan di atas.</span>
+              </span>
+            </label>
             <button onClick={saveModels} disabled={savingModels || !mainModel} className={primaryBtn}>
               {savingModels ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Simpan pilihan model
             </button>

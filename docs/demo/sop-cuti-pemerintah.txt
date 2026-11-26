@@ -1,0 +1,18 @@
+SOP Pengajuan Cuti Tahunan Pegawai
+
+Tujuan:
+Memberikan pedoman pengajuan, pemeriksaan, persetujuan, dan penerbitan surat izin cuti tahunan pegawai agar seragam dan tepat waktu.
+
+Pihak yang terlibat:
+- Pegawai (pemohon)
+- Kepala Subbagian Umum (pemeriksa)
+- Kepala Bagian (penyetuju)
+- Sekretaris Daerah (penandatangan)
+- Petugas Kepegawaian (pencatat)
+
+Langkah-langkah:
+1. Pegawai mengajukan permohonan cuti tahunan melalui aplikasi kepegawaian paling lambat 3 hari kerja sebelum tanggal cuti.
+2. Kepala Subbagian Umum memeriksa sisa cuti dan kelengkapan permohonan paling lama 1 hari kerja.
+3. Jika sisa cuti cukup, Kepala Bagian menyetujui permohonan cuti; jika tidak, permohonan dikembalikan ke Pegawai.
+4. Sekretaris Daerah menandatangani surat izin cuti.
+5. Petugas Kepegawaian mencatat cuti dan mengirimkan surat izin cuti kepada Pegawai.

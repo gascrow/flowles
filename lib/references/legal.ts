@@ -44,7 +44,9 @@ export function legalTitle(doc: ReferenceDoc): string | null {
   );
   if (!m || !m[1].trim()) return null;
   const kind = titleCase(m[1].trim().replace(/,$/, ''));
-  const subject = m[4] ? ` tentang ${titleCase(m[4].trim()).replace(/^./, (c) => c.toUpperCase())}` : '';
+  // The subject ends at a note in brackets or a sentence break.
+  const subjectText = m[4] ? m[4].replace(/\s*[([].*$/, '').replace(/[.;]\s.*$/, '').trim() : '';
+  const subject = subjectText ? ` tentang ${titleCase(subjectText).replace(/^./, (c) => c.toUpperCase())}` : '';
   return `${kind} Nomor ${m[2]} Tahun ${m[3]}${subject}`.replace(/\s+/g, ' ').trim();
 }
 

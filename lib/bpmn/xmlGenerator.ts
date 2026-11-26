@@ -1,3 +1,4 @@
+import { processKey } from './processKey';
 import { SOPProcessExtraction, ProcessElement, ProcessFlow } from '../types/process';
 import { prepareProcess, toIsoDuration } from './executable';
 
@@ -377,7 +378,7 @@ function formDataXml(el: ProcessElement): string {
 export function generateBpmnXml(input: SOPProcessExtraction, options: { isSwimlane?: boolean } = {}): string {
   const data = prepareProcess(input);
   const isSwimlane = Boolean(options.isSwimlane);
-  const processId = 'Process_SOP2Flow_1';
+  const processId = processKey(data.processName);
   const processName = escapeXml(data.processName || 'Prosedur Operasional');
   const id = (raw: string) => escapeXml(ncName(raw));
   const byId = new Map(data.elements.map((e) => [e.id, e]));

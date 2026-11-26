@@ -1553,6 +1553,36 @@ async def get_api_key(request: Request, user=Depends(get_current_user), db: Asyn
 
 
 ############################
+# Flowles service token
+############################
+
+
+@router.post('/service-token')
+async def create_service_token(request: Request, user=Depends(get_admin_user)):
+    """Long-lived token the Flowles web server uses to call this backend on behalf of the admin who
+    connected it (Admin > Koneksi AI). It is an 'automation' token: not tied to the admin's browser
+    session, so signing out does not break the service, and it is revoked when the admin's account
+    is deactivated or the password changes (session stamp)."""
+    auth = await Auths.get_auth_by_id(user.id)
+    if auth is None or not auth.active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Akun admin tidak aktif.')
+    expires = datetime.timedelta(days=365)
+    token = create_token(
+        data={'id': user.id, 'typ': 'automation', 'session_stamp': auth.session_stamp},
+        expires_delta=expires,
+    )
+    await publish_event(
+        request,
+        EVENTS.AUTH_API_KEY_CREATED,
+        actor=user,
+        subject_id=user.id,
+        subject_type='user',
+    )
+    expires_at = int((datetime.datetime.now(datetime.UTC) + expires).timestamp())
+    return {'token': token, 'expires_at': expires_at}
+
+
+############################
 # Token Exchange
 ############################
 
