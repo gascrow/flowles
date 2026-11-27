@@ -139,8 +139,9 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'Gagal mengimpor file.');
       const content: string = data.content || '';
+      const filename = typeof data.filename === 'string' ? data.filename : 'SOP';
       const created = await addProcess({
-        title: file.name.replace(/\.[^.]+$/, ''),
+        title: filename.replace(/\.[^.]+$/, ''),
         description: content.slice(0, 140).replace(/\s+/g, ' '),
         content,
         elementsCount: 0,
@@ -151,7 +152,7 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
       });
       if (!created) return; // addProcess already reported the error
       if (!currentFolderId) setActiveView('all');
-      toast.success('Dokumen SOP diimpor', `"${file.name}" berhasil ditambahkan.`);
+      toast.success('Dokumen SOP diimpor', `"${filename}" berhasil ditambahkan.`);
     } catch (err) {
       toast.error('Impor gagal', err instanceof Error ? err.message : 'Terjadi kesalahan.');
     } finally {

@@ -12,6 +12,7 @@ import type { SOPProcessExtraction } from '@/lib/types/process';
 import { loadReferenceDocs } from '@/lib/server/references';
 import { retrieveSources, sourcesBlock } from '@/lib/references/retrieve';
 import { RouteResult, respond } from '@/lib/server/ndjson';
+import { protectSopText, SopPrivacyError } from '@/lib/server/sopPrivacy';
 
 /** Normalize + executable enrichment, quality check and bpmnlint on the swimlane XML, all logged. */
 async function finish(raw: SOPProcessExtraction, narrative: string, log: PipelineLog) {
@@ -45,8 +46,8 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Permintaan tidak valid.' }, { status: 400 });
   }
-  const { narrative } = body;
-  if (!narrative || typeof narrative !== 'string') {
+  const inputNarrative = body?.narrative;
+  if (typeof inputNarrative !== 'string' || !inputNarrative.trim()) {
     return NextResponse.json({ error: 'Naskah narasi SOP tidak boleh kosong.' }, { status: 400 });
   }
   const orgType = body.orgType === 'pemerintah' || body.orgType === 'perusahaan' ? body.orgType : undefined;
@@ -56,10 +57,18 @@ export async function POST(req: NextRequest) {
   const log = new PipelineLog();
 
   const run = async (): Promise<RouteResult> => {
+    let narrative: string;
+    let docs: Awaited<ReturnType<typeof loadReferenceDocs>>;
+    try {
+      narrative = await protectSopText(inputNarrative, req.signal);
+      docs = await loadReferenceDocs(body.referenceIds, auth.token);
+    } catch (error) {
+      if (error instanceof SopPrivacyError) return { status: error.status, body: { error: error.message } };
+      return { status: 500, body: { error: 'Pemeriksaan privasi SOP gagal.' } };
+    }
     const sentences = narrative.split(/[.!?\n]+/).filter((x: string) => x.trim().split(/\s+/).length >= 3).length;
     log.log('input', `naskah SOP ${narrative.trim().split(/\s+/).length} kata, ±${sentences} kalimat${ref ? ` · referensi gaya: ${ref.title}` : ''}`);
     // The user's reference documents: sections relevant to this SOP guide job titles and deadlines.
-    const docs = await loadReferenceDocs(body.referenceIds, auth.token);
     const sources = docs.length ? retrieveSources(narrative, docs, 4) : [];
     if (docs.length) {
       log.log(
@@ -120,7 +129,7 @@ export async function POST(req: NextRequest) {
 
   try {
     return await respond(log, body.stream === true, run);
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'Terjadi kesalahan saat memproses SOP' }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'Terjadi kesalahan saat memproses SOP.' }, { status: 500 });
   }
 }

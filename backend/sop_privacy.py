@@ -1,0 +1,107 @@
+"""Local SOP text redaction. The command reads and writes JSON through pipes."""
+
+import json
+import os
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+MAX_CHARACTERS = 100_000
+ALIASES = {'ORG': 'Perusahaan', 'PER': 'Orang'}
+GENERIC_ROLES = {
+    'tim pengadaan', 'tim keuangan', 'bagian pengadaan', 'bagian keuangan',
+    'manajer hr', 'tim hr', 'direktur', 'kepala bagian', 'staf administrasi',
+}
+ALIAS_PATTERN = re.compile(r'\b(?:perusahaan|klien|vendor|orang) (?:[a-z]|\d+)\b', re.IGNORECASE)
+NAME_WORD = r'[A-ZÀ-ÖØ-Þ][\w&-]*'
+# shortcut: these context patterns cover common company mentions, calibrate them on SOP samples before widening.
+COMPANY_PATTERN = re.compile(
+    rf'\b(?P<legal>(?i:PT|CV)\.?[ \t]+{NAME_WORD}(?:[ \t]+{NAME_WORD}){{0,5}})'
+    rf'|\b(?i:ke|dari|oleh|dengan|menghubungi|perusahaan|vendor|klien)[ \t]+'
+    rf'(?P<context>{NAME_WORD}(?:[ \t]+{NAME_WORD}){{1,4}})'
+)
+IDENTIFIERS = {
+    'EMAIL': r'(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+',
+    'URL': r'(?:https?://|www\.)[^\s<>"\]]*[^\s<>"\].,;:!?)]',
+    'NIK': r'(?<!\d)\d(?:[ \t.-]?\d){15}(?![ \t.-]?\d)',
+    'REKENING': r'\brekening[ \t]*(?:no\.?[ \t]*)?[:=]?[ \t]*\d(?:[ \t.-]?\d){7,19}(?![ \t.-]?\d)',
+    'TELEPON': r'(?<!\w)(?:\+62|0)[ \t.-]?8(?:[ \t.-]?\d){8,11}(?![ \t.-]?\d)',
+}
+
+
+def _key(value: str) -> str:
+    return ' '.join(value.casefold().split())
+
+
+def redact_sop(text: str, entities: list[tuple[str, str]]) -> str:
+    names = {}
+    companies = {
+        _key(match.group(match.lastgroup)): 'ORG'
+        for match in COMPANY_PATTERN.finditer(text)
+        if match.lastgroup
+    }
+    for mention, label in entities:
+        name = _key(mention)
+        if label not in ALIASES or name in GENERIC_ROLES or ALIAS_PATTERN.fullmatch(name):
+            continue
+        if not name or mention not in text:
+            raise ValueError('Invalid entity span')
+        names.setdefault(name, label)
+    names.update({name: label for name, label in companies.items() if name not in GENERIC_ROLES and not ALIAS_PATTERN.fullmatch(name)})
+
+    patterns = [rf'(?P<{label}>{pattern})' for label, pattern in IDENTIFIERS.items()]
+    if names:
+        terms = [r'\s+'.join(map(re.escape, name.split())) for name in sorted(names, key=len, reverse=True)]
+        patterns.append(r'(?P<ENTITY>(?<!\w)(?:' + '|'.join(terms) + r')(?!\w))')
+
+    aliases = {}
+    counts = dict.fromkeys(ALIASES, 0)
+    reserved = {_key(match.group()) for match in ALIAS_PATTERN.finditer(text)}
+
+    def replace(match: re.Match) -> str:
+        if match.lastgroup == 'REKENING':
+            return 'rekening [REKENING]'
+        if match.lastgroup != 'ENTITY':
+            return f'[{match.lastgroup}]'
+        name = _key(match.group())
+        label = names.get(name)
+        if label is None:
+            return '[ENTITAS]'
+        if name not in aliases:
+            while True:
+                counts[label] += 1
+                alias = f'{ALIASES[label]} {counts[label]}'
+                if _key(alias) not in reserved and _key(alias) not in names:
+                    aliases[name] = alias
+                    break
+        return aliases[name]
+
+    return re.sub('|'.join(patterns), replace, text, flags=re.IGNORECASE)
+
+
+def main() -> None:
+    import spacy
+
+    data = json.loads(sys.stdin.buffer.read(6 * MAX_CHARACTERS + 1024))
+    text = unicodedata.normalize('NFC', data['text'])
+    if not text.strip() or len(text) > MAX_CHARACTERS:
+        raise ValueError('Invalid SOP text length')
+
+    # An absolute local directory prevents the model loader from resolving a package name.
+    model = Path(os.environ.get('FLOWLESS_SOP_NER_MODEL') or '.data/sop-ner').resolve()
+    if not (model / 'config.cfg').is_file():
+        raise FileNotFoundError('Local NER model unavailable')
+    detector = spacy.load(model)
+    labels = set(detector.get_pipe('ner').labels)
+    if not ALIASES.keys() <= labels:
+        raise ValueError('Local NER model must provide ORG and PER labels')
+    entities = [(entity.text, entity.label_) for entity in detector(text).ents]
+    sys.stdout.buffer.write(json.dumps({'text': redact_sop(text, entities)}, ensure_ascii=False).encode('utf-8'))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception:
+        sys.exit(1)

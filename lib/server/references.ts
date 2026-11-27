@@ -1,5 +1,6 @@
 import { backendFetch } from './backendProxy';
 import type { ReferenceDoc } from '../references/retrieve';
+import { protectSopText } from './sopPrivacy';
 
 /** At most this many documents are searched per request. */
 export const MAX_REFERENCE_DOCS = 5;
@@ -20,5 +21,14 @@ export async function loadReferenceDocs(ids: unknown, token: string): Promise<Re
       return r.ok && typeof r.data?.text === 'string' ? { id, title: String(r.data.title || 'Referensi'), text: r.data.text } : null;
     })
   );
-  return docs.filter((d): d is ReferenceDoc => d !== null);
+  const protectedDocs: ReferenceDoc[] = [];
+  for (const doc of docs) {
+    if (!doc) continue;
+    protectedDocs.push({
+      ...doc,
+      title: 'Referensi ' + (protectedDocs.length + 1),
+      text: await protectSopText(doc.text),
+    });
+  }
+  return protectedDocs;
 }

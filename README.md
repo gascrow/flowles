@@ -225,7 +225,7 @@ Editor dokumen disusun sebagai 4 langkah (Identitas, Mutu baku, Pendukung, Perik
 
 ### Unggah SOP
 
-`POST /api/upload-sop` membaca PDF (teks), DOCX, TXT, dan MD hingga 10 MB. PDF hasil scan, PDF rusak, dan PDF berpassword mendapat pesan yang jelas. OCR belum didukung.
+`POST /api/upload-sop` membaca PDF, DOCX, TXT, dan MD hingga 10 MB. PDF hasil scan atau PDF campuran diproses dengan Tesseract OCR di server. Pasang Tesseract 5 pada `PATH` proses Next.js dan pastikan `tesseract --list-langs` menampilkan `ind` dan `eng`. Gunakan `TESSDATA_PREFIX` jika paket bahasa dipasang di direktori khusus. Siapkan juga [model penyamaran lokal](docs/keamanan-pipeline-dokumen.md#menyiapkan-model-ner-lokal).
 
 ### Personalisasi, Discover SOP, dan SOP referensi
 
@@ -314,7 +314,7 @@ Tes dan benchmark membutuhkan Node.js 22 atau lebih baru, karena `bpmn-moddle` h
 ## Keterbatasan dan rencana
 
 - Benchmark LLM baru 5 dari 10 SOP, dan waktu manual masih estimasi (lihat bagian Hasil terukur).
-- PDF hasil scan belum dibaca (belum ada OCR).
+- OCR dibatasi hingga 20 halaman hasil scan per PDF. Hasil OCR kosong atau berkeyakinan rendah meminta pengguna mengunggah ulang scan yang lebih jelas.
 - Free tier Gemini dibatasi 20 permintaan per hari per model. Untuk hari demo, gunakan paid tier atau beberapa model cadangan.
 - Model lokal 3B di laptop RAM 8 GB terlalu lambat untuk demo. Gunakan mesin dengan RAM 16 GB atau lebih untuk mode on-premise.
 - Pencarian Pustaka Referensi memakai pencocokan kata, bukan embedding. Pertanyaan dengan sinonim yang jauh berbeda dari teks peraturan bisa tidak menemukan pasalnya.
@@ -322,8 +322,7 @@ Tes dan benchmark membutuhkan Node.js 22 atau lebih baru, karena `bpmn-moddle` h
 - Rencana pengembangan:
   - deploy langsung ke engine AlurKerja produksi (saat ini ke Camunda 7 lewat REST, dengan tombol Uji di engine);
   - review diagram oleh tim;
-  - unggah SOP dari spreadsheet (XLSX/CSV);
-  - OCR untuk PDF hasil scan.
+  - unggah SOP dari spreadsheet (XLSX/CSV).
 
 ---
 

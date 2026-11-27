@@ -5,6 +5,7 @@ import { recordAiEvent } from './aiEvents';
 import type { LlmEvent } from '../ai/pipelineLog';
 import { isLocalModelId, modelsToTry, resolveModelTimeoutMs } from '../ai/models';
 import { recordUsage, usageFrom } from './aiUsage';
+import { createSopRedactor } from './sopRedaction';
 
 /** Feature names for the usage chart, from the JSON schema a call asks for. */
 const FEATURE_OF: Record<string, string> = { process: 'Buat diagram', assistant: 'Asisten chat', suggestion: 'Saran tulisan', sop_document: 'Dokumen SOP' };
@@ -85,8 +86,25 @@ export async function createFlowlessLlm(
   // Backup models come from Admin > Koneksi AI, or FLOWLESS_FALLBACK_MODELS (comma-separated).
   const { baseUrl, apiToken, modelId, fallbackModels: FALLBACK_MODELS, allowLocalModels } = await readFlowlessConfig();
   if (!baseUrl || !apiToken || !modelId) return null;
+  const redact = createSopRedactor();
   const base = baseUrl.replace(/\/$/, '');
-  const models = modelsToTry([modelId, ...FALLBACK_MODELS], options.preferredModel, allowLocalModels);
+  const configuredModels = [modelId, ...FALLBACK_MODELS];
+  const preferred = options.preferredModel;
+  let verifiedLocal = false;
+  if (allowLocalModels && typeof preferred === 'string' && !configuredModels.includes(preferred) && isLocalModelId(preferred)) {
+    const signal = AbortSignal.timeout(8_000);
+    const catalog = await fetch(`${base}/api/models`, {
+      headers: { Authorization: `Bearer ${apiToken}` },
+      redirect: 'error',
+      cache: 'no-store',
+      signal: options.signal ? AbortSignal.any([signal, options.signal]) : signal,
+    }).then((response) => response.ok ? response.json() : null).catch(() => null);
+    verifiedLocal = Array.isArray(catalog?.data) && catalog.data.some(
+      (model: { id?: unknown; owned_by?: unknown; ollama?: unknown } | null) =>
+        model?.id === preferred && (model.owned_by === 'ollama' || Boolean(model.ollama)),
+    );
+  }
+  const models = modelsToTry(configuredModels, preferred, verifiedLocal);
   // The first model to try: the user's pick when allowed, else the admin's main model.
   const firstModel = models[0];
   let lastUsed = firstModel;
@@ -120,19 +138,20 @@ export async function createFlowlessLlm(
       const status = err?.code || res.status;
       const message = err?.message || (res.ok ? '' : text.slice(0, 200));
       if (/per day|quota|RESOURCE_EXHAUSTED|no longer available/i.test(message || text)) {
-        return { kind: 'exhausted', detail: (message || text).slice(0, 160) };
+        return { kind: 'exhausted', detail: 'Kuota habis atau model tidak tersedia.' };
       }
-      if (status === 429 || status === 503) return { kind: 'busy', detail: (message || text).slice(0, 160) };
-      if (!res.ok || err) return { kind: 'failed', detail: `${status}: ${(message || text).slice(0, 160)}` };
+      if (status === 429 || status === 503) return { kind: 'busy', detail: `Penyedia sedang sibuk (HTTP ${res.status}).` };
+      if (!res.ok || err) return { kind: 'failed', detail: `Penyedia menolak permintaan (HTTP ${res.status}).` };
       const content = (data as any)?.choices?.[0]?.message?.content;
       return typeof content === 'string' ? { kind: 'ok', content, usage: usageFrom(data) } : { kind: 'failed', detail: 'jawaban kosong' };
     } catch (err) {
       if ((err as Error)?.name === 'TimeoutError') return { kind: 'failed', detail: `tidak menjawab dalam ${Math.round(timeoutFor(model) / 1000)} s` };
-      return { kind: 'failed', detail: String(err).slice(0, 160) };
+      return { kind: 'failed', detail: 'Koneksi ke penyedia AI gagal.' };
     }
   };
 
   const call: LlmCall = async (messages) => {
+    const redactedMessages = messages.map((message) => ({ ...message, content: redact.text(message.content) }));
     let lastProblem = '';
     const emit = options.onEvent || (() => undefined);
     for (const model of models) {
@@ -143,7 +162,7 @@ export async function createFlowlessLlm(
           return null;
         }
         const started = Date.now();
-        const r = await attempt(model, messages);
+        const r = await attempt(model, redactedMessages);
         recordUsage({
           model,
           feature,
