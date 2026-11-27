@@ -102,8 +102,8 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
   inspect,
 }) => {
   // Latest props for listeners registered once at modeler init.
-  const callbacksRef = useRef({ onImportError, activeProcessElements, onSelectionChange, onDismissHighlight });
-  callbacksRef.current = { onImportError, activeProcessElements, onSelectionChange, onDismissHighlight };
+  const callbacksRef = useRef({ onImportError, activeProcessElements, onSelectionChange, onDismissHighlight, onViewerReady });
+  callbacksRef.current = { onImportError, activeProcessElements, onSelectionChange, onDismissHighlight, onViewerReady };
   const highlightRef = useRef(highlight);
   highlightRef.current = highlight;
   const simulationRef = useRef(simulation);
@@ -128,6 +128,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
   // Latest xml prop for the async init: xml may arrive before bpmn-js finishes loading.
   const latestXmlRef = useRef(xml);
   latestXmlRef.current = xml;
+  const importDiagramRef = useRef<(modeler: any, diagramXml: string) => Promise<void>>(async () => {});
 
   // Active Tool state: only selection and modeling tools (grab/hand tool removed)
   const [activeTool, setActiveTool] = useState<'space' | 'connect' | 'pointer'>('pointer');
@@ -205,7 +206,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
         });
 
         modelerRef.current = modeler;
-        onViewerReady?.(modeler);
+        callbacksRef.current.onViewerReady?.(modeler);
 
 
         modeler.on('commandStack.changed', (e: any) => {
@@ -321,7 +322,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
 
         // Import diagram: if xml is provided, import it; otherwise initialize empty process
         if (latestXmlRef.current) {
-          await importDiagram(modeler, latestXmlRef.current);
+          await importDiagramRef.current(modeler, latestXmlRef.current);
         } else {
           await modeler.importXML(EMPTY_BPMN_DIAGRAM);
           try {
@@ -384,6 +385,7 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
       // keep the current zoom
     }
   }, [fitDiagram]);
+  importDiagramRef.current = importDiagram;
 
   // Change highlight: markers on the elements and flows the last revision touched.
   const applyHighlight = useCallback(() => {
@@ -790,6 +792,18 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
               <History size={14} />
             </button>
           )}
+          {tools.onTestEngine && (
+            <button onClick={tools.onTestEngine} title="Uji di engine: deploy ke Camunda 7 dan jalankan instance uji sampai selesai" aria-label="Uji di engine" className="h-7 px-2 rounded-lg flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">
+              <Rocket size={14} />
+              <span className="hidden 2xl:inline">Uji di engine</span>
+            </button>
+          )}
+          {tools.onOpenDocument && (
+            <button onClick={tools.onOpenDocument} title="Dokumen SOP (PermenPAN-RB / ISO): pratinjau dan unduh PDF" aria-label="Dokumen SOP" className="h-7 px-2 rounded-lg flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">
+              <FileText size={14} />
+              <span className="hidden 2xl:inline">Dokumen</span>
+            </button>
+          )}
           {tools.onCheckQuality && (
             <button
               onClick={tools.onCheckQuality}
@@ -811,18 +825,6 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
                   {tools.qualityScore}
                 </span>
               )}
-            </button>
-          )}
-          {tools.onTestEngine && (
-            <button onClick={tools.onTestEngine} title="Uji di engine: deploy ke Camunda 7 dan jalankan instance uji sampai selesai" aria-label="Uji di engine" className="h-7 px-2 rounded-lg flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">
-              <Rocket size={14} />
-              <span className="hidden 2xl:inline">Uji di engine</span>
-            </button>
-          )}
-          {tools.onOpenDocument && (
-            <button onClick={tools.onOpenDocument} title="Dokumen SOP (PermenPAN-RB / ISO): pratinjau dan unduh PDF" aria-label="Dokumen SOP" className="h-7 px-2 rounded-lg flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">
-              <FileText size={14} />
-              <span className="hidden 2xl:inline">Dokumen</span>
             </button>
           )}
         </div>

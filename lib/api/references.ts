@@ -24,6 +24,9 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const listReferences = () => call<ReferenceRow[]>('/api/references');
 
+export const getReference = (id: string) =>
+  call<ReferenceRow & { text: string }>(`/api/references/${encodeURIComponent(id)}`);
+
 export const createReference = (fields: { title: string; filename?: string; kind?: string; size?: number; pages?: number; text: string }) =>
   call<ReferenceRow>('/api/references', { method: 'POST', body: JSON.stringify(fields) });
 
@@ -31,3 +34,15 @@ export const renameReference = (id: string, title: string) =>
   call<ReferenceRow>(`/api/references/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ title }) });
 
 export const deleteReference = (id: string) => call<boolean>(`/api/references/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+export interface WebSourceResult {
+  url: string;
+  title: string;
+  hostname: string;
+  content: string;
+  words: number;
+  size: number;
+}
+
+export const fetchWebSource = (url: string) =>
+  call<WebSourceResult>('/api/fetch-web-source', { method: 'POST', body: JSON.stringify({ url }) });
