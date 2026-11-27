@@ -31,7 +31,7 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const router = useRouter();
   const toast = useToast();
   const builtinPresets = useBuiltinPresets();
-  const { addProcess, touchProcess, activeView, setActiveView } = useWorkspace();
+  const { addProcess, touchProcess, activeView, setActiveView, isDemo } = useWorkspace();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
@@ -43,6 +43,10 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const goToEditor = (id: string) => router.push(`/tools?id=${encodeURIComponent(id)}`);
 
   const newBlankFile = async () => {
+    if (isDemo) {
+      toast.info('Mode Demo', 'Fitur buat diagram baru memerlukan akun terdaftar. Silakan daftar akun gratis untuk mencoba.');
+      return;
+    }
     const created = await addProcess({
       title: 'Untitled File',
       description: '',
@@ -58,11 +62,19 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const openFile = (item: ProcessItem) => {
+    if (isDemo) {
+      toast.info('Mode Demo', `Diagram "${item.title}" siap dibuka di editor setelah Anda mendaftar akun.`);
+      return;
+    }
     touchProcess(item.id);
     goToEditor(item.id);
   };
 
   const createFromText = async (title: string, text: string) => {
+    if (isDemo) {
+      toast.info('Mode Demo', `Pembuatan diagram dari "${title}" memerlukan akun terdaftar.`);
+      return;
+    }
     const created = await addProcess({
       title,
       description: text.slice(0, 140).replace(/\s+/g, ' '),
@@ -79,12 +91,20 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const openAiDialog = (prompt = '') => {
+    if (isDemo) {
+      toast.info('Mode Demo', 'Fitur AI Diagram Generator memerlukan akun terdaftar. Silakan daftar untuk mencoba.');
+      return;
+    }
     setAiPrompt(prompt);
     setAiOpen(true);
   };
 
   const submitAi = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isDemo) {
+      toast.info('Mode Demo', 'Fitur AI Diagram Generator memerlukan akun terdaftar.');
+      return;
+    }
     const text = aiPrompt.trim();
     if (!text) {
       toast.error('Prompt kosong', 'Deskripsikan proses yang ingin dibuat.');
@@ -139,9 +159,17 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   };
 
+  const handleImportClick = () => {
+    if (isDemo) {
+      toast.info('Mode Demo', 'Fitur impor dokumen SOP (PDF, Word, teks) memerlukan akun terdaftar. Silakan daftar untuk mencoba.');
+      return;
+    }
+    fileInputRef.current?.click();
+  };
+
   return (
     <FileActionsContext.Provider
-      value={{ newBlankFile, importSop: () => fileInputRef.current?.click(), openAiDialog, createFromText, openFile, isImporting }}
+      value={{ newBlankFile, importSop: handleImportClick, openAiDialog, createFromText, openFile, isImporting }}
     >
       {children}
       <input ref={fileInputRef} type="file" accept={ACCEPT} className="hidden" onChange={handleFileSelected} />

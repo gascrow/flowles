@@ -121,6 +121,7 @@ interface WorkspaceContextType {
   settingsSection: SettingsSection | null;
   openSettings: (section?: SettingsSection) => void;
   closeSettings: () => void;
+  isDemo: boolean;
 }
 
 const TEAM_COLORS = ['bg-amber-400', 'bg-orange-600', 'bg-pink-500', 'bg-emerald-500', 'bg-sky-500', 'bg-violet-500'];
@@ -617,6 +618,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
         settingsSection,
         openSettings: (s = 'profile') => setSettingsSection(s),
         closeSettings: () => setSettingsSection(null),
+        isDemo,
       }}
     >
       {children}

@@ -27,6 +27,7 @@ import { useUserNav } from './UserNavContext';
 import { useFileActions } from './FileActions';
 import { useToast } from '@/components/ui/Toast';
 import { FlowlesMark } from '@/components/layout/FlowlesLogo';
+import { DemoInteractiveTooltip } from '@/components/demo/DemoInteractiveTooltip';
 
 const ROLE_LABEL: Record<string, string> = {
   admin: 'Administrator',
@@ -67,6 +68,7 @@ export const UserSidebar: React.FC = () => {
     createFolder,
     currentUser,
     openSettings,
+    isDemo,
   } = useWorkspace();
 
   const [isTeamMenuOpen, setIsTeamMenuOpen] = useState(false);
@@ -96,6 +98,10 @@ export const UserSidebar: React.FC = () => {
 
   const handleCreateTeam = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isDemo) {
+      toast.info('Mode Demo', 'Pembuatan tim kerja memerlukan akun terdaftar.');
+      return;
+    }
     const created = createTeam(newTeamName);
     if (created) {
       toast.success('Tim berhasil dibuat', `"${created.name}" kini menjadi tim aktif.`);
@@ -107,6 +113,10 @@ export const UserSidebar: React.FC = () => {
   };
 
   const handleCreateFolder = () => {
+    if (isDemo) {
+      toast.info('Mode Demo', 'Pembuatan folder tim memerlukan akun terdaftar.');
+      return;
+    }
     const f = createFolder();
     if (f) {
       toast.success('Folder dibuat', `"${f.name}" ditambahkan ke Folder Tim.`);
@@ -256,13 +266,19 @@ export const UserSidebar: React.FC = () => {
           <span className="text-[10px] font-semibold tracking-wider text-neutral-500 dark:text-neutral-400 uppercase">
             Folder Tim
           </span>
-          <button
-            onClick={handleCreateFolder}
-            className="p-1 rounded-md text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800"
-            title="Buat folder"
+          <DemoInteractiveTooltip
+            title="Folder Tim Terstruktur"
+            description="Kelompokkan naskah SOP dan diagram berdasarkan divisi atau tim kerja."
+            position="top"
           >
-            <FolderPlus size={14} />
-          </button>
+            <button
+              onClick={handleCreateFolder}
+              className="p-1 rounded-md text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              title="Buat folder"
+            >
+              <FolderPlus size={14} />
+            </button>
+          </DemoInteractiveTooltip>
         </div>
         <div className="overflow-y-auto space-y-0.5 pr-0.5">
           {folders.length === 0 ? (
@@ -298,16 +314,23 @@ export const UserSidebar: React.FC = () => {
       {/* 5. New File (split button) */}
       <div className="relative mt-3">
         <div className="flex rounded-lg overflow-hidden bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 shadow-2xs">
-          <button
-            onClick={() => {
-              closeMobileSidebar();
-              newBlankFile();
-            }}
-            className="flex-1 flex items-center gap-2 px-3 py-2.5 text-xs font-semibold hover:bg-neutral-800 dark:hover:bg-neutral-100 transition"
+          <DemoInteractiveTooltip
+            title="Buat Diagram BPMN Baru"
+            description="Buka editor visual BPMN 2.0 untuk mendesain proses bisnis standar dari nol."
+            position="top"
+            className="flex-1"
           >
-            <Plus size={14} />
-            File Baru
-          </button>
+            <button
+              onClick={() => {
+                closeMobileSidebar();
+                newBlankFile();
+              }}
+              className="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-semibold hover:bg-neutral-800 dark:hover:bg-neutral-100 transition"
+            >
+              <Plus size={14} />
+              File Baru
+            </button>
+          </DemoInteractiveTooltip>
           <button
             onClick={() => setIsNewMenuOpen(!isNewMenuOpen)}
             className="px-2.5 border-l border-white/15 dark:border-neutral-900/15 hover:bg-neutral-800 dark:hover:bg-neutral-100 transition"
@@ -320,24 +343,49 @@ export const UserSidebar: React.FC = () => {
         {isNewMenuOpen && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setIsNewMenuOpen(false)} />
-            <div className="absolute left-0 right-0 bottom-full mb-1.5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 z-50 text-xs animate-in fade-in zoom-in-95">
+            <div className="absolute left-0 right-0 bottom-full mb-1.5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 z-50 text-xs animate-in fade-in zoom-in-95 space-y-0.5">
               {[
-                { label: 'Diagram kosong', icon: FilePlus2, action: newBlankFile },
-                { label: 'Buat dengan AI', icon: Sparkles, action: () => openAiDialog() },
-                { label: 'Impor Dokumen SOP', icon: FileUp, action: importSop },
-              ].map(({ label, icon: Icon, action }) => (
-                <button
+                {
+                  label: 'Diagram kosong',
+                  icon: FilePlus2,
+                  action: newBlankFile,
+                  tipTitle: 'Diagram BPMN Kosong',
+                  tipDesc: 'Mulai mendesain proses dari kanvas interaktif bersih.',
+                },
+                {
+                  label: 'Buat dengan AI',
+                  icon: Sparkles,
+                  action: () => openAiDialog(),
+                  tipTitle: 'AI BPMN Generator',
+                  tipDesc: 'Generate alur diagram otomatis cukup dengan instruksi teks atau narasi SOP.',
+                },
+                {
+                  label: 'Impor Dokumen SOP',
+                  icon: FileUp,
+                  action: importSop,
+                  tipTitle: 'Impor Dokumen SOP',
+                  tipDesc: 'Ekstrak berkas PDF, Word (.docx), atau naskah SOP menjadi diagram BPMN otomatis.',
+                },
+              ].map(({ label, icon: Icon, action, tipTitle, tipDesc }) => (
+                <DemoInteractiveTooltip
                   key={label}
-                  onClick={() => {
-                    setIsNewMenuOpen(false);
-                    closeMobileSidebar();
-                    action();
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200"
+                  title={tipTitle}
+                  description={tipDesc}
+                  position="right"
+                  className="w-full"
                 >
-                  <Icon size={15} />
-                  {label}
-                </button>
+                  <button
+                    onClick={() => {
+                      setIsNewMenuOpen(false);
+                      closeMobileSidebar();
+                      action();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-left"
+                  >
+                    <Icon size={15} />
+                    {label}
+                  </button>
+                </DemoInteractiveTooltip>
               ))}
             </div>
           </>
