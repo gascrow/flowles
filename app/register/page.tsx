@@ -72,7 +72,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen px-24 py-8 w-full bg-white dark:bg-neutral-950 flex flex-col lg:flex-row items-stretch justify-between relative overflow-x-hidden selection:bg-neutral-900 selection:text-white transition-colors">
+    <div className="min-h-screen px-4 py-8 w-full bg-white dark:bg-neutral-950 flex flex-col lg:flex-row items-stretch justify-between relative overflow-x-hidden selection:bg-neutral-900 selection:text-white transition-colors">
       {/* Left Column: Register Form */}
       <div className="w-full lg:w-[50%] xl:w-[48%] flex flex-col justify-between p-8 sm:p-12 md:p-16 lg:py-14 lg:pl-16 lg:pr-10 z-10">
         {/* Top: Logo */}
@@ -98,7 +98,6 @@ export default function RegisterPage() {
             </button>
           </div>
           <p className="text-base sm:text-lg text-neutral-500 dark:text-neutral-400 leading-relaxed mb-6">
-            Mulai otomatisasi dan transformasi SOP naratif ke BPMN 2.0 dengan Flowles.
           </p>
 
           {/* Pending Approval Notice */}
@@ -221,12 +220,12 @@ export default function RegisterPage() {
 
         {/* Bottom: Login Link */}
         <div className="mt-8 text-center text-base sm:text-xl text-black dark:text-neutral-300">
-          <span>Already a member? </span>
+          <span>Sudah Daftar? </span>
           <Link
             href="/login"
             className="font-semibold text-[#006ec5] hover:underline"
           >
-            Login now
+            Masuk sekarang!
           </Link>
         </div>
       </div>

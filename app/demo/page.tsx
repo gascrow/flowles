@@ -35,29 +35,28 @@ export default function DemoPage() {
       />
 
       {/* 2. Banner Informasi Mode Demo Ringan di Header */}
-      <div className="bg-neutral-950 text-white text-xs px-4 py-2 flex items-center justify-between border-b border-neutral-800 shrink-0 z-0">
+      <div className="bg-neutral-950 text-white text-xs px-4 py-2.5 flex items-center justify-between border-b border-neutral-800 shrink-0 z-0">
         <div className="flex items-center gap-2">
           <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 font-bold border border-blue-500/30 text-[10px] uppercase tracking-wider">
-            Demo Mode
+            Mode Demo (Hanya Lihat)
           </span>
           <span className="text-neutral-300 hidden sm:inline">
-            Anda sedang menjelajahi antarmuka User Dashboard Flowles dalam mode coba interaktif.
+            Anda sedang melihat antarmuka Dashboard Flowles. Arahkan kursor ke fitur untuk melihat fungsi & penjelasan interaktifnya.
           </span>
         </div>
 
         <div className="flex items-center gap-3 text-xs">
-          <span className="text-neutral-700">|</span>
           <Link
             href="/register"
-            className="px-3 py-1 rounded-full bg-white text-neutral-950 font-semibold hover:bg-neutral-100 transition-colors shadow-xs"
+            className="px-3.5 py-1 rounded-full bg-white text-neutral-950 font-semibold hover:bg-neutral-100 transition-colors shadow-xs"
           >
-            Daftar Akun
+            Daftar Akun Gratis
           </Link>
           <Link
-            href="/"
-            className="text-neutral-400 hover:text-white transition-colors"
+            href="/login"
+            className="text-neutral-300 hover:text-white transition-colors"
           >
-            Beranda
+            Masuk
           </Link>
         </div>
       </div>

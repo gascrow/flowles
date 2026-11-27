@@ -5,6 +5,7 @@ import { Search, BookOpen, Sparkles, Check, Landmark, Building2, X } from 'lucid
 import { searchReferenceSops, ReferenceSop } from '@/lib/discover/library';
 import { useReferenceSop } from '@/lib/discover/selection';
 import { useOrgType, OrgType } from '@/lib/persona';
+import { DemoInteractiveTooltip } from '@/components/demo/DemoInteractiveTooltip';
 
 interface Props {
   /** Create a file from the SOP text and open it in the editor. */
@@ -119,12 +120,18 @@ export const DiscoverSopPanel: React.FC<Props> = ({ onStartFrom }) => {
                   </pre>
                 )}
                 <div className="flex flex-wrap items-center gap-2 pt-1 mt-auto">
-                  <button
-                    onClick={() => onStartFrom(sop)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100"
+                  <DemoInteractiveTooltip
+                    title={`SOP: ${sop.title}`}
+                    description="Gunakan naskah SOP standar ini sebagai acuan titik awal pembuatan diagram BPMN baru."
+                    position="top"
                   >
-                    <Sparkles size={11} /> Pakai sebagai titik awal
-                  </button>
+                    <button
+                      onClick={() => onStartFrom(sop)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100"
+                    >
+                      <Sparkles size={11} /> Pakai sebagai titik awal
+                    </button>
+                  </DemoInteractiveTooltip>
                   <button
                     onClick={() => setReference(active ? null : sop.id)}
                     aria-pressed={active}

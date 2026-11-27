@@ -227,30 +227,30 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
             className={`px-3 lg:px-5 py-1 text-sm rounded-full transition-all ${
               viewMode === 'document'
                 ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-sm shadow-xs'
-                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-normal'
+                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-semibold'
             }`}
           >
-            Docs
+            Sumber
           </button>
           <button
             onClick={() => onViewModeChange('both')}
             className={`px-3 lg:px-5 py-1 text-sm rounded-full transition-all ${
               viewMode === 'both'
                 ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-sm shadow-xs'
-                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-normal'
+                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-semibold'
             }`}
           >
-            Split
+            Keduanya
           </button>
           <button
             onClick={() => onViewModeChange('canvas')}
             className={`px-3 lg:px-5 py-1 text-sm rounded-full transition-all ${
               viewMode === 'canvas'
                 ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-sm shadow-xs'
-                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-normal'
+                : 'text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-semibold'
             }`}
           >
-            Canvas
+            Kanvas
           </button>
         </div>
       </div>
@@ -260,7 +260,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
         {/* Save Button from Figma: outline pill border-[#acacac] rounded-[20px] */}
         <button
           onClick={handleSaveClick}
-          className="shrink-0 disabled:opacity-40 disabled:cursor-not-allowed h-8 px-2.5 xl:px-5 rounded-[20px] border border-[#acacac] dark:border-neutral-700 hover:border-black dark:hover:border-white text-black dark:text-white text-xs sm:text-sm font-sm flex items-center space-x-1.5 sm:space-x-2 transition-colors"
+          className="shrink-0 disabled:opacity-40 disabled:cursor-not-allowed h-8 px-2.5 xl:px-5 rounded-[20px] border border-[#acacac] dark:border-neutral-700 hover:border-black dark:hover:border-white text-black dark:text-white text-xs sm:text-sm font-semibold flex items-center space-x-1.5 sm:space-x-2 transition-colors"
           title={
             saveState === 'dirty'
               ? 'Ada perubahan manual (kanvas, judul, atau naskah SOP) yang belum disimpan. Klik untuk menyimpan.'

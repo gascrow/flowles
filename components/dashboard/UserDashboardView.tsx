@@ -41,6 +41,7 @@ import { DiscoverSopPanel } from '@/components/discover/DiscoverSopPanel';
 import { ReferenceLibraryPanel } from '@/components/references/ReferenceLibraryPanel';
 import { UserAvatar } from '@/components/dashboard/UserSidebar';
 import { useToast } from '@/components/ui/Toast';
+import { DemoInteractiveTooltip } from '@/components/demo/DemoInteractiveTooltip';
 
 const FILE_TABS: { id: FilesTab; label: string }[] = [
   { id: 'all', label: 'Semua' },
@@ -94,6 +95,7 @@ export function UserDashboardView() {
     addPreset,
     deletePreset,
     openSettings,
+    isDemo,
   } = useWorkspace();
 
   const [sortKey, setSortKey] = useState<SortKey>('updatedAt');
@@ -191,38 +193,66 @@ export function UserDashboardView() {
 
   const doArchive = (p: ProcessItem) => {
     closeMenus();
+    if (isDemo) {
+      toast.info('Mode Demo', 'Manajemen arsip file aktif setelah mendaftar akun.');
+      return;
+    }
     archiveProcess(p.id);
     toast.success('Diarsipkan', `"${p.title}" dipindahkan ke Arsip.`);
   };
   const doUnarchive = (p: ProcessItem) => {
     closeMenus();
+    if (isDemo) {
+      toast.info('Mode Demo', 'Manajemen arsip file aktif setelah mendaftar akun.');
+      return;
+    }
     unarchiveProcess(p.id);
     toast.success('Dikeluarkan dari Arsip', `"${p.title}" kembali ke Semua File.`);
   };
   const doTrash = (p: ProcessItem) => {
     closeMenus();
+    if (isDemo) {
+      toast.info('Mode Demo', 'Penghapusan file aktif setelah mendaftar akun.');
+      return;
+    }
     softDeleteProcess(p.id);
     toast.success('Dipindahkan ke Sampah', `"${p.title}" bisa dipulihkan dari menu Sampah.`);
   };
   const doRestore = (p: ProcessItem) => {
     closeMenus();
+    if (isDemo) {
+      toast.info('Mode Demo', 'Pemulihan file aktif setelah mendaftar akun.');
+      return;
+    }
     restoreProcess(p.id);
     toast.success('File dipulihkan', `"${p.title}" kembali ke daftar file.`);
   };
   const doPermanentDelete = (p: ProcessItem) => {
     closeMenus();
+    if (isDemo) {
+      toast.info('Mode Demo', 'Penghapusan file aktif setelah mendaftar akun.');
+      return;
+    }
     if (!confirm(`Hapus permanen "${p.title}"? Tindakan ini tidak dapat dibatalkan.`)) return;
     permanentDeleteProcess(p.id);
     toast.success('Dihapus permanen', `"${p.title}" telah dihapus.`);
   };
   const doMove = (p: ProcessItem, target: string | null) => {
     closeMenus();
+    if (isDemo) {
+      toast.info('Mode Demo', 'Pemindahan folder aktif setelah mendaftar akun.');
+      return;
+    }
     updateProcess(p.id, { folderId: target });
     toast.success('File dipindahkan', target ? `Ke folder "${folderName(target)}".` : 'Ke Tanpa folder.');
   };
 
   const handleCreateSubfolder = () => {
     setFolderMenuOpen(false);
+    if (isDemo) {
+      toast.info('Mode Demo', 'Pembuatan subfolder aktif setelah mendaftar akun.');
+      return;
+    }
     const newF = createFolder('folder baru dibuat', folderId || null);
     if (newF) {
       toast.success('Folder dibuat', `"${newF.name}"`);
@@ -234,6 +264,10 @@ export function UserDashboardView() {
   const handleDuplicateCurrentFolder = () => {
     if (!currentFolder) return;
     setFolderMenuOpen(false);
+    if (isDemo) {
+      toast.info('Mode Demo', 'Penggandaan folder aktif setelah mendaftar akun.');
+      return;
+    }
     const dup = duplicateFolder(currentFolder.id);
     if (dup) {
       toast.success('Folder digandakan', `"${dup.name}"`);
@@ -484,7 +518,14 @@ export function UserDashboardView() {
               className="flex-1 min-w-0 px-2 py-1 rounded-md border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 outline-none"
             />
           ) : (
-            <span className="font-medium text-neutral-900 dark:text-white truncate">{p.title}</span>
+            <DemoInteractiveTooltip
+              title={`Diagram: ${p.title}`}
+              description="Eksplorasi kanvas visual BPMN 2.0 interaktif lengkap dengan simulasi alur proses dan asisten AI naskah SOP."
+              position="top"
+              className="min-w-0"
+            >
+              <span className="font-medium text-neutral-900 dark:text-white truncate block">{p.title}</span>
+            </DemoInteractiveTooltip>
           )}
         </div>
 
@@ -713,10 +754,34 @@ export function UserDashboardView() {
   };
 
   const quickCards = [
-    { label: 'Diagram kosong', icon: Shapes, onClick: newBlankFile },
-    { label: 'Buat dengan AI', icon: Sparkles, onClick: () => openAiDialog() },
-    { label: 'Impor Dokumen SOP', icon: FileUp, onClick: importSop },
-    { label: 'Discover SOP & Preset', icon: Wand2, onClick: () => setActiveView('presets') },
+    {
+      label: 'Diagram kosong',
+      icon: Shapes,
+      onClick: newBlankFile,
+      tipTitle: 'Diagram BPMN Kosong',
+      tipDesc: 'Buka kanvas visual BPMN 2.0 untuk mendesain proses kerja dari nol.',
+    },
+    {
+      label: 'Buat dengan AI',
+      icon: Sparkles,
+      onClick: () => openAiDialog(),
+      tipTitle: 'AI BPMN Generator',
+      tipDesc: 'Generate alur diagram otomatis cukup dengan instruksi teks atau narasi SOP.',
+    },
+    {
+      label: 'Impor Dokumen SOP',
+      icon: FileUp,
+      onClick: importSop,
+      tipTitle: 'Impor Dokumen SOP',
+      tipDesc: 'Ekstrak berkas PDF, Word (.docx), atau naskah SOP menjadi diagram BPMN otomatis.',
+    },
+    {
+      label: 'Discover SOP & Preset',
+      icon: Wand2,
+      onClick: () => setActiveView('presets'),
+      tipTitle: 'Pustaka Preset SOP',
+      tipDesc: 'Jelajahi template SOP standar instansi dan proses bisnis siap pakai.',
+    },
   ];
 
   return (
@@ -904,15 +969,22 @@ export function UserDashboardView() {
           <>
             {showQuickCards && (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 px-4 sm:px-8 pt-4 pb-6">
-                {quickCards.map(({ label, icon: Icon, onClick }) => (
-                  <button
+                {quickCards.map(({ label, icon: Icon, onClick, tipTitle, tipDesc }) => (
+                  <DemoInteractiveTooltip
                     key={label}
-                    onClick={onClick}
-                    className="h-24 sm:h-28 flex flex-col items-center justify-center gap-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 hover:shadow-md transition text-xs text-neutral-700 dark:text-neutral-300"
+                    title={tipTitle}
+                    description={tipDesc}
+                    position="bottom"
+                    className="w-full flex-1"
                   >
-                    <Icon size={24} strokeWidth={1.4} />
-                    {label}
-                  </button>
+                    <button
+                      onClick={onClick}
+                      className="w-full h-24 sm:h-28 flex flex-col items-center justify-center gap-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 hover:shadow-md transition text-xs text-neutral-700 dark:text-neutral-300"
+                    >
+                      <Icon size={24} strokeWidth={1.4} />
+                      {label}
+                    </button>
+                  </DemoInteractiveTooltip>
                 ))}
               </div>
             )}
@@ -941,6 +1013,10 @@ export function UserDashboardView() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                if (isDemo) {
+                  toast.info('Mode Demo', 'Menyimpan preset SOP kustom memerlukan akun terdaftar.');
+                  return;
+                }
                 const created = addPreset(presetTitle, presetPrompt);
                 if (created) {
                   toast.success('Preset disimpan', `"${created.title}"`);
@@ -967,12 +1043,18 @@ export function UserDashboardView() {
                 className="w-full resize-none p-3 text-xs rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 outline-none focus:border-neutral-400"
               />
               <div className="flex justify-end">
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-neutral-900 dark:bg-white text-white dark:text-neutral-900"
+                <DemoInteractiveTooltip
+                  title="Simpan Preset Kustom"
+                  description="Simpan template prompt SOP Anda sendiri untuk digunakan berulang kali."
+                  position="top"
                 >
-                  Simpan preset
-                </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-neutral-900 dark:bg-white text-white dark:text-neutral-900"
+                  >
+                    Simpan preset
+                  </button>
+                </DemoInteractiveTooltip>
               </div>
             </form>
 
@@ -988,6 +1070,10 @@ export function UserDashboardView() {
                       {p.custom ? (
                         <button
                           onClick={() => {
+                            if (isDemo) {
+                              toast.info('Mode Demo', 'Penghapusan preset memerlukan akun terdaftar.');
+                              return;
+                            }
                             deletePreset(p.id);
                             toast.success('Preset dihapus');
                           }}
@@ -1003,12 +1089,18 @@ export function UserDashboardView() {
                       )}
                     </div>
                     <p className="text-[11px] text-neutral-500 dark:text-neutral-400 flex-1">{p.prompt}</p>
-                    <button
-                      onClick={() => openAiDialog(p.prompt)}
-                      className="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-800 dark:text-neutral-200 hover:underline"
+                    <DemoInteractiveTooltip
+                      title={`Preset: ${p.title}`}
+                      description="Generate diagram alur proses bisnis langsung dari instruksi preset ini ke editor."
+                      position="top"
                     >
-                      <Sparkles size={11} /> Gunakan preset
-                    </button>
+                      <button
+                        onClick={() => openAiDialog(p.prompt)}
+                        className="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-800 dark:text-neutral-200 hover:underline"
+                      >
+                        <Sparkles size={11} /> Gunakan preset
+                      </button>
+                    </DemoInteractiveTooltip>
                   </div>
                 )
               )}

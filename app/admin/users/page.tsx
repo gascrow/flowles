@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Users as UsersIcon,
   Search,
@@ -34,7 +34,7 @@ export default function UserManagementPage() {
   const [newRole, setNewRole] = useState<'admin' | 'user' | 'pending'>('user');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setIsLoading(true);
     try {
       const res = await fetch(`/api/admin/users?query=${encodeURIComponent(searchQuery)}`);
@@ -47,11 +47,11 @@ export default function UserManagementPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [searchQuery]);
 
   useEffect(() => {
     fetchUsers();
-  }, [searchQuery]);
+  }, [fetchUsers]);
 
   const handleRoleChange = async (userId: string, newRoleValue: string) => {
     setActionLoadingId(userId);
