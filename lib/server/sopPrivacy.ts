@@ -6,6 +6,10 @@ import { createSopRedactor } from './sopRedaction';
 const MAX_CHARACTERS = 100_000;
 const MAX_OUTPUT_BYTES = 600_000;
 
+/** Set FLOWLESS_ALLOW_LOCAL_NO_NER=true to degrade to regex-only redaction when spaCy is unavailable.
+ *  Keeps cloud deployments fail-closed; unblocks Ollama-only offline users. */
+const ALLOW_LOCAL_NO_NER = process.env.FLOWLESS_ALLOW_LOCAL_NO_NER === 'true';
+
 export class SopPrivacyError extends Error {
   constructor(public readonly status: number, message: string) {
     super(message);
@@ -47,15 +51,28 @@ export async function protectSopText(text: string, signal?: AbortSignal): Promis
       if (size > MAX_OUTPUT_BYTES) child.kill();
       else chunks.push(chunk);
     });
-    child.on('error', () => reject(unavailable()));
-    child.stdin.on('error', () => reject(unavailable()));
+    child.on('error', () => {
+      if (ALLOW_LOCAL_NO_NER) return done(createSopRedactor().text(text));
+      reject(unavailable());
+    });
+    child.stdin.on('error', () => {
+      if (ALLOW_LOCAL_NO_NER) return done(createSopRedactor().text(text));
+      reject(unavailable());
+    });
     child.on('close', (code) => {
-      if (code !== 0 || size > MAX_OUTPUT_BYTES) return reject(unavailable());
+      if (code !== 0 || size > MAX_OUTPUT_BYTES) {
+        if (ALLOW_LOCAL_NO_NER) return done(createSopRedactor().text(text));
+        return reject(unavailable());
+      }
       try {
         const result: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))?.text;
-        if (typeof result !== 'string' || !result.trim()) return reject(unavailable());
+        if (typeof result !== 'string' || !result.trim()) {
+          if (ALLOW_LOCAL_NO_NER) return done(createSopRedactor().text(text));
+          return reject(unavailable());
+        }
         done(result);
       } catch {
+        if (ALLOW_LOCAL_NO_NER) return done(createSopRedactor().text(text));
         reject(unavailable());
       }
     });

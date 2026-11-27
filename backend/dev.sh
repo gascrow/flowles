@@ -10,4 +10,4 @@ else
 fi
 
 # Loopback only: the browser talks to Next (:3000), which proxies here. Set HOST=0.0.0.0 to expose deliberately.
-$UVICORN_CMD flowles.main:app --port $PORT --host "${HOST:-127.0.0.1}"--forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-*}" --ws-per-message-deflate "${UVICORN_WS_PER_MESSAGE_DEFLATE:-true}" --reload
+$UVICORN_CMD flowles.main:app --port $PORT --host "${HOST:-127.0.0.1}" --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-*}" --ws-per-message-deflate "${UVICORN_WS_PER_MESSAGE_DEFLATE:-true}" --reload

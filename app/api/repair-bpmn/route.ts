@@ -5,6 +5,7 @@ import { parseLlmProcessJsonDetailed } from '@/lib/ai/llmOutput';
 import { prepareProcess } from '@/lib/bpmn/executable';
 import { createFlowlessLlm } from '@/lib/server/llm';
 import { analyzeProcess } from '@/lib/validation/quality';
+import { protectSopText } from '@/lib/server/sopPrivacy';
 
 export const maxDuration = 300;
 
@@ -14,19 +15,20 @@ export async function POST(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
 
   try {
-    const { processData, narrative } = await req.json();
+    const { processData, narrative, model } = await req.json();
     // Re-validate the client's graph with the same parser used for LLM output.
     const { process, error } = parseLlmProcessJsonDetailed(JSON.stringify(processData ?? null));
     if (!process) {
       return NextResponse.json({ error: `Data proses tidak valid: ${error}` }, { status: 400 });
     }
 
-    const llm = await createFlowlessLlm({ feature: 'Perbaiki kualitas' });
+    const llm = await createFlowlessLlm({ feature: 'Perbaiki kualitas', signal: req.signal, preferredModel: model });
     if (!llm) {
       return NextResponse.json({ error: 'Model AI belum dikonfigurasi oleh admin.' }, { status: 503 });
     }
 
-    const sop = typeof narrative === 'string' && narrative.trim() ? narrative : processData?.sopNarrative;
+    const sopRaw = typeof narrative === 'string' && narrative.trim() ? narrative : processData?.sopNarrative;
+    const sop = sopRaw ? await protectSopText(sopRaw, req.signal) : sopRaw;
     const result = await repairProcess(process, llm.call, { maxRepairs: 2, narrative: sop });
     const repaired = prepareProcess({ ...result.process!, sopNarrative: sop });
     return NextResponse.json({

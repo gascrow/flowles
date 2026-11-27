@@ -60,8 +60,9 @@ export function parseLlmProcessJsonDetailed(
 ): { process: SOPProcessExtraction | null; error?: string; dropped?: string[] } {
   const fail = (error: string) => ({ process: null, error });
   if (typeof raw !== 'string') return fail('Jawaban kosong.');
-  const text = raw
-    .trim()
+  // Strip reasoning-model think blocks (DeepSeek-R1, QwQ, etc.) before JSON extraction.
+  const stripped = raw.trim().replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const text = stripped
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/, '');
 
@@ -69,7 +70,12 @@ export function parseLlmProcessJsonDetailed(
   try {
     data = JSON.parse(text);
   } catch {
-    return fail('Jawaban bukan JSON yang valid.');
+    // Fallback: extract the outermost {...} when the model wrapped JSON in extra prose.
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try { data = JSON.parse(jsonMatch[0]); } catch { /* fall through */ }
+    }
+    if (!data) return fail('Jawaban bukan JSON yang valid.');
   }
   if (!data || !Array.isArray(data.elements) || !Array.isArray(data.flows) || data.elements.length === 0) {
     return fail('JSON harus punya array "elements" (tidak kosong) dan array "flows".');

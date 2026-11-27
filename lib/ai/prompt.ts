@@ -100,7 +100,8 @@ ATURAN PENAMAAN (bpmn.id)
 
 ATURAN BACA SOP
 - Abaikan bagian non-prosedur seperti Tujuan, Ruang Lingkup, Dasar Hukum, atau Definisi saat membuat task/event.
-- Bila SOP memuat tabel Markdown (| Tahap | Aktivitas | Aktor | Output | SLA |), petakan setiap baris data secara berurutan: aktivitas menjadi task/gateway, kolom pelaksana menjadi actor, output menjadi description, dan kolom waktu/SLA menjadi slaDuration (atau boundaryTimerEvent bila ada aturan eskalasi batas waktu).
+- Bila SOP memuat tabel Markdown (| Tahap | Aktivitas | Aktor | Output | SLA |), petakan setiap baris data secara berurutan: aktivitas menjadi task/gateway, kolom pelaksana menjadi actor, kolom output menjadi description dengan awalan "Output: ", dan kolom waktu/SLA menjadi slaDuration (atau boundaryTimerEvent bila ada aturan eskalasi batas waktu).
+- Bila satu sel kolom aktor memuat dua jabatan (misalnya "Kepala Bagian / Staf IT"), pecah menjadi dua task berurutan: satu untuk jabatan pertama, satu untuk jabatan kedua.
 
 SOP
 """

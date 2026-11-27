@@ -126,7 +126,13 @@ export async function createFlowlessLlm(
   const attempt = async (model: string, messages: LlmMessage[]): Promise<Attempt> => {
     try {
       let res = await post('/api/chat/completions', model, messages);
-      if (res.status === 404 || res.status === 405) res = await post('/openai/chat/completions', model, messages);
+      // Local Ollama models are only on /api/chat/completions; skip the /openai fallback for them.
+      // For cloud models on older backends, /openai/chat/completions is the correct path, but the
+      // Ollama-specific options block must not be forwarded (buildCompletionPayload already omits it
+      // for non-local models, so the payload sent to /openai is already clean).
+      if (!isLocalModelId(model) && (res.status === 404 || res.status === 405)) {
+        res = await post('/openai/chat/completions', model, messages);
+      }
       const text = await res.text();
       let data: unknown = null;
       try {

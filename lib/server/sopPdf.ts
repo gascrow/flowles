@@ -48,31 +48,13 @@ function readOcrPage(image: Uint8Array, signal: AbortSignal): Promise<string> {
   });
 }
 
-function interpretTsv(tsv: string, page: number) {
-  const lines = new Map<string, string[]>();
-  let words = 0;
-  let confidence = 0;
-  let lowConfidence = 0;
-  for (const row of tsv.split(/\r?\n/)) {
-    const columns = row.split('\t');
-    if (columns[0] !== '5') continue;
-    const word = columns.slice(11).join(' ').trim();
-    const score = Number(columns[10]);
-    if (!word || !Number.isFinite(score) || score < 0) continue;
-
-    const key = columns.slice(2, 5).join(':');
-    const line = lines.get(key) || [];
-    line.push(word);
-    lines.set(key, line);
-    words += 1;
-    confidence += score;
-    if (score < 45) lowConfidence += 1;
-  }
-
-  const text = Array.from(lines.values(), (line) => line.join(' ')).join('\n');
-  // shortcut: initial confidence thresholds are conservative, calibrate against representative Indonesian scans.
-  if (!LETTER.test(text) || confidence / words < 75 || lowConfidence / words > 0.15) throw reviewPage(page);
-  return text;
+/** Word-overlap ratio between two normalized strings; >=0.3 means same page. */
+function wordOverlap(a: string, b: string): number {
+  const wordsOf = (s: string) => s.split(/\s+/).filter((w) => w.length >= 3);
+  const wa = wordsOf(a);
+  if (!wa.length) return 1; // empty existing = no conflict
+  const setB = new Set(wordsOf(b));
+  return wa.filter((w) => setB.has(w)).length / wa.length;
 }
 
 const normalize = (text: string) => text.normalize('NFKC').toLocaleLowerCase('id').replace(NON_WORD, ' ').trim();
@@ -95,18 +77,36 @@ async function extractPdf(buffer: Buffer, requestSignal?: AbortSignal) {
     signal.throwIfAborted();
     if (total > MAX_PAGES) throw new SopPdfError('PDF melebihi batas 100 halaman.', 413);
     const searchablePages = pages.filter((page) => LETTER.test(page.text)).map((page) => page.num);
-    // shortcut: large embedded images flag mixed pages for OCR, use position-aware analysis if small insets need detection.
     const { pages: imagePages } = searchablePages.length
       ? await parser.getImage({ partial: searchablePages, imageThreshold: 300, imageBuffer: false, imageDataUrl: false })
       : { pages: [] };
     signal.throwIfAborted();
     const pagesWithImages = new Set(imagePages.filter((page) => page.images.length).map((page) => page.pageNumber));
     const searchable = new Set(searchablePages);
-    const ocrPages = pages.filter((page) => !searchable.has(page.num) || pagesWithImages.has(page.num)).map((page) => page.num);
-    if (ocrPages.length > MAX_OCR_PAGES) throw new SopPdfError('PDF melebihi batas 20 halaman yang memerlukan OCR.', 413);
-    if (ocrPages.length > 0) {
-      const info = await parser.getInfo({ partial: ocrPages, parsePageInfo: true });
-      if (info.pages.length !== ocrPages.length) throw reviewPage(ocrPages[0]);
+    const ocrPageNums = pages.filter((page) => !searchable.has(page.num) || pagesWithImages.has(page.num)).map((page) => page.num);
+    if (ocrPageNums.length > MAX_OCR_PAGES) throw new SopPdfError('PDF melebihi batas 20 halaman yang memerlukan OCR.', 413);
+
+    // Coordinate-aware text for digital pages (best-effort; falls back to pdf-parse flat text).
+    const digitalPageNums = pages.filter((p) => searchable.has(p.num) && !pagesWithImages.has(p.num)).map((p) => p.num);
+    let coordinateTextByPage: Map<number, string> | null = null;
+    if (digitalPageNums.length) {
+      try {
+        const { extractDigitalPageRuns } = await import('./pdfOcrLayout');
+        const { reconstructPageText } = await import('./pdfLayout');
+        const pagesRuns = await extractDigitalPageRuns(buffer, digitalPageNums);
+        coordinateTextByPage = new Map(
+          digitalPageNums.map((num, i) => [num, reconstructPageText(pagesRuns[i])]),
+        );
+      } catch {
+        // graceful degradation: pdf-parse flat text used below
+      }
+    }
+
+    if (ocrPageNums.length > 0) {
+      const info = await parser.getInfo({ partial: ocrPageNums, parsePageInfo: true });
+      if (info.pages.length !== ocrPageNums.length) throw reviewPage(ocrPageNums[0]);
+      const { tsvToPdfTextRuns } = await import('./pdfOcrLayout');
+      const { reconstructPageText } = await import('./pdfLayout');
       for (const dimensions of info.pages) {
         signal.throwIfAborted();
         const page = pages[dimensions.pageNumber - 1];
@@ -121,14 +121,29 @@ async function extractPdf(buffer: Buffer, requestSignal?: AbortSignal) {
         signal.throwIfAborted();
         const image = screenshot.pages[0]?.data;
         if (!image?.length) throw reviewPage(page.num);
-        const recognized = interpretTsv(await readOcrPage(image, signal), page.num);
+        const tsv = await readOcrPage(image, signal);
+        // Build coordinate-aware text from TSV; fall back to flat join on parse failure.
+        let recognized: string;
+        try {
+          const runs = tsvToPdfTextRuns(tsv);
+          recognized = runs.length ? reconstructPageText(runs) : '';
+        } catch {
+          recognized = '';
+        }
+        if (!recognized.trim() || !LETTER.test(recognized)) throw reviewPage(page.num);
+        // Relaxed mixed-page check: require ≥30% word overlap instead of substring.
         const existing = normalize(page.text);
-        const recognizedText = ' ' + normalize(recognized) + ' ';
-        if (searchable.has(page.num) && !recognizedText.includes(' ' + existing + ' ')) throw reviewPage(page.num);
+        if (searchable.has(page.num) && existing.length > 10) {
+          if (wordOverlap(existing, normalize(recognized)) < 0.3) throw reviewPage(page.num);
+        }
         page.text = recognized;
       }
     }
-    return { text: pages.map((page) => page.text.trim()).filter(Boolean).join('\n\n'), pages: total, ocrPages };
+    const finalText = pages
+      .map((page) => (coordinateTextByPage?.get(page.num) ?? page.text).trim())
+      .filter(Boolean)
+      .join('\n\n');
+    return { text: finalText, pages: total, ocrPages: ocrPageNums };
   }
 
   let onAbort: (() => void) | undefined;
@@ -158,4 +173,21 @@ export async function extractSopPdf(buffer: Buffer, signal?: AbortSignal) {
   } finally {
     activePdfs -= 1;
   }
+}
+
+/** Extract plain text from a raster image file (PNG/JPG/WEBP) via Tesseract OCR. */
+export async function extractSopImage(buffer: Buffer, signal?: AbortSignal): Promise<string> {
+  const timeout = AbortSignal.timeout(OCR_TIMEOUT_MS * 2);
+  const sig = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const tsv = await readOcrPage(new Uint8Array(buffer), sig);
+  const { tsvToPdfTextRuns } = await import('./pdfOcrLayout');
+  const { reconstructPageText } = await import('./pdfLayout');
+  try {
+    const runs = tsvToPdfTextRuns(tsv);
+    if (runs.length) return reconstructPageText(runs);
+  } catch {
+    // fall through to flat join
+  }
+  // flat join fallback
+  return tsv.split(/\r?\n/).filter((r) => r.split('\t')[0] === '5').map((r) => r.split('\t').slice(11).join(' ').trim()).filter(Boolean).join('\n');
 }

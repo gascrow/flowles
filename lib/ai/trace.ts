@@ -71,7 +71,7 @@ export function splitSentences(text: string): SopSentence[] {
       inNonStepSection = false;
       const cells = line.split('|').map((c) => c.trim()).filter(Boolean);
       const separator = /^[\s|:-]+$/.test(line);
-      const header = /\b(kegiatan|aktivitas|uraian|pelaksana)\b/i.test(line) && !/\d/.test(cells[0] || '');
+      const header = /\b(kegiatan|aktivitas|uraian|pelaksana|tahap|langkah|aktor|pic|output|sla)\b/i.test(line) && !/\d/.test(cells[0] || '');
       if (separator) continue;
       out.push(makeSentence(out.length, trimmedLine, lineStart + line.indexOf(trimmedLine), !header));
       continue;

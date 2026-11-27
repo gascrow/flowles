@@ -21,14 +21,7 @@ export async function loadReferenceDocs(ids: unknown, token: string): Promise<Re
       return r.ok && typeof r.data?.text === 'string' ? { id, title: String(r.data.title || 'Referensi'), text: r.data.text } : null;
     })
   );
-  const protectedDocs: ReferenceDoc[] = [];
-  for (const doc of docs) {
-    if (!doc) continue;
-    protectedDocs.push({
-      ...doc,
-      title: 'Referensi ' + (protectedDocs.length + 1),
-      text: await protectSopText(doc.text),
-    });
-  }
-  return protectedDocs;
+  const validDocs = docs.filter((d): d is NonNullable<typeof d> => d !== null);
+  const protectedTexts = await Promise.all(validDocs.map((d) => protectSopText(d.text)));
+  return validDocs.map((doc, i) => ({ ...doc, text: protectedTexts[i] }));
 }

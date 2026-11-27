@@ -66,13 +66,18 @@ from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.retrievers import BaseRetriever
 
 
+def _bm25_tokenize(text: str) -> list[str]:
+    """Lowercase + strip punctuation tokenizer for BM25 (handles Indonesian text better than .split())."""
+    return re.sub(r'[^a-z0-9\s]', ' ', text.lower()).split()
+
+
 class BM25Retriever(BaseRetriever):
     docs: list[Document]
     vectorizer: Any
     k: int
 
     def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
-        return self.vectorizer.get_top_n(query.split(), self.docs, n=self.k)
+        return self.vectorizer.get_top_n(_bm25_tokenize(query), self.docs, n=self.k)
 
 
 def is_youtube_url(url: str) -> bool:
@@ -538,7 +543,7 @@ async def query_doc_with_hybrid_search(
 
     bm25_retriever = BM25Retriever(
         docs=[Document(page_content=text, metadata=meta) for text, meta in zip(bm25_texts, bm25_metadatas)],
-        vectorizer=BM25Okapi([text.split() for text in bm25_texts]),
+        vectorizer=BM25Okapi([_bm25_tokenize(text) for text in bm25_texts]),
         k=k,
     )
 

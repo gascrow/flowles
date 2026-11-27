@@ -15,8 +15,11 @@ export async function indexProtectedSop(
     throw new SopPrivacyError(403, 'Akses tulis ke Knowledge tersebut tidak tersedia.');
   }
 
+  // Convert form-feed page breaks (from PDF extraction) to Markdown page markers so the
+  // backend's Markdown splitter can chunk by page.
+  const markdown = text.replace(/\f/g, '\n\n---\n\n').trimEnd();
   const upload = new FormData();
-  upload.set('file', new Blob([text], { type: 'text/plain' }), filename);
+  upload.set('file', new Blob([markdown], { type: 'text/markdown' }), filename.replace(/\.[^.]+$/, '.md'));
   const response = await fetch(base + '/api/v1/files/?process=true&process_in_background=false', {
     method: 'POST', headers, body: upload, redirect: 'error', signal: AbortSignal.timeout(60_000),
   });
