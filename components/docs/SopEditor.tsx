@@ -155,20 +155,17 @@ export const SopEditor: React.FC<Props> = ({ value, onChange, title }) => {
     });
   };
 
-  const textClass = 'w-full text-xs sm:text-sm font-sans leading-relaxed pt-2 whitespace-pre-wrap break-words';
+  const textClass = 'w-full text-md sm:text-sm font-sans leading-relaxed pt-2 whitespace-pre-wrap break-words';
 
   return (
     <div className="space-y-2">
       {!value.trim() && (
-        <div className="rounded-xl border border-dashed border-neutral-300 dark:border-neutral-700 p-3 flex items-center gap-3">
-          <span className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center shrink-0">
-            <FileText size={15} className="text-neutral-600 dark:text-neutral-300" />
-          </span>
+        <div className="rounded-xl border border-dashed border-neutral-200 dark:border-neutral-800 p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 bg-neutral-50/30 dark:bg-neutral-900/20">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-neutral-900 dark:text-white">Bingung mulai dari mana?</p>
-            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Pakai kerangka Tujuan, Pihak yang terlibat, dan Langkah-langkah. Saran muncul sambil Anda menulis.</p>
+            <p className="text-md font-medium text-neutral-900 dark:text-white">Mulai dari kerangka SOP</p>
+            <p className="text-xs text-neutral-400 dark:text-neutral-500">Tujuan, pihak terlibat, dan langkah-langkah alur.</p>
           </div>
-          <button onClick={insertTemplate} className="shrink-0 text-[11px] px-2.5 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium">
+          <button onClick={insertTemplate} className="self-start sm:self-auto shrink-0 text-xs px-2.5 py-1 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium">
             Pakai template
           </button>
         </div>

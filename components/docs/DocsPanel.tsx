@@ -6,7 +6,9 @@ import { traceProcess } from '@/lib/ai/trace';
 import { diffSopSentences } from '@/lib/ai/sopSync';
 import { ApprovalSlaCard, type SlaSource } from './ApprovalSlaCard';
 import { SopEditor } from './SopEditor';
-import { Sparkles, AlertTriangle, Plus, Check, Trash2, RefreshCw } from 'lucide-react';
+import { DocsSourcesTab } from './DocsSourcesTab';
+import { useSelectedReferences } from '@/lib/references/selection';
+import { Sparkles, AlertTriangle, Plus, Check, RefreshCw, Trash2, Search } from 'lucide-react';
 
 interface DocsPanelProps {
   currentText: string;
@@ -20,7 +22,6 @@ interface DocsPanelProps {
   selectedElementId?: string | null;
   /** Clicking a traced sentence selects its element on the canvas. */
   onSelectElement?: (elementId: string) => void;
-  /** Propose a diagram change in the chat (the user confirms it there). */
   /** Propose a diagram change in the chat (confirmed there). `sourceText`: the SOP sentence new elements quote. */
   onProposeChange?: (userText: string, instruction: string, sourceText?: string) => void;
   /** Accept an element the AI assumed: it is recorded in the SOP as a clarification. */
@@ -40,10 +41,9 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 /**
- * Document panel: the SOP text (Edit) and its traceability to the diagram (Telusur). Telusur lists
- * every SOP sentence with what it became in the diagram, offers to add sentences that are not modeled,
- * lists the elements the AI assumed (not in the SOP) to accept or remove, and warns when the text has
- * changed since the diagram was made.
+ * Document panel: the SOP text (Edit), its traceability to the diagram (Telusur), and reference sources (Sumber).
+ * Telusur lists every SOP sentence with what it became in the diagram.
+ * Sumber manages reference files, web URLs, regulations and notes used by the AI.
  */
 export const DocsPanel: React.FC<DocsPanelProps> = ({
   currentText,
@@ -59,8 +59,25 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
   onApplySla,
   busy = false,
 }) => {
-  const [mode, setMode] = useState<'edit' | 'trace'>('edit');
+  const [mode, setMode] = useState<'edit' | 'trace' | 'sources'>('edit');
   const selectedRef = useRef<HTMLElement | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [panelWidth, setPanelWidth] = useState<number>(400);
+  const { selected: selectedRefs } = useSelectedReferences();
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setPanelWidth(entry.contentRect.width);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const isNarrow = panelWidth < 360;
 
   const trace = useMemo(
     () => (process && currentText.trim() ? traceProcess(process, currentText) : null),
@@ -85,30 +102,64 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
     if (mode === 'trace') selectedRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [mode, selectedSentence]);
 
-  const tab = (id: 'trace' | 'edit', label: string) => (
+  const tab = (id: 'edit' | 'trace' | 'sources', label: string, count?: number) => (
     <button
       onClick={() => setMode(id)}
       aria-pressed={mode === id}
-      className={`px-2.5 py-1 rounded-md text-[11px] font-medium ${
-        mode === id ? 'bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white shadow-xs' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
+      className={`h-8 rounded-full text-xs font-semibold transition-all inline-flex items-center whitespace-nowrap shrink-0 ${
+        isNarrow ? 'px-2.5 gap-1' : 'px-3.5 gap-1.5'
+      } ${
+        mode === id
+          ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-xs font-bold'
+          : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
       }`}
     >
-      {label}
+      <span>{label}</span>
+      {count !== undefined && count > 0 && (
+        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-200 dark:bg-neutral-700 text-neutral-800 dark:text-neutral-200 tabular-nums">
+          {count}
+        </span>
+      )}
     </button>
   );
 
   return (
-    <div className="w-full h-full flex flex-col bg-white dark:bg-neutral-900 select-text relative transition-colors">
-      <div className="flex-1 overflow-y-auto px-6 sm:px-8 py-6 sm:py-8 space-y-4">
-        <TitleField value={title} onChange={onTitleChange} />
+    <div ref={containerRef} className="w-full h-full flex flex-col bg-white dark:bg-neutral-900 select-text relative transition-colors border-r border-neutral-200 dark:border-neutral-800">
+      {/* Top Header: Height 64px, matching ChatPanel's h-[64px] perfectly */}
+      <div className="h-[64px] px-3 sm:px-6 border-b border-neutral-100 dark:border-neutral-800 flex items-center justify-between shrink-0 gap-2 overflow-hidden">
+        <div className="inline-flex rounded-full bg-neutral-100 dark:bg-neutral-800 p-1 border border-neutral-200/60 dark:border-neutral-700/60 shrink-0">
+          {tab('edit', 'Edit')}
+          {tab('trace', 'Telusur')}
+          {tab('sources', 'Sumber', selectedRefs.length)}
+        </div>
 
-        {!trace && (
-          <p className="text-xs text-neutral-400 dark:text-neutral-500">Tulis atau tempel naskah SOP di sini, lalu klik &quot;Buat Diagram BPMN&quot;.</p>
+        {!isNarrow && (
+          <div className="shrink-0 text-right truncate">
+            {trace && mode === 'trace' ? (
+              <span className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums whitespace-nowrap">
+                Cakupan {trace.coverage.covered}/{trace.coverage.steps} ({trace.coverage.percent}%)
+              </span>
+            ) : mode === 'sources' ? (
+              <span className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums whitespace-nowrap">
+                {selectedRefs.length} aktif
+              </span>
+            ) : (
+              <span className="text-xs text-neutral-400 dark:text-neutral-500 tabular-nums whitespace-nowrap">
+                {currentText.trim() ? `${currentText.trim().split(/\s+/).length} kata` : 'Draf kosong'}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4">
+        {mode !== 'sources' && (
+          <TitleField value={title} onChange={onTitleChange} />
         )}
 
         {/* Out of sync: the text changed after the diagram was made */}
-        {process && outOfSync && (
-          <div className="rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-3 py-2.5 text-[11px] text-amber-900 dark:text-amber-100 space-y-1.5">
+        {process && outOfSync && mode !== 'sources' && (
+          <div className="rounded-full border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-3 py-2.5 text-[11px] text-amber-900 dark:text-amber-100 space-y-1.5">
             <p className="font-semibold flex items-center gap-1.5">
               <AlertTriangle size={13} /> Naskah berubah sejak diagram dibuat
             </p>
@@ -120,166 +171,177 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
             <button
               onClick={() => onGenerateBpmn(currentText)}
               disabled={busy}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-900 dark:bg-amber-200 text-white dark:text-amber-950 font-semibold disabled:opacity-40"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-900 dark:bg-amber-200 text-white dark:text-amber-950 font-semibold disabled:opacity-40"
             >
               <RefreshCw size={12} /> Perbarui diagram
             </button>
           </div>
         )}
 
-        {trace && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex rounded-lg bg-neutral-100 dark:bg-neutral-800 p-0.5">
-              {tab('trace', 'Telusur')}
-              {tab('edit', 'Edit')}
-            </div>
-            <span className="text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
-              Cakupan {trace.coverage.covered}/{trace.coverage.steps} kalimat ({trace.coverage.percent}%)
-              {assumptions.length > 0 && ` · ${assumptions.length} asumsi AI`}
-            </span>
-          </div>
-        )}
+        {mode === 'sources' ? (
+          <DocsSourcesTab isNarrow={isNarrow} />
+        ) : mode === 'trace' ? (
+          trace ? (
+            <div className="space-y-4">
+              {/* Approval layers and deadlines (computed from the diagram) */}
+              {process && <ApprovalSlaCard process={process} onSelectElement={onSelectElement} onApplySla={onApplySla} busy={busy} />}
 
-        {mode === 'trace' && trace ? (
-          <div className="space-y-4">
-            {/* Approval layers and deadlines (computed from the diagram) */}
-            {process && <ApprovalSlaCard process={process} onSelectElement={onSelectElement} onApplySla={onApplySla} busy={busy} />}
-
-            {/* Every SOP sentence on a timeline, and what it became in the diagram */}
-            <ol className="relative">
-              <span className="absolute left-[6px] top-2 bottom-2 w-px bg-neutral-300 dark:bg-neutral-700" aria-hidden />
-              {trace.sentences.map((s) => {
-                const covered = s.elementIds.length > 0;
-                const isSelected = s.index === selectedSentence;
-                if (!s.isStep && !covered) {
+              {/* Every SOP sentence on a timeline, and what it became in the diagram */}
+              <ol className="relative">
+                <span className="absolute left-[6px] top-2 bottom-2 w-px bg-neutral-300 dark:bg-neutral-700" aria-hidden />
+                {trace.sentences.map((s) => {
+                  const covered = s.elementIds.length > 0;
+                  const isSelected = s.index === selectedSentence;
+                  if (!s.isStep && !covered) {
+                    return (
+                      <li key={s.index} className="relative pl-6 pt-3 pb-1 first:pt-0">
+                        <span className="absolute left-[3px] top-[18px] first:top-[6px] w-[7px] h-[7px] rounded-full border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900" aria-hidden />
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-400 dark:text-neutral-500">{s.text}</p>
+                      </li>
+                    );
+                  }
                   return (
-                    <li key={s.index} className="relative pl-6 pt-3 pb-1 first:pt-0">
-                      <span className="absolute left-[3px] top-[18px] first:top-[6px] w-[7px] h-[7px] rounded-full border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900" aria-hidden />
-                      <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-400 dark:text-neutral-500">{s.text}</p>
+                    <li key={s.index} ref={isSelected ? (selectedRef as React.Ref<HTMLLIElement>) : undefined} className="relative pl-6 py-1.5">
+                      <span
+                        className={`absolute left-0 top-[9px] w-[13px] h-[13px] rounded-full ring-4 ring-white dark:ring-neutral-900 flex items-center justify-center ${
+                          covered ? 'bg-emerald-500' : 'bg-amber-400'
+                        } ${isSelected ? 'scale-125' : ''} transition-transform`}
+                        aria-label={covered ? 'tergambar' : 'belum tergambar'}
+                      >
+                        {covered ? <Check size={8} strokeWidth={4} className="text-white" /> : <span className="w-1 h-1 rounded-full bg-white" />}
+                      </span>
+                      <div className={`rounded-full px-2 py-1 -mx-2 ${isSelected ? 'bg-blue-50 dark:bg-blue-950/40' : ''}`}>
+                        <p className="text-[13px] leading-relaxed text-neutral-800 dark:text-neutral-100">{s.text}</p>
+                        {covered ? (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {s.elementIds.map((id) => (
+                              <button
+                                key={id}
+                                onClick={() => onSelectElement?.(id)}
+                                className={`text-[10px] px-1.5 py-px rounded-full ${
+                                  id === selectedElementId
+                                    ? 'bg-blue-600 text-white'
+                                    : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
+                                }`}
+                                title="Pilih di kanvas"
+                              >
+                                {elementName(id)}
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="mt-1 flex items-center gap-2 text-[10px]">
+                            <span className="text-amber-700 dark:text-amber-300">Belum tergambar</span>
+                            {onProposeChange && (
+                              <button
+                                onClick={() =>
+                                  onProposeChange(
+                                    `Tambahkan kalimat SOP ini ke diagram: "${s.text}"`,
+                                    `Tambahkan ke diagram langkah dari kalimat SOP berikut, yang belum tergambar: "${s.text}". Tempatkan sesuai urutan SOP dan jaga alur tetap valid.`,
+                                    s.text
+                                  )
+                                }
+                                disabled={busy}
+                                className="inline-flex items-center gap-0.5 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white underline underline-offset-2 disabled:opacity-40"
+                              >
+                                <Plus size={10} /> Tambahkan ke diagram
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </li>
                   );
-                }
-                return (
-                  <li key={s.index} ref={isSelected ? (selectedRef as React.Ref<HTMLLIElement>) : undefined} className="relative pl-6 py-1.5">
-                    <span
-                      className={`absolute left-0 top-[9px] w-[13px] h-[13px] rounded-full ring-4 ring-white dark:ring-neutral-900 flex items-center justify-center ${
-                        covered ? 'bg-emerald-500' : 'bg-amber-400'
-                      } ${isSelected ? 'scale-125' : ''} transition-transform`}
-                      aria-label={covered ? 'tergambar' : 'belum tergambar'}
-                    >
-                      {covered ? <Check size={8} strokeWidth={4} className="text-white" /> : <span className="w-1 h-1 rounded-full bg-white" />}
-                    </span>
-                    <div className={`rounded-lg px-2 py-1 -mx-2 ${isSelected ? 'bg-blue-50 dark:bg-blue-950/40' : ''}`}>
-                      <p className="text-[13px] leading-relaxed text-neutral-800 dark:text-neutral-100">{s.text}</p>
-                      {covered ? (
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {s.elementIds.map((id) => (
-                            <button
-                              key={id}
-                              onClick={() => onSelectElement?.(id)}
-                              className={`text-[10px] px-1.5 py-px rounded-md ${
-                                id === selectedElementId
-                                  ? 'bg-blue-600 text-white'
-                                  : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
-                              }`}
-                              title="Pilih di kanvas"
-                            >
-                              {elementName(id)}
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="mt-1 flex items-center gap-2 text-[10px]">
-                          <span className="text-amber-700 dark:text-amber-300">Belum tergambar</span>
-                          {onProposeChange && (
-                            <button
-                              onClick={() =>
-                                onProposeChange(
-                                  `Tambahkan kalimat SOP ini ke diagram: "${s.text}"`,
-                                  `Tambahkan ke diagram langkah dari kalimat SOP berikut, yang belum tergambar: "${s.text}". Tempatkan sesuai urutan SOP dan jaga alur tetap valid.`,
-                                  s.text
-                                )
-                              }
-                              disabled={busy}
-                              className="inline-flex items-center gap-0.5 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white underline underline-offset-2 disabled:opacity-40"
-                            >
-                              <Plus size={10} /> Tambahkan ke diagram
-                            </button>
-                          )}
-                        </div>
+                })}
+              </ol>
+
+              {/* Elements the AI added that are not in the SOP */}
+              {assumptions.length > 0 && (
+                <div className="rounded-full border border-neutral-200 dark:border-neutral-800 p-3 space-y-2">
+                  <div>
+                    <p className="text-md font-semibold text-neutral-900 dark:text-white">Asumsi AI ({assumptions.length})</p>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Elemen ini tidak disebut di SOP. Terima bila memang benar (dicatat ke SOP sebagai klarifikasi), atau hapus dari diagram.
+                    </p>
+                  </div>
+                  {assumptions.map((el) => (
+                    <div key={el.id} className="flex items-center gap-2 rounded-full border border-neutral-100 dark:border-neutral-800 px-2 py-1.5">
+                      <button onClick={() => onSelectElement?.(el.id)} className="min-w-0 flex-1 text-left" title="Pilih di kanvas">
+                        <span className="block text-xs text-neutral-900 dark:text-white truncate">{el.name || el.id}</span>
+                        <span className="block text-[10px] text-neutral-500">
+                          {TYPE_LABEL[el.type] || el.type}
+                          {el.actor ? ` · ${el.actor}` : ''}
+                        </span>
+                      </button>
+                      {onAcceptAssumption && (
+                        <button
+                          onClick={() => onAcceptAssumption(el.id)}
+                          disabled={busy}
+                          title="Terima dan catat ke SOP"
+                          className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-1 rounded border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40"
+                        >
+                          <Check size={11} /> Terima
+                        </button>
+                      )}
+                      {onProposeChange && (
+                        <button
+                          onClick={() =>
+                            onProposeChange(
+                              `Hapus "${el.name || el.id}" dari diagram (tidak ada di SOP).`,
+                              `Hapus elemen "${el.name || el.id}" (id ${el.id}) dari diagram karena tidak disebut di SOP. Sambungkan kembali alurnya agar proses tetap valid.`,
+                              ''
+                            )
+                          }
+                          disabled={busy}
+                          title="Usulkan penghapusan (dikonfirmasi di chat)"
+                          className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-1 rounded border border-neutral-200 dark:border-neutral-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-700 disabled:opacity-40"
+                        >
+                          <Trash2 size={11} /> Hapus
+                        </button>
                       )}
                     </div>
-                  </li>
-                );
-              })}
-            </ol>
-
-            {/* Elements the AI added that are not in the SOP */}
-            {assumptions.length > 0 && (
-              <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-3 space-y-2">
-                <div>
-                  <p className="text-xs font-semibold text-neutral-900 dark:text-white">Asumsi AI ({assumptions.length})</p>
-                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                    Elemen ini tidak disebut di SOP. Terima bila memang benar (dicatat ke SOP sebagai klarifikasi), atau hapus dari diagram.
-                  </p>
+                  ))}
                 </div>
-                {assumptions.map((el) => (
-                  <div key={el.id} className="flex items-center gap-2 rounded-lg border border-neutral-100 dark:border-neutral-800 px-2 py-1.5">
-                    <button onClick={() => onSelectElement?.(el.id)} className="min-w-0 flex-1 text-left" title="Pilih di kanvas">
-                      <span className="block text-xs text-neutral-900 dark:text-white truncate">{el.name || el.id}</span>
-                      <span className="block text-[10px] text-neutral-500">
-                        {TYPE_LABEL[el.type] || el.type}
-                        {el.actor ? ` · ${el.actor}` : ''}
-                      </span>
-                    </button>
-                    {onAcceptAssumption && (
-                      <button
-                        onClick={() => onAcceptAssumption(el.id)}
-                        disabled={busy}
-                        title="Terima dan catat ke SOP"
-                        className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-1 rounded border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-40"
-                      >
-                        <Check size={11} /> Terima
-                      </button>
-                    )}
-                    {onProposeChange && (
-                      <button
-                        onClick={() =>
-                          onProposeChange(
-                            `Hapus "${el.name || el.id}" dari diagram (tidak ada di SOP).`,
-                            `Hapus elemen "${el.name || el.id}" (id ${el.id}) dari diagram karena tidak disebut di SOP. Sambungkan kembali alurnya agar proses tetap valid.`,
-                            ''
-                          )
-                        }
-                        disabled={busy}
-                        title="Usulkan penghapusan (dikonfirmasi di chat)"
-                        className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-1 rounded border border-neutral-200 dark:border-neutral-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-700 disabled:opacity-40"
-                      >
-                        <Trash2 size={11} /> Hapus
-                      </button>
-                    )}
-                  </div>
-                ))}
+              )}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-neutral-300 dark:border-neutral-700 p-8 text-center space-y-3">
+              <div className="w-10 h-10 rounded-full bg-grey dark:bg-black text-black dark:text-white flex items-center justify-center mx-auto">
+                <Search size={18} />
               </div>
-            )}
-          </div>
+              <div>
+                <h4 className="text-md font-semibold text-neutral-900 dark:text-white">Penelusuran Kalimat ke BPMN</h4>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 max-w-sm mx-auto leading-relaxed">
+                  Belum ada diagram BPMN yang dibuat. Tuliskan naskah SOP pada tab <b>Edit</b> atau pilih <b>Sumber</b> referensi, lalu klik <b>Buat Diagram BPMN</b> untuk melihat pemetaan setiap kalimat ke simpul proses secara interaktif.
+                </p>
+              </div>
+              <button
+                onClick={() => setMode('edit')}
+                className="h-7 px-3 rounded-full bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 text-xs font-medium inline-flex items-center gap-1 transition-colors"
+              >
+                Tulis Naskah di Tab Edit
+              </button>
+            </div>
+          )
         ) : (
           <SopEditor value={currentText} onChange={onUpdateText} title={title} />
         )}
       </div>
 
-      <div className="h-12 border-t border-neutral-100 dark:border-neutral-800 px-4 flex items-center justify-between bg-white dark:bg-neutral-900 text-xs transition-colors">
-        <span className="text-neutral-400 dark:text-neutral-500 tabular-nums">
-          {currentText.trim() ? `${currentText.trim().split(/\s+/).length} kata` : 'Dokumen kosong'}
+      <div className="h-[56px] border-t border-neutral-100 dark:border-neutral-800 px-3 sm:px-6 flex items-center justify-between bg-white dark:bg-neutral-900 text-md sm:text-sm transition-colors shrink-0 gap-2">
+        <span className="text-neutral-500 dark:text-neutral-400 text-xs tabular-nums truncate min-w-0">
+          {mode === 'sources'
+            ? `${selectedRefs.length} acuan aktif`
+            : currentText.trim() ? `${currentText.trim().split(/\s+/).length} kata` : 'Dokumen kosong'}
         </span>
         <button
           onClick={() => onGenerateBpmn(currentText)}
           disabled={!currentText.trim() || busy}
-          className="h-8 px-3 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-semibold flex items-center gap-1.5 hover:bg-neutral-800 dark:hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="h-8.5 px-3.5 py-1.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:bg-neutral-800 dark:hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0 shadow-xs whitespace-nowrap"
           title="Buat diagram BPMN dari naskah SOP ini"
         >
           <Sparkles size={14} />
-          <span>{process ? 'Buat ulang diagram' : 'Buat Diagram BPMN'}</span>
+          <span>{process ? 'Buat ulang' : 'Buat BPMN'}</span>
         </button>
       </div>
     </div>
@@ -318,7 +380,7 @@ const TitleField: React.FC<{ value: string; onChange: (v: string) => void }> = (
       placeholder="Untitled File"
       aria-label="Judul dokumen"
       style={{ overflowWrap: 'normal' }}
-      className="block w-full resize-none overflow-hidden leading-tight text-2xl xl:text-3xl font-bold text-neutral-900 dark:text-white placeholder-neutral-300 dark:placeholder-neutral-600 outline-none bg-transparent"
+      className="block w-full resize-none overflow-hidden leading-tight text-xl sm:text-2xl font-bold text-neutral-900 dark:text-white placeholder-neutral-300 dark:placeholder-neutral-600 outline-none bg-transparent"
     />
   );
 };

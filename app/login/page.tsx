@@ -72,13 +72,13 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen px-24 py-8 w-full bg-white dark:bg-neutral-950 flex flex-col lg:flex-row items-stretch justify-between relative overflow-x-hidden selection:bg-neutral-900 selection:text-white transition-colors">
+    <div className="min-h-screen px-4 py-8 w-full bg-white dark:bg-neutral-950 flex flex-col lg:flex-row items-stretch justify-between relative overflow-x-hidden selection:bg-neutral-900 selection:text-white transition-colors">
       {/* Left Column: Form & Brand */}
       <div className="w-full lg:w-[50%] xl:w-[48%] flex flex-col justify-between p-8 sm:p-12 md:p-16 lg:py-14 lg:pl-16 lg:pr-10 z-10">
         {/* Top: Logo */}
         <div className="mb-8 sm:mb-14">
           <Link href="/" className="inline-flex items-center shrink-0" title="Flowles">
-            <FlowlesLogo className="h-12 sm:h-14 w-auto shrink-0" />
+            <FlowlesLogo className="h-10 w-auto shrink-0" />
           </Link>
         </div>
 
@@ -87,7 +87,7 @@ function LoginForm() {
           {/* Welcome back heading with Theme Toggle placed right next to it */}
           <div className="flex items-center justify-between gap-3 mb-3 sm:mb-4">
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-medium text-black dark:text-white tracking-tight">
-              Welcome back!
+              Selamat Datang!
             </h1>
             <button
               type="button"
@@ -100,7 +100,6 @@ function LoginForm() {
           </div>
 
           <p className="text-sm sm:text-base lg:text-lg text-[#717171] dark:text-neutral-400 leading-relaxed mb-6 sm:mb-8">
-            Simplify your workflow and boost your productivity with flowles. Get started for free
           </p>
 
           {/* Error & Success Alerts */}
@@ -163,7 +162,7 @@ function LoginForm() {
                 href="/forgot-password"
                 className="text-xs sm:text-sm font-semibold text-[#046dca] hover:underline"
               >
-                Forgot password?
+                Lupa password?
               </Link>
             </div>
 
@@ -179,7 +178,7 @@ function LoginForm() {
                   <span>Memproses...</span>
                 </div>
               ) : (
-                <span>Login</span>
+                <span>Masuk</span>
               )}
             </button>
           </form>
@@ -187,12 +186,12 @@ function LoginForm() {
 
         {/* Bottom: Register Link */}
         <div className="mt-8 sm:mt-12 text-center text-sm sm:text-lg text-black dark:text-neutral-300">
-          <span>Not a member? </span>
+          <span>Bukan anggota? </span>
           <Link
             href="/register"
             className="font-semibold text-[#006ec5] hover:underline"
           >
-            Register now
+            Daftar Sekarang
           </Link>
         </div>
       </div>

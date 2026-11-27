@@ -3,14 +3,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChatMessage, SOPProcessExtraction } from '@/lib/types/process';
 import { STARTER_SOPS, ORG_LABEL, useOrgType } from '@/lib/persona';
-import { useReferenceSop } from '@/lib/discover/selection';
-import { searchReferenceSops } from '@/lib/discover/library';
 import { ChatHistory } from './ChatHistory';
 import { MessageText } from './MessageText';
-import { useSelectedReferences, MAX_SELECTED_REFERENCES } from '@/lib/references/selection';
-import { listReferences, ReferenceRow } from '@/lib/api/references';
 import { ChatAttachment, MAX_ATTACHMENTS, describeAttachment, makeAttachment } from '@/lib/chat/attachments';
-import { Plus, Sparkles, CheckCircle2, RefreshCw, Upload, Loader2, BookOpen, X, Search, FileText, Copy, Check, Square, ArrowUp, Paperclip, Library, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { Plus, Sparkles, CheckCircle2, Upload, Loader2, BookOpen, X, FileText, Copy, Check, Square, ArrowUp, Paperclip, RotateCcw } from 'lucide-react';
 import { AiWorking, ShimmerText } from '@/components/ui/AiWorking';
 import { ChangeList } from '@/components/canvas/CompareVersionsModal';
 import { diffSummary, type ProcessDiff } from '@/lib/bpmn/diff';
@@ -85,43 +81,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [draftAnswers, setDraftAnswers] = useState<Record<string, string>>({});
   const { orgType } = useOrgType();
   const starters = STARTER_SOPS[orgType || 'pemerintah'];
-  const { reference, setReference } = useReferenceSop();
-  const [refOpen, setRefOpen] = useState(false);
-  const [refQuery, setRefQuery] = useState('');
-  const refHits = searchReferenceSops(refQuery, orgType).slice(0, 6);
-  // The user's own reference library (Dashboard > Pustaka Referensi): chosen documents are searched
-  // for every answer and generation, and cited as [R1], [R2]...
-  const { selected: selectedRefs, toggle: toggleRef } = useSelectedReferences();
-  const [refDocs, setRefDocs] = useState<ReferenceRow[] | null>(null);
-  const [refDocsError, setRefDocsError] = useState('');
-  useEffect(() => {
-    listReferences()
-      .then((rows) => {
-        setRefDocs(rows);
-        setRefDocsError('');
-      })
-      .catch((err) => setRefDocsError(err instanceof Error ? err.message : 'Gagal memuat pustaka.'));
-  }, [refOpen]);
-  const q = refQuery.trim().toLowerCase();
-  const myDocs = (refDocs || []).filter((d) => !q || d.title.toLowerCase().includes(q));
   const [openSource, setOpenSource] = useState<string | null>(null);
-  /** Context menu page: main list, reference library, or example SOPs. */
-  const [menuView, setMenuView] = useState<'root' | 'library' | 'examples'>('root');
-  const menuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!refOpen) return;
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as HTMLElement;
-      if (menuRef.current && !menuRef.current.contains(t) && !t.closest('[aria-label="Tambah konteks"]')) setRefOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setRefOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [refOpen]);
   const openQuestions = (activeProcess?.clarifications || []).filter((q) => !q.answer);
   const [uploadError, setUploadError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
@@ -498,7 +458,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       {/* Composer: context chips, message box, then [+ context] ... [model] [send/stop] */}
       <div className="p-3 sm:p-4 pt-1">
         <div className="border border-neutral-300 dark:border-neutral-700 focus-within:border-neutral-500 dark:focus-within:border-neutral-500 rounded-2xl px-3 pt-2.5 pb-2 bg-white dark:bg-neutral-800/80 transition-colors">
-          {(attachments.length > 0 || isUploading || selectedRefs.length > 0 || reference) && (
+          {(attachments.length > 0 || isUploading) && (
             <div className="flex flex-col gap-1.5 mb-2">
               {attachments.map((a) => (
                 <AttachmentCard key={a.id} attachment={a} compact onRemove={() => setAttachments((prev) => prev.filter((x) => x.id !== a.id))} />
@@ -513,47 +473,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   <ShimmerText>Membaca berkas</ShimmerText>
                 </div>
               )}
-              {(selectedRefs.length > 0 || reference) && (
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedRefs.map((id) => {
-                    const doc = (refDocs || []).find((d) => d.id === id);
-                    return (
-                      <ContextChip
-                        key={id}
-                        icon={<Library size={11} />}
-                        label={doc ? doc.title : 'Dokumen referensi'}
-                        title="Dokumen Pustaka Referensi: dicari dan dikutip sebagai sumber"
-                        onRemove={() => toggleRef(id)}
-                      />
-                    );
-                  })}
-                  {reference && (
-                    <ContextChip
-                      icon={<BookOpen size={11} />}
-                      label={reference.title}
-                      title="SOP contoh: acuan gaya penulisan"
-                      onRemove={() => setReference(null)}
-                    />
-                  )}
-                </div>
-              )}
             </div>
           )}
 
           <textarea
             ref={textareaRef}
             value={inputText}
-            onChange={(e) => {
-              const value = e.target.value;
-              // Typing "@" opens the context menu at the reference library (the "@" itself is not kept).
-              if (value.endsWith('@') && value.length === inputText.length + 1) {
-                setInputText(value.slice(0, -1));
-                setMenuView('library');
-                setRefOpen(true);
-                return;
-              }
-              setInputText(value);
-            }}
+            onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={attachments.length ? 'Tambahkan pesan (opsional)...' : 'Tanyakan, atau tempel naskah SOP...'}
             rows={2}
@@ -562,137 +488,20 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
           {uploadError && <p className="text-rose-600 text-[11px] mb-1">{uploadError}</p>}
 
-          <div className="flex items-center gap-1 pt-1">
-            {/* + Add context: upload files, reference library, example SOP */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuView('root');
-                  setRefOpen((v) => !v);
-                }}
-                disabled={isUploading}
-                aria-expanded={refOpen}
-                title="Tambah konteks (atau ketik @)"
-                aria-label="Tambah konteks"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-700 disabled:opacity-50"
-              >
-                <Plus size={16} />
-              </button>
-              {refOpen && (
-                <div ref={menuRef} className="absolute bottom-full left-0 mb-2 w-72 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg p-1.5 z-50 text-xs">
-                  {menuView === 'root' ? (
-                    <>
-                      <MenuItem
-                        icon={<Paperclip size={14} />}
-                        label="Unggah berkas"
-                        hint="PDF, DOCX, TXT, MD · maks. 3"
-                        onClick={() => {
-                          setRefOpen(false);
-                          fileInputRef.current?.click();
-                        }}
-                      />
-                      <MenuItem
-                        icon={<Library size={14} />}
-                        label="Pustaka referensi"
-                        hint={selectedRefs.length ? `${selectedRefs.length} dipilih` : 'Peraturan, SOP lama, daftar jabatan'}
-                        onClick={() => setMenuView('library')}
-                        more
-                      />
-                      <MenuItem
-                        icon={<BookOpen size={14} />}
-                        label="SOP contoh"
-                        hint={reference ? reference.title : 'Acuan gaya penulisan'}
-                        onClick={() => setMenuView('examples')}
-                        more
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex items-center gap-1 px-1 pb-1.5">
-                        <button onClick={() => setMenuView('root')} className="p-1 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800" aria-label="Kembali">
-                          <ChevronLeft size={14} />
-                        </button>
-                        <span className="font-semibold text-neutral-900 dark:text-white">
-                          {menuView === 'library' ? `Pustaka referensi · ${selectedRefs.length}/${MAX_SELECTED_REFERENCES}` : 'SOP contoh'}
-                        </span>
-                      </div>
-                      <label className="relative block mb-1.5 px-1">
-                        <Search size={12} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-                        <input
-                          autoFocus
-                          value={refQuery}
-                          onChange={(e) => setRefQuery(e.target.value)}
-                          placeholder="Cari..."
-                          className="w-full h-8 pl-7 pr-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-transparent outline-none focus:border-neutral-400 text-[11px]"
-                        />
-                      </label>
-                      <div className="max-h-60 overflow-y-auto space-y-0.5">
-                        {menuView === 'library' ? (
-                          refDocsError ? (
-                            <p className="text-[11px] text-rose-600 px-2 py-1">{refDocsError}</p>
-                          ) : refDocs === null ? (
-                            <p className="text-[11px] text-neutral-500 px-2 py-1">Memuat pustaka...</p>
-                          ) : myDocs.length === 0 ? (
-                            <p className="text-[11px] text-neutral-500 px-2 py-1 leading-relaxed">
-                              {refDocs.length ? 'Tidak ada yang cocok.' : 'Belum ada dokumen. Unggah di Dashboard → Pustaka Referensi.'}
-                            </p>
-                          ) : (
-                            myDocs.map((d) => {
-                              const on = selectedRefs.includes(d.id);
-                              const full = !on && selectedRefs.length >= MAX_SELECTED_REFERENCES;
-                              return (
-                                <label
-                                  key={d.id}
-                                  className={`flex items-start gap-2 rounded-lg px-2 py-1.5 cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800 ${full ? 'opacity-50' : ''}`}
-                                >
-                                  <input type="checkbox" checked={on} disabled={full} onChange={() => toggleRef(d.id)} className="mt-0.5" />
-                                  <span className="min-w-0">
-                                    <span className="block text-[11px] text-neutral-900 dark:text-white truncate">{d.title}</span>
-                                    <span className="block text-[10px] text-neutral-500">
-                                      {(d.kind || 'teks').toUpperCase()}
-                                      {d.pages ? ` · ${d.pages} hal` : ''} · {d.words.toLocaleString('id-ID')} kata
-                                    </span>
-                                  </span>
-                                </label>
-                              );
-                            })
-                          )
-                        ) : refHits.length === 0 ? (
-                          <p className="text-[11px] text-neutral-500 px-2 py-1">Tidak ada yang cocok.</p>
-                        ) : (
-                          refHits.map(({ sop }) => (
-                            <button
-                              key={sop.id}
-                              onClick={() => {
-                                setReference(reference?.id === sop.id ? null : sop.id);
-                                setRefOpen(false);
-                              }}
-                              className="w-full text-left rounded-lg px-2 py-1.5 flex items-start gap-2 hover:bg-neutral-50 dark:hover:bg-neutral-800"
-                            >
-                              <span className="w-3.5 shrink-0 pt-0.5">{reference?.id === sop.id && <Check size={12} />}</span>
-                              <span className="min-w-0">
-                                <span className="block text-[11px] text-neutral-900 dark:text-white">{sop.title}</span>
-                                <span className="block text-[10px] text-neutral-500">
-                                  {sop.sector} · {sop.orgType === 'pemerintah' ? 'Pemerintah' : 'Perusahaan'}
-                                </span>
-                              </span>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                      <p className="text-[10px] text-neutral-400 px-2 pt-1.5 leading-relaxed">
-                        {menuView === 'library'
-                          ? 'Bagian yang dipakai dikutip sebagai sumber [R1], [R2] dan dicek kebenarannya.'
-                          : 'Hanya acuan gaya; isi langkah tetap dari SOP Anda.'}
-                      </p>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
+          <div className="flex items-center gap-1.5 pt-1">
+            {/* Lampirkan berkas */}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              title="Lampirkan berkas SOP (PDF, DOCX, TXT, MD)"
+              aria-label="Lampirkan berkas"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 disabled:opacity-50 transition-colors"
+            >
+              <Paperclip size={16} />
+            </button>
 
-            {/* Model choice, right next to "add context" */}
+            {/* Model choice */}
             <ModelPicker disabled={isProcessing} />
 
             <div className="ml-auto flex items-center gap-1">
@@ -867,38 +676,6 @@ function transcriptOf(messages: ChatMessage[]): string {
     })
     .join('\n\n');
 }
-
-/** A selected context item above the message box (reference document, example SOP). */
-const ContextChip: React.FC<{ icon: React.ReactNode; label: string; title: string; onRemove: () => void }> = ({ icon, label, title, onRemove }) => (
-  <span
-    title={title}
-    className="h-6 pl-2 pr-1 rounded-md border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-[11px] text-neutral-700 dark:text-neutral-200 inline-flex items-center gap-1 max-w-[200px]"
-  >
-    <span className="text-neutral-500 shrink-0">{icon}</span>
-    <span className="truncate">{label}</span>
-    <button onClick={onRemove} className="p-0.5 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700 shrink-0" aria-label={`Lepas ${label}`}>
-      <X size={10} />
-    </button>
-  </span>
-);
-
-/** One row of the "add context" menu. */
-const MenuItem: React.FC<{ icon: React.ReactNode; label: string; hint: string; onClick: () => void; more?: boolean }> = ({
-  icon,
-  label,
-  hint,
-  onClick,
-  more,
-}) => (
-  <button onClick={onClick} className="w-full text-left px-2 py-1.5 rounded-lg flex items-center gap-2.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">
-    <span className="text-neutral-500 shrink-0">{icon}</span>
-    <span className="min-w-0 flex-1">
-      <span className="block text-[11px] font-medium text-neutral-900 dark:text-white">{label}</span>
-      <span className="block text-[10px] text-neutral-500 truncate">{hint}</span>
-    </span>
-    {more && <ChevronRight size={13} className="text-neutral-400 shrink-0" />}
-  </button>
-);
 
 /** What an AI revision changed: summary, the change list (collapsed when long), highlight and compare. */
 const RevisionCard: React.FC<{ diff: ProcessDiff; onSelect?: (id: string) => void; onHighlight?: () => void; onCompare?: () => void }> = ({
