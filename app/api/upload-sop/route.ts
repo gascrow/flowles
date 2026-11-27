@@ -11,16 +11,37 @@ function extensionOf(name: string): string {
   return i >= 0 ? name.slice(i).toLowerCase() : '';
 }
 
-/** Text of a PDF with pdf-parse v2 (pdfjs-dist). Page footers like "-- 1 of 3 --" are removed. */
+/** Text of a PDF reconstructed by (x, y) coordinates so tables and wrapped lines stay intact. */
 async function extractPdfText(buffer: Buffer): Promise<{ text: string; pages: number }> {
-  const { PDFParse } = await import('pdf-parse');
-  const parser = new PDFParse({ data: buffer });
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const { reconstructPdfDocumentText } = await import('@/lib/server/pdfLayout');
+  const doc = await pdfjs.getDocument({
+    data: new Uint8Array(buffer),
+    verbosity: pdfjs.VerbosityLevel?.ERRORS ?? 0,
+  }).promise;
   try {
-    const res = await parser.getText();
-    const text = (res.text || '').replace(/^\s*--\s*\d+\s+of\s+\d+\s*--\s*$/gim, '').replace(/\n{3,}/g, '\n\n');
-    return { text, pages: res.total || res.pages?.length || 0 };
+    const pagesRuns: Array<Array<{ str: string; x: number; y: number; width: number; fontSize: number }>> = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      try {
+        const viewport = page.getViewport({ scale: 1 });
+        const tc = await page.getTextContent();
+        const runs: Array<{ str: string; x: number; y: number; width: number; fontSize: number }> = [];
+        for (const item of tc.items) {
+          if (!('str' in item) || !item.str) continue;
+          const tm = item.transform;
+          const [x, y] = viewport.convertToViewportPoint(tm[4], tm[5]);
+          const fontSize = Math.max(Math.hypot(tm[2], tm[3]), Math.hypot(tm[0], tm[1]), item.height || 0, 10);
+          runs.push({ str: item.str, x, y, width: Math.max(item.width || 0, 0), fontSize });
+        }
+        pagesRuns.push(runs);
+      } finally {
+        page.cleanup();
+      }
+    }
+    return { text: reconstructPdfDocumentText(pagesRuns), pages: doc.numPages };
   } finally {
-    await parser.destroy().catch(() => undefined);
+    await doc.destroy().catch(() => undefined);
   }
 }
 

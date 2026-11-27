@@ -3,14 +3,14 @@ import type { LlmCall, LlmMessage } from '../ai/repair';
 import { PROCESS_JSON_SCHEMA } from '../ai/schema';
 import { recordAiEvent } from './aiEvents';
 import type { LlmEvent } from '../ai/pipelineLog';
-import { modelsToTry } from '../ai/models';
+import { isLocalModelId, modelsToTry, resolveModelTimeoutMs } from '../ai/models';
 import { recordUsage, usageFrom } from './aiUsage';
 
 /** Feature names for the usage chart, from the JSON schema a call asks for. */
 const FEATURE_OF: Record<string, string> = { process: 'Buat diagram', assistant: 'Asisten chat', suggestion: 'Saran tulisan', sop_document: 'Dokumen SOP' };
 
 /** Local models on a laptop are slow; override with FLOWLESS_LLM_TIMEOUT_MS. */
-const LLM_TIMEOUT_MS = Number(process.env.FLOWLESS_LLM_TIMEOUT_MS) || 180000;
+const LLM_TIMEOUT_MS = Number(process.env.FLOWLESS_LLM_TIMEOUT_MS) || 300000;
 /**
  * A model that has not answered after this long is skipped for the next one in the list (a hanging
  * cloud model would otherwise keep the user waiting minutes). The last model always gets the full time,
@@ -19,6 +19,33 @@ const LLM_TIMEOUT_MS = Number(process.env.FLOWLESS_LLM_TIMEOUT_MS) || 180000;
 const FALLBACK_AFTER_MS = Number(process.env.FLOWLESS_LLM_FALLBACK_AFTER_MS) || 60000;
 /** Set FLOWLESS_LLM_JSON_SCHEMA=false for a provider that rejects `response_format: json_schema`. */
 const USE_JSON_SCHEMA = (process.env.FLOWLESS_LLM_JSON_SCHEMA || 'true').toLowerCase() !== 'false';
+/** Disable thinking tokens by default on local Ollama models for structured JSON calls (override with FLOWLESS_OLLAMA_THINK=true). */
+const OLLAMA_THINK = (process.env.FLOWLESS_OLLAMA_THINK || 'false').toLowerCase() === 'true';
+/** Ensure long SOP PDFs + prompt fit inside local Ollama context (override with FLOWLESS_OLLAMA_NUM_CTX). */
+const OLLAMA_NUM_CTX = Number(process.env.FLOWLESS_OLLAMA_NUM_CTX) || 16384;
+
+/** Build the chat-completion payload; local Ollama models also receive `think` and `num_ctx` options. */
+export function buildCompletionPayload(
+  model: string,
+  messages: LlmMessage[],
+  schemaName: string,
+  schema: Record<string, unknown>,
+  options: { useJsonSchema?: boolean; think?: boolean; numCtx?: number } = {}
+): Record<string, unknown> {
+  const useSchema = options.useJsonSchema ?? USE_JSON_SCHEMA;
+  return {
+    model,
+    stream: false,
+    temperature: 0.2,
+    messages,
+    ...(useSchema
+      ? { response_format: { type: 'json_schema', json_schema: { name: schemaName, schema } } }
+      : {}),
+    ...(isLocalModelId(model)
+      ? { options: { think: options.think ?? OLLAMA_THINK, num_ctx: options.numCtx ?? OLLAMA_NUM_CTX } }
+      : {}),
+  };
+}
 
 
 type Usage = { promptTokens: number; completionTokens: number };
@@ -68,20 +95,13 @@ export async function createFlowlessLlm(
   const exhaustedUntil: Map<string, number> = exhausted || new Map();
   (globalThis as any).__flowlesExhaustedModels = exhaustedUntil;
 
-  const timeoutFor = (model: string) => (model === models[models.length - 1] ? LLM_TIMEOUT_MS : Math.min(LLM_TIMEOUT_MS, FALLBACK_AFTER_MS));
+  const timeoutFor = (model: string) =>
+    resolveModelTimeoutMs(model, models, exhaustedUntil, LLM_TIMEOUT_MS, FALLBACK_AFTER_MS);
   const post = (path: string, model: string, messages: LlmMessage[]) =>
     fetch(`${base}${path}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        stream: false,
-        temperature: 0.2,
-        messages,
-        ...(USE_JSON_SCHEMA
-          ? { response_format: { type: 'json_schema', json_schema: { name: schemaName, schema } } }
-          : {}),
-      }),
+      body: JSON.stringify(buildCompletionPayload(model, messages, schemaName, schema)),
       signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(timeoutFor(model))]) : AbortSignal.timeout(timeoutFor(model)),
     });
 

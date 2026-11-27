@@ -131,3 +131,20 @@ test('trace: a chat change-history line is not a missing SOP step', async () => 
   assert.equal(t.coverage.percent, 100);
   assert.ok(t.sentences.filter((s) => /Ubah pelaksana/.test(s.text)).every((s) => !s.isStep));
 });
+
+test('sentences: non-procedural sections (Tujuan, Ruang Lingkup, Dasar Hukum) are excluded from steps', () => {
+  const doc = `SOP Pengajuan Dana
+1. Tujuan
+Prosedur ini bertujuan untuk menertibkan pengajuan dana operasional.
+2. Ruang Lingkup
+Berlaku bagi seluruh unit kerja dan karyawan tetap.
+3. Dasar Hukum
+Peraturan Perusahaan Nomor 12 Tahun 2025 tentang Keuangan.
+4. Matriks Ringkasan Alur dan Standar Waktu (SLA)
+| Tahap | Aktivitas Utama | Aktor Pelaksana | Estimasi SLA |
+| --- | --- | --- | --- |
+| 1. Pengajuan | Mengisi form pengajuan dana operasional | Karyawan | 1 Hari Kerja |`;
+  const steps = splitSentences(doc).filter((s) => s.isStep);
+  assert.equal(steps.length, 1);
+  assert.match(steps[0].text, /1\. Pengajuan/);
+});

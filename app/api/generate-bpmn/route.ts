@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { parseDynamicSopNarrative } from '@/lib/ai/dynamicParser';
 import { extractWithSelfRepair } from '@/lib/ai/repair';
 import { prepareProcess } from '@/lib/bpmn/executable';
 import { createFlowlessLlm } from '@/lib/server/llm';
@@ -72,47 +71,51 @@ export async function POST(req: NextRequest) {
       );
     }
     const llm = await createFlowlessLlm({ signal: req.signal, onEvent: log.onLlmEvent, preferredModel: body.model });
-    if (llm) {
-      log.log('ekstraksi', `meminta ${llm.modelId} mengekstrak proses (keluaran dibatasi JSON Schema)`);
-      const result = await extractWithSelfRepair(narrative, llm.call, {
-        maxRepairs: 2,
-        orgType,
-        reference,
-        sources: sourcesBlock(sources),
-        onRound: (round) => logRepairRounds(log, [round]),
-        onRepairStart: (round, findings) => log.log('perbaikan', `meminta AI memperbaiki ${findings} temuan (putaran ${round})`),
-      });
-      if (req.signal.aborted) return { status: 499, body: { error: 'Dihentikan oleh pengguna.' } };
-      if (result.process) {
-        const { processData, quality } = await finish(result.process, narrative, log);
-        return {
-          status: 200,
-          body: {
-            success: true,
-            engine: llm.usedModel(),
-            processData,
-            selfRepair: {
-              rounds: result.rounds,
-              issuesBefore: result.issuesBefore,
-              issuesAfter: result.issuesAfter,
-              scoreBefore: result.scoreBefore,
-              scoreAfter: result.scoreAfter,
-            },
-            quality,
-            reference: ref ? { id: ref.id, title: ref.title } : undefined,
-          },
-        };
-      }
-      console.warn('LLM output was not a valid process graph after repair, falling back to local parser.');
-      log.log('ekstraksi', 'AI tidak menghasilkan proses yang valid; memakai parser lokal', 'warn');
-    } else {
-      log.log('ekstraksi', 'model AI belum dikonfigurasi; memakai parser lokal (tanpa AI)', 'warn');
+    if (!llm) {
+      log.log('ekstraksi', 'model AI belum dikonfigurasi oleh admin', 'error');
+      return {
+        status: 503,
+        body: { error: 'Model AI belum dikonfigurasi oleh admin. Hubungkan layanan dan pilih model di Admin > Koneksi AI terlebih dahulu.' },
+      };
     }
 
-    const parsed = parseDynamicSopNarrative(narrative);
-    log.log('ekstraksi', `parser lokal: ${parsed.elements.length} elemen, ${parsed.flows.length} alur`, 'ok');
-    const { processData, quality } = await finish(parsed, narrative, log);
-    return { status: 200, body: { success: true, engine: 'Parser lokal (tanpa AI)', processData, quality } };
+    log.log('ekstraksi', `meminta ${llm.modelId} mengekstrak proses (keluaran dibatasi JSON Schema)`);
+    const result = await extractWithSelfRepair(narrative, llm.call, {
+      maxRepairs: 2,
+      orgType,
+      reference,
+      sources: sourcesBlock(sources),
+      onRound: (round) => logRepairRounds(log, [round]),
+      onRepairStart: (round, findings) => log.log('perbaikan', `meminta AI memperbaiki ${findings} temuan (putaran ${round})`),
+    });
+    if (req.signal.aborted) return { status: 499, body: { error: 'Dihentikan oleh pengguna.' } };
+    if (result.process) {
+      const { processData, quality } = await finish(result.process, narrative, log);
+      return {
+        status: 200,
+        body: {
+          success: true,
+          engine: llm.usedModel(),
+          processData,
+          selfRepair: {
+            rounds: result.rounds,
+            issuesBefore: result.issuesBefore,
+            issuesAfter: result.issuesAfter,
+            scoreBefore: result.scoreBefore,
+            scoreAfter: result.scoreAfter,
+          },
+          quality,
+          reference: ref ? { id: ref.id, title: ref.title } : undefined,
+        },
+      };
+    }
+
+    const lastParseError = [...result.rounds].reverse().find((r) => r.parseError)?.parseError;
+    const errorMsg = lastParseError
+      ? `Model AI gagal menghasilkan JSON proses yang valid: ${lastParseError}`
+      : 'Model AI gagal merespons, kehabisan kuota, atau melewati batas waktu (timeout). Periksa status model di Admin > Koneksi AI.';
+    log.log('ekstraksi', errorMsg, 'error');
+    return { status: 502, body: { error: errorMsg } };
   };
 
   try {
