@@ -6,6 +6,9 @@ import { ReferenceRow, createReference, deleteReference, listReferences } from '
 import { useSelectedReferences, MAX_SELECTED_REFERENCES } from '@/lib/references/selection';
 import { formatSize } from '@/lib/chat/attachments';
 import { relativeTime } from '@/lib/chat/history';
+import { useWorkspace } from '@/components/dashboard/WorkspaceContext';
+import { useToast } from '@/components/ui/Toast';
+import { DemoInteractiveTooltip } from '@/components/demo/DemoInteractiveTooltip';
 
 const ACCEPTED = ['.pdf', '.docx', '.txt', '.md'];
 
@@ -21,6 +24,8 @@ export const ReferenceLibraryPanel: React.FC = () => {
   const [query, setQuery] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const { selected, toggle } = useSelectedReferences();
+  const { isDemo } = useWorkspace();
+  const toast = useToast();
 
   const load = () =>
     listReferences()
@@ -34,6 +39,10 @@ export const ReferenceLibraryPanel: React.FC = () => {
   }, []);
 
   const upload = async (files: File[]) => {
+    if (isDemo) {
+      toast.info('Mode Demo', 'Unggah dokumen referensi SOP memerlukan akun terdaftar.');
+      return;
+    }
     setError('');
     for (const file of files) {
       const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
@@ -101,14 +110,26 @@ export const ReferenceLibraryPanel: React.FC = () => {
       </div>
 
       <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-        <button
-          onClick={() => fileRef.current?.click()}
-          disabled={!!uploading}
-          className="h-9 px-3.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+        <DemoInteractiveTooltip
+          title="Pustaka Referensi SOP"
+          description="Unggah peraturan perundang-undangan, naskah dinas, atau SOP acuan sebagai sumber pengetahuan AI."
+          position="bottom"
         >
-          {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-          {uploading ? `Membaca ${uploading}...` : 'Unggah dokumen'}
-        </button>
+          <button
+            onClick={() => {
+              if (isDemo) {
+                toast.info('Mode Demo', 'Unggah dokumen referensi SOP memerlukan akun terdaftar.');
+                return;
+              }
+              fileRef.current?.click();
+            }}
+            disabled={!!uploading}
+            className="h-9 px-3.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+          >
+            {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+            {uploading ? `Membaca ${uploading}...` : 'Unggah dokumen'}
+          </button>
+        </DemoInteractiveTooltip>
         <input ref={fileRef} type="file" accept={ACCEPTED.join(',')} multiple className="hidden" onChange={(e) => upload(Array.from(e.target.files || []))} />
         <label className="relative flex-1">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
