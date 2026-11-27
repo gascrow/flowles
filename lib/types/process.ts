@@ -81,6 +81,8 @@ export interface SOPProcessExtraction {
   lanes?: ProcessLane[];
   sopNarrative?: string;
   clarifications?: ClarificationQuestion[];
+  /** Retrieval sources used to enrich this extraction (reference docs + Knowledge chunks). */
+  sources?: Array<{ id: string; title: string; locator: string }>;
 }
 
 // Matching the screenshot: Document | Both | Canvas

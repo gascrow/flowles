@@ -10,7 +10,8 @@ import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
 import { lintBpmnXml } from '@/lib/bpmn/lint';
 import type { SOPProcessExtraction } from '@/lib/types/process';
 import { loadReferenceDocs } from '@/lib/server/references';
-import { retrieveSources, sourcesBlock } from '@/lib/references/retrieve';
+import { sourcesBlock } from '@/lib/references/retrieve';
+import { hybridRetrieve } from '@/lib/server/hybridRetrieve';
 import { RouteResult, respond } from '@/lib/server/ndjson';
 import { protectSopText, SopPrivacyError } from '@/lib/server/sopPrivacy';
 
@@ -68,9 +69,16 @@ export async function POST(req: NextRequest) {
     }
     const sentences = narrative.split(/[.!?\n]+/).filter((x: string) => x.trim().split(/\s+/).length >= 3).length;
     log.log('input', `naskah SOP ${narrative.trim().split(/\s+/).length} kata, ±${sentences} kalimat${ref ? ` · referensi gaya: ${ref.title}` : ''}`);
-    // The user's reference documents: sections relevant to this SOP guide job titles and deadlines.
-    const sources = docs.length ? retrieveSources(narrative, docs, 4) : [];
-    if (docs.length) {
+    // Hybrid retrieval: BM25 on reference docs + dense Knowledge collections via RRF.
+    const sources = await hybridRetrieve({
+      query: narrative,
+      docs,
+      knowledgeIds: Array.isArray(body.knowledgeIds) ? body.knowledgeIds : [],
+      token: auth.token,
+      k: 4,
+      signal: req.signal,
+    });
+    if (docs.length || (Array.isArray(body.knowledgeIds) && body.knowledgeIds.length)) {
       log.log(
         'referensi',
         sources.length
@@ -115,6 +123,7 @@ export async function POST(req: NextRequest) {
           },
           quality,
           reference: ref ? { id: ref.id, title: ref.title } : undefined,
+          sources: sources.map((s) => ({ id: s.id, title: s.title, locator: s.locator, excerpt: s.text.slice(0, 400) })),
         },
       };
     }

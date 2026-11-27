@@ -3,50 +3,17 @@ import { randomUUID } from 'crypto';
 import { requireUser } from '@/lib/auth/session';
 import { protectSopText, SopPrivacyError } from '@/lib/server/sopPrivacy';
 import { indexProtectedSop } from '@/lib/server/sopKnowledge';
-import { extractSopPdf, SopPdfError } from '@/lib/server/sopPdf';
+import { extractSopPdf, extractSopImage, SopPdfError } from '@/lib/server/sopPdf';
 import mammoth from 'mammoth';
 
-const ALLOWED_EXT = new Set(['.txt', '.md', '.sop', '.pdf', '.docx']);
+const ALLOWED_EXT = new Set(['.txt', '.md', '.sop', '.pdf', '.docx', '.png', '.jpg', '.jpeg', '.webp']);
+const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 const MAX_REQUEST_BYTES = MAX_BYTES + 64 * 1024;
 
 function extensionOf(name: string): string {
   const i = name.lastIndexOf('.');
   return i >= 0 ? name.slice(i).toLowerCase() : '';
-}
-
-/** Text of a PDF reconstructed by (x, y) coordinates so tables and wrapped lines stay intact. */
-async function extractPdfText(buffer: Buffer): Promise<{ text: string; pages: number }> {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const { reconstructPdfDocumentText } = await import('@/lib/server/pdfLayout');
-  const doc = await pdfjs.getDocument({
-    data: new Uint8Array(buffer),
-    verbosity: pdfjs.VerbosityLevel?.ERRORS ?? 0,
-  }).promise;
-  try {
-    const pagesRuns: Array<Array<{ str: string; x: number; y: number; width: number; fontSize: number }>> = [];
-    for (let i = 1; i <= doc.numPages; i++) {
-      const page = await doc.getPage(i);
-      try {
-        const viewport = page.getViewport({ scale: 1 });
-        const tc = await page.getTextContent();
-        const runs: Array<{ str: string; x: number; y: number; width: number; fontSize: number }> = [];
-        for (const item of tc.items) {
-          if (!('str' in item) || !item.str) continue;
-          const tm = item.transform;
-          const [x, y] = viewport.convertToViewportPoint(tm[4], tm[5]);
-          const fontSize = Math.max(Math.hypot(tm[2], tm[3]), Math.hypot(tm[0], tm[1]), item.height || 0, 10);
-          runs.push({ str: item.str, x, y, width: Math.max(item.width || 0, 0), fontSize });
-        }
-        pagesRuns.push(runs);
-      } finally {
-        page.cleanup();
-      }
-    }
-    return { text: reconstructPdfDocumentText(pagesRuns), pages: doc.numPages };
-  } finally {
-    await doc.destroy().catch(() => undefined);
-  }
 }
 
 export const dynamic = 'force-dynamic';
@@ -85,7 +52,7 @@ export async function POST(req: NextRequest) {
     const ext = extensionOf(file.name);
     if (!ALLOWED_EXT.has(ext)) {
       return NextResponse.json(
-        { error: 'Format tidak didukung. Harap unggah berkas .pdf, .docx, .txt, .md, atau .sop.' },
+        { error: 'Format tidak didukung. Harap unggah berkas .pdf, .docx, .txt, .md, .sop, .png, .jpg, atau .webp.' },
         { status: 400 }
       );
     }
@@ -120,6 +87,15 @@ export async function POST(req: NextRequest) {
             ? 'Berkas PDF rusak atau bukan PDF yang valid.'
             : 'Gagal membaca isi berkas PDF.';
         return NextResponse.json({ error: friendly }, { status: 400 });
+      }
+    } else if (IMAGE_EXT.has(ext)) {
+      try {
+        content = await extractSopImage(buffer, req.signal);
+      } catch (imgErr: unknown) {
+        if (imgErr instanceof SopPdfError) {
+          return NextResponse.json({ error: imgErr.message }, { status: imgErr.status });
+        }
+        return NextResponse.json({ error: 'Gagal membaca teks dari gambar. Pastikan kualitas gambar cukup jelas.' }, { status: 400 });
       }
     } else if (ext === '.docx') {
       try {

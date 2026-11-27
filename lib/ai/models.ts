@@ -19,19 +19,28 @@ export function modelLabel(id: string): string {
   return name;
 }
 
-/** Ollama ids carry a tag ("qwen2.5:3b"); cloud ids do not ("models/gemini-3.5-flash", "gpt-4o"). */
+/**
+ * Ollama ids carry a tag ("qwen2.5:3b") with no path separator; cloud ids use "models/..." or plain
+ * "gpt-4o". The !id.includes('/') guard prevents namespaced ids like "hf.co/model:latest" from being
+ * misclassified as local Ollama models.
+ */
 export function isLocalModelId(id: string): boolean {
-  return /:/.test(id) && !id.startsWith('models/') && !/^https?:/.test(id);
+  return /:/.test(id) && !id.startsWith('models/') && !/^https?:/.test(id) && !id.includes('/');
 }
 
 /**
  * Models to try, in order. The user's pick goes first when the admin allows it: one of the admin's
  * models, or (when the admin allows local models) any model on the on-premise server.
+ * When a local model is chosen, cloud fallbacks are filtered out to avoid inadvertent data leakage.
  */
 export function modelsToTry(allowed: string[], preferred: unknown, allowLocalModels: boolean): string[] {
-  const list = orderModels(allowed, preferred);
-  if (typeof preferred === 'string' && allowLocalModels && isLocalModelId(preferred) && !list.includes(preferred)) return [preferred, ...list];
-  return list;
+  if (typeof preferred === 'string' && allowLocalModels && isLocalModelId(preferred)) {
+    // Keep only local models; prepend the user's pick if the admin list lacks it.
+    const localAllowed = allowed.filter(isLocalModelId);
+    const list = localAllowed.includes(preferred) ? orderModels(localAllowed, preferred) : [preferred, ...localAllowed];
+    return list.length ? list : [preferred];
+  }
+  return orderModels(allowed, preferred);
 }
 
 /** Put the user's chosen model first when the admin allows it; otherwise keep the admin's order. */

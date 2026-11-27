@@ -5,6 +5,7 @@ import { AUTOFILL_SCHEMA, buildAutofillPrompt, parseAutofill } from '@/lib/sop/a
 import type { SopRow, SopTemplate } from '@/lib/sop/document';
 import { loadReferenceDocs } from '@/lib/server/references';
 import { relevantLegalBasis } from '@/lib/references/legal';
+import { protectSopText } from '@/lib/server/sopPrivacy';
 
 export const maxDuration = 300;
 
@@ -14,10 +15,11 @@ export async function POST(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
 
   try {
-    const { narrative, rows, template, referenceIds } = await req.json();
-    if (typeof narrative !== 'string' || !narrative.trim()) {
+    const { narrative: narrativeRaw, rows, template, referenceIds, model } = await req.json();
+    if (typeof narrativeRaw !== 'string' || !narrativeRaw.trim()) {
       return NextResponse.json({ error: 'Naskah SOP kosong; isi panel Docs terlebih dahulu.' }, { status: 400 });
     }
+    const narrative = await protectSopText(narrativeRaw, req.signal);
     if (!Array.isArray(rows) || rows.length === 0 || rows.length > 200) {
       return NextResponse.json({ error: 'Daftar langkah tidak valid.' }, { status: 400 });
     }
@@ -34,7 +36,7 @@ export async function POST(req: NextRequest) {
     }));
     const tpl: SopTemplate = template === 'global' ? 'global' : 'permenpan';
 
-    const llm = await createFlowlessLlm({ schema: AUTOFILL_SCHEMA as unknown as Record<string, unknown>, schemaName: 'sop_document' });
+    const llm = await createFlowlessLlm({ schema: AUTOFILL_SCHEMA as unknown as Record<string, unknown>, schemaName: 'sop_document', signal: req.signal, preferredModel: model });
     if (!llm) return NextResponse.json({ error: 'Model AI belum dikonfigurasi oleh admin.' }, { status: 503 });
 
     // Legal basis from the reference documents chosen in the chat (only those relevant to this SOP).

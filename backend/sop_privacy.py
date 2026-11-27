@@ -9,9 +9,21 @@ from pathlib import Path
 
 MAX_CHARACTERS = 100_000
 ALIASES = {'ORG': 'Perusahaan', 'PER': 'Orang'}
+# Generic SOP role/unit names that must NOT be redacted even when preceded by a preposition.
+# ponytail: extend list when new false-positives surface in SOP samples.
 GENERIC_ROLES = {
+    # original entries
     'tim pengadaan', 'tim keuangan', 'bagian pengadaan', 'bagian keuangan',
     'manajer hr', 'tim hr', 'direktur', 'kepala bagian', 'staf administrasi',
+    # added: common Indonesian government / corporate SOP roles
+    'kepala', 'staf', 'petugas', 'manajer', 'kabid', 'kasi', 'kasie', 'kabag',
+    'kepala dinas', 'kepala seksi', 'kepala bagian', 'kepala bidang',
+    'kepala unit', 'kepala divisi', 'kepala departemen', 'kepala biro',
+    'staf finance', 'staf it', 'staf hrd', 'staf hr',
+    'petugas loket', 'petugas administrasi', 'petugas verifikasi',
+    'pemohon', 'pengaju', 'pengguna', 'pelaksana',
+    'tim teknis', 'tim audit', 'tim review', 'tim verifikasi',
+    'divisi keuangan', 'divisi it', 'divisi hrd', 'divisi pengadaan',
 }
 ALIAS_PATTERN = re.compile(r'\b(?:perusahaan|klien|vendor|orang) (?:[a-z]|\d+)\b', re.IGNORECASE)
 NAME_WORD = r'[A-ZÀ-ÖØ-Þ][\w&-]*'
@@ -39,7 +51,12 @@ def redact_sop(text: str, entities: list[tuple[str, str]]) -> str:
     companies = {
         _key(match.group(match.lastgroup)): 'ORG'
         for match in COMPANY_PATTERN.finditer(text)
-        if match.lastgroup
+        # Skip context-preposition matches that are actually generic SOP roles.
+        # Legal matches (PT/CV + name) are always treated as company names.
+        if match.lastgroup and not (
+            match.lastgroup == 'context'
+            and _key(match.group('context')) in GENERIC_ROLES
+        )
     }
     for mention, label in entities:
         name = _key(mention)

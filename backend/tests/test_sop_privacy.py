@@ -34,3 +34,33 @@ class SopPrivacyTest(unittest.TestCase):
             redact_sop(text, [('CV Mawar', 'PRD'), ('Astra International', 'LOC'), ('Tim Pengadaan', 'ORG')]),
             'Tim Pengadaan menghubungi Perusahaan 1 dan meneruskan berkas ke Perusahaan 2.',
         )
+
+    def test_preserves_sop_role_names_after_preposition(self):
+        """Kepala Dinas, Staf Finance etc. must NOT be redacted as company names."""
+        text = (
+            'Berkas diserahkan oleh Kepala Dinas kepada Staf Finance. '
+            'Petugas Loket menerima dokumen dari Kepala Seksi.'
+        )
+        result = redact_sop(text, [])
+        self.assertIn('Kepala Dinas', result)
+        self.assertIn('Staf Finance', result)
+        self.assertIn('Petugas Loket', result)
+        self.assertIn('Kepala Seksi', result)
+
+    def test_preserves_regulation_titles(self):
+        """Regulation titles starting with PermenPAN-RB, PP, UU, Perpres should not be redacted."""
+        text = (
+            'Prosedur ini mengacu pada PermenPAN-RB Nomor 35 Tahun 2012. '
+            'Lihat juga Undang-Undang Nomor 25 Tahun 2009.'
+        )
+        result = redact_sop(text, [])
+        self.assertIn('PermenPAN-RB', result)
+        self.assertIn('Undang-Undang', result)
+
+    def test_still_redacts_company_names_with_legal_prefix(self):
+        """PT/CV + Title-Case names are still redacted even when preceded by a preposition."""
+        text = 'Kontrak ditandatangani oleh PT Maju Jaya dan CV Sejahtera Abadi.'
+        result = redact_sop(text, [])
+        self.assertNotIn('PT Maju Jaya', result)
+        self.assertNotIn('CV Sejahtera Abadi', result)
+        self.assertIn('Perusahaan', result)
