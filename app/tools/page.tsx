@@ -433,6 +433,7 @@ export default function WorkspacePage() {
         stoppedByUser();
         return;
       }
+      runningActionRef.current = null;
       console.error('Extraction error:', err);
       addLog('galat', `pembuatan diagram gagal: ${err.message || 'format tidak valid'}`, 'error');
       pushAssistantError(`Gagal mengekstrak proses: ${err.message || 'Format tidak valid'}`);

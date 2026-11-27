@@ -98,6 +98,10 @@ ATURAN PENAMAAN (bpmn.id)
 - exclusiveGateway: pertanyaan singkat diakhiri "?", contoh "Berkas lengkap?", "Nominal di atas 5 juta?".
 - actor: nama jabatan atau unit (Pemohon, Petugas Loket, Kepala Seksi, Kepala Dinas, Sistem), BUKAN nama orang dan BUKAN "Semua Departemen".
 
+ATURAN BACA SOP
+- Abaikan bagian non-prosedur seperti Tujuan, Ruang Lingkup, Dasar Hukum, atau Definisi saat membuat task/event.
+- Bila SOP memuat tabel Markdown (| Tahap | Aktivitas | Aktor | Output | SLA |), petakan setiap baris data secara berurutan: aktivitas menjadi task/gateway, kolom pelaksana menjadi actor, output menjadi description, dan kolom waktu/SLA menjadi slaDuration (atau boundaryTimerEvent bila ada aturan eskalasi batas waktu).
+
 SOP
 """
 ${narrative}

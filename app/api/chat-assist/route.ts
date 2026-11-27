@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         engine: 'Tanpa AI',
         reply:
-          'Model AI belum dikonfigurasi oleh admin, jadi saya belum bisa bercakap-cakap. Tempel atau unggah naskah SOP, lalu saya bisa membuat diagramnya dengan parser lokal.',
+          'Model AI belum dikonfigurasi oleh admin, jadi fitur asisten dan pembuatan diagram belum dapat digunakan. Hubungi admin untuk mengatur model di Admin > Koneksi AI.',
         action: null,
       });
     }

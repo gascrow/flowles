@@ -40,3 +40,21 @@ export function orderModels(allowed: string[], preferred: unknown): string[] {
   if (typeof preferred !== 'string' || !list.includes(preferred)) return list;
   return [preferred, ...list.filter((m) => m !== preferred)];
 }
+
+/**
+ * Pick the per-attempt timeout for a model: local on-premise models and the last non-exhausted
+ * model get the full `llmTimeoutMs`, while earlier cloud models fail fast at `fallbackAfterMs`.
+ */
+export function resolveModelTimeoutMs(
+  model: string,
+  models: string[],
+  exhaustedUntil: ReadonlyMap<string, number>,
+  llmTimeoutMs: number,
+  fallbackAfterMs: number,
+  now = Date.now()
+): number {
+  if (isLocalModelId(model)) return llmTimeoutMs;
+  const active = models.filter((m) => (exhaustedUntil.get(m) || 0) <= now);
+  const last = active[active.length - 1] ?? models[models.length - 1];
+  return model === last ? llmTimeoutMs : Math.min(llmTimeoutMs, fallbackAfterMs);
+}

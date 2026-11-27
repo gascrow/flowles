@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isLocalModelId, modelsToTry } from '../lib/ai/models';
+import { isLocalModelId, modelsToTry, resolveModelTimeoutMs } from '../lib/ai/models';
+import { buildCompletionPayload } from '../lib/server/llm';
 import { summarizeUsage, usageFrom, type UsageRecord } from '../lib/server/aiUsage';
 import { validModelName } from '../lib/ai/ollamaModels';
 import { tokenExpiry } from '../lib/server/flowlessConfig';
@@ -62,4 +63,25 @@ test('service token expiry is read from the JWT payload', () => {
   const payload = Buffer.from(JSON.stringify({ id: 'x', exp: 1827195965 })).toString('base64url');
   assert.equal(tokenExpiry(`h.${payload}.s`), 1827195965);
   assert.equal(tokenExpiry('not-a-jwt'), 0);
+});
+
+test('local models and the last active model get full timeout instead of early 60s fallback cutoff', () => {
+  const now = 1_000_000;
+  const models = ['qwen3.5:27b', 'models/gemini-3.1-pro-preview'];
+  const exhausted = new Map<string, number>([['models/gemini-3.1-pro-preview', now + 60_000]]);
+  // Local model placed first by user choice still gets full 300s timeout
+  assert.equal(resolveModelTimeoutMs('qwen3.5:27b', models, new Map(), 300_000, 60_000, now), 300_000);
+  // Earlier cloud model fails fast when a non-exhausted backup exists
+  const cloudFirst = ['models/gemini-3.1-pro-preview', 'models/gemini-2.5-flash'];
+  assert.equal(resolveModelTimeoutMs('models/gemini-3.1-pro-preview', cloudFirst, new Map(), 300_000, 60_000, now), 60_000);
+  // Cloud model whose backup is exhausted gets full timeout
+  const cloudWithExhaustedBackup = ['models/gemini-2.5-flash', 'models/gemini-3.1-pro-preview'];
+  assert.equal(resolveModelTimeoutMs('models/gemini-2.5-flash', cloudWithExhaustedBackup, exhausted, 300_000, 60_000, now), 300_000);
+});
+
+test('local Ollama models receive think=false and num_ctx options while cloud models do not', () => {
+  const localBody = buildCompletionPayload('qwen3.5:9b', [{ role: 'user', content: 'hi' }], 'process', { type: 'object' });
+  assert.deepEqual((localBody as any).options, { think: false, num_ctx: 16384 });
+  const cloudBody = buildCompletionPayload('models/gemini-3.1-pro-preview', [{ role: 'user', content: 'hi' }], 'process', { type: 'object' });
+  assert.equal((cloudBody as any).options, undefined);
 });
