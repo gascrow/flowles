@@ -1,39 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { requireUser } from '@/lib/auth/session';
+import { protectSopText, SopPrivacyError } from '@/lib/server/sopPrivacy';
+import { indexProtectedSop } from '@/lib/server/sopKnowledge';
+import { extractSopPdf, SopPdfError } from '@/lib/server/sopPdf';
 import mammoth from 'mammoth';
 
 const ALLOWED_EXT = new Set(['.txt', '.md', '.sop', '.pdf', '.docx']);
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_REQUEST_BYTES = MAX_BYTES + 64 * 1024;
 
 function extensionOf(name: string): string {
   const i = name.lastIndexOf('.');
   return i >= 0 ? name.slice(i).toLowerCase() : '';
 }
 
-/** Text of a PDF with pdf-parse v2 (pdfjs-dist). Page footers like "-- 1 of 3 --" are removed. */
-async function extractPdfText(buffer: Buffer): Promise<{ text: string; pages: number }> {
-  const { PDFParse } = await import('pdf-parse');
-  const parser = new PDFParse({ data: buffer });
-  try {
-    const res = await parser.getText();
-    const text = (res.text || '').replace(/^\s*--\s*\d+\s+of\s+\d+\s*--\s*$/gim, '').replace(/\n{3,}/g, '\n\n');
-    return { text, pages: res.total || res.pages?.length || 0 };
-  } finally {
-    await parser.destroy().catch(() => undefined);
-  }
-}
-
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   const auth = await requireUser(req);
   if (auth instanceof NextResponse) return auth;
 
   try {
-    const form = await req.formData();
+    const tooLarge = () => new SopPrivacyError(413, 'Ukuran file maksimal 10 MB.');
+    if (Number(req.headers.get('content-length')) > MAX_REQUEST_BYTES) throw tooLarge();
+    let bytes = 0;
+    const body = req.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        bytes += chunk.byteLength;
+        if (bytes > MAX_REQUEST_BYTES) throw tooLarge();
+        controller.enqueue(chunk);
+      },
+    }));
+    const form = await new Response(body, { headers: req.headers }).formData().catch((error: unknown) => {
+      if (error instanceof SopPrivacyError) throw error;
+      throw new SopPrivacyError(400, 'Unggahan dokumen tidak valid.');
+    });
     const file = form.get('file');
+    const knowledgeId = form.get('knowledgeId');
+    if (knowledgeId !== null && (typeof knowledgeId !== 'string' || !/^[\w-]{8,100}$/.test(knowledgeId))) {
+      return NextResponse.json({ error: 'Knowledge ID tidak valid.' }, { status: 400 });
+    }
 
     if (!(file instanceof File)) {
       return NextResponse.json({ error: 'File wajib diunggah.' }, { status: 400 });
@@ -56,39 +65,35 @@ export async function POST(req: NextRequest) {
 
     let content = '';
     let pages: number | undefined;
+    let ocrPages: number[] | undefined;
     const arrayBuf = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuf);
 
     if (ext === '.pdf') {
       try {
-        const pdf = await extractPdfText(buffer);
+        const pdf = await extractSopPdf(buffer, req.signal);
         content = pdf.text;
         pages = pdf.pages || undefined;
-      } catch (pdfErr: any) {
-        const msg = String(pdfErr?.message || '');
+        ocrPages = pdf.ocrPages;
+      } catch (pdfErr: unknown) {
+        if (pdfErr instanceof SopPdfError) {
+          return NextResponse.json({ error: pdfErr.message }, { status: pdfErr.status });
+        }
+        const msg = pdfErr instanceof Error ? pdfErr.message : '';
         const friendly = /password/i.test(msg)
           ? 'Berkas PDF dilindungi kata sandi. Buka proteksinya terlebih dahulu.'
           : /invalid|corrupt|structure/i.test(msg)
             ? 'Berkas PDF rusak atau bukan PDF yang valid.'
-            : `Gagal membaca isi berkas PDF: ${msg || 'format tidak didukung'}`;
+            : 'Gagal membaca isi berkas PDF.';
         return NextResponse.json({ error: friendly }, { status: 400 });
-      }
-      if (!content.trim()) {
-        return NextResponse.json(
-          {
-            error:
-              'PDF tidak berisi teks yang bisa dibaca (kemungkinan hasil scan/gambar). Gunakan PDF yang teksnya bisa diseleksi, atau salin teks SOP ke panel chat.',
-          },
-          { status: 400 }
-        );
       }
     } else if (ext === '.docx') {
       try {
         const res = await mammoth.extractRawText({ buffer });
         content = res.value || '';
-      } catch (docxErr: any) {
+      } catch {
         return NextResponse.json(
-          { error: `Gagal membaca isi berkas DOCX: ${docxErr.message || 'Format tidak didukung'}` },
+          { error: 'Gagal membaca isi berkas DOCX.' },
           { status: 400 }
         );
       }
@@ -101,15 +106,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Dokumen tidak memuat teks narasi yang terbaca.' }, { status: 400 });
     }
 
+    const id = randomUUID();
+    const filename = 'SOP-' + id.slice(0, 8);
+    const protectedText = await protectSopText(content, req.signal);
+    if (knowledgeId) await indexProtectedSop(knowledgeId, protectedText, filename + '.txt', auth.token);
     return NextResponse.json({
-      id: randomUUID(),
-      filename: file.name,
+      id,
+      filename: filename + ext,
       size: file.size,
       ...(pages ? { pages } : {}),
-      content,
-    });
+      ...(ocrPages?.length ? { ocrPages } : {}),
+      ...(knowledgeId ? { indexed: true } : {}),
+      content: protectedText,
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal mengunggah file';
-    return NextResponse.json({ error: message }, { status: 500 });
+    if (err instanceof SopPrivacyError) return NextResponse.json({ error: err.message }, { status: err.status });
+    return NextResponse.json({ error: 'Gagal mengunggah berkas SOP.' }, { status: 500 });
   }
 }
