@@ -1,0 +1,64 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      args:
+        USE_SLIM: ${USE_SLIM_DOCKER:-false}
+        USE_CUDA: ${USE_CUDA_DOCKER:-false}
+    image: flowles-backend:latest
+    container_name: flowles-backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: "8080"
+      DATA_DIR: /app/backend/data
+      CORS_ALLOW_ORIGIN: ${CORS_ALLOW_ORIGIN:-http://localhost:3000;http://127.0.0.1:3000;http://frontend:3000}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+    volumes:
+      - backend_data:/app/backend/data
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    healthcheck:
+      test: ["CMD-SHELL", "curl --silent --fail http://127.0.0.1:8080/health | jq -ne 'input.status == true'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    image: flowles-frontend:latest
+    container_name: flowles-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      FLOWLESS_BASE_URL: http://backend:8080
+      FLOWLESS_SOP_NER_MODEL: /app/sop-ner
+    volumes:
+      - frontend_data:/app/.data
+      - ${SOP_NER_MODEL_DIR:-./.data/sop-ner}:/app/sop-ner:ro
+    restart: unless-stopped
+
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:${OLLAMA_DOCKER_TAG:-latest}
+    container_name: flowles-ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  backend_data: {}
+  frontend_data: {}
+  ollama_data: {}
