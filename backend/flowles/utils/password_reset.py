@@ -1,10 +1,9 @@
-"""Self-service password reset: stateless one-time tokens and SMTP delivery.
+"""Self-service password reset: stateless one-time codes and SMTP delivery.
 
-Reset tokens are JWTs signed with the session secret. They carry ``typ =
-'password_reset'`` so ``is_valid_token`` rejects them as bearer credentials, and
-a fingerprint of the account's current password hash + session stamp. Changing
-the password rotates both, so a token can be redeemed exactly once and is
-voided by any other credential change.
+A reset code is a 6-digit HMAC of the user id, a fingerprint of the account's
+current password hash + session stamp, and a time bucket. Changing the password
+rotates the fingerprint, so a code can be redeemed exactly once and is voided
+by any other credential change. Nothing is stored server-side.
 """
 
 from __future__ import annotations
@@ -17,19 +16,14 @@ import logging
 import os
 import smtplib
 import ssl
-from datetime import timedelta
+import time
 from email.message import EmailMessage
-from urllib.parse import urlencode
 
 import flowles.env  # noqa: F401  (ensures the repository .env is loaded first)
-from flowles.utils.auth import create_token, decode_token
 
 log = logging.getLogger(__name__)
 
-TOKEN_TYPE = 'password_reset'
-
-PASSWORD_RESET_URL = os.getenv('PASSWORD_RESET_URL', 'http://localhost:3000/reset-password')
-PASSWORD_RESET_TOKEN_EXPIRES_MINUTES = int(os.getenv('PASSWORD_RESET_TOKEN_EXPIRES_MINUTES', '30'))
+CODE_BUCKET_SECONDS = int(os.getenv('PASSWORD_RESET_CODE_BUCKET_MINUTES', '10')) * 60
 
 SMTP_HOST = os.getenv('SMTP_HOST', '')
 SMTP_PORT = int(os.getenv('SMTP_PORT', '587'))
@@ -49,28 +43,40 @@ def _fingerprint(password_hash: str, session_stamp: str | None) -> str:
     return hashlib.sha256(material).hexdigest()
 
 
-def create_reset_token(user_id: str, password_hash: str, session_stamp: str | None) -> str:
-    return create_token(
-        {'id': user_id, 'typ': TOKEN_TYPE, 'fp': _fingerprint(password_hash, session_stamp)},
-        expires_delta=timedelta(minutes=PASSWORD_RESET_TOKEN_EXPIRES_MINUTES),
-    )
+def _code_for_bucket(secret: str, user_id: str, fp: str, bucket: int) -> str:
+    msg = f'pwreset-code:{user_id}:{fp}:{bucket}'.encode('utf-8')
+    digest = hmac.new(secret.encode('utf-8'), msg, hashlib.sha256).digest()
+    return f'{int.from_bytes(digest[:8], "big") % 1_000_000:06d}'
 
 
-def read_reset_token(token: str) -> dict | None:
-    """Return the decoded claims if the token is a well-formed, unexpired reset token."""
-    data = decode_token(token)
-    if not data or data.get('typ') != TOKEN_TYPE or not data.get('id') or not data.get('fp'):
-        return None
-    return data
+def make_reset_code(
+    secret: str, user_id: str, password_hash: str, session_stamp: str | None, now: float | None = None
+) -> str:
+    bucket = int(time.time() if now is None else now) // CODE_BUCKET_SECONDS
+    return _code_for_bucket(secret, user_id, _fingerprint(password_hash, session_stamp), bucket)
 
 
-def token_matches_auth(claims: dict, password_hash: str, session_stamp: str | None) -> bool:
-    return hmac.compare_digest(claims['fp'], _fingerprint(password_hash, session_stamp))
+def verify_reset_code(
+    secret: str,
+    user_id: str,
+    password_hash: str,
+    session_stamp: str | None,
+    code: str,
+    now: float | None = None,
+) -> bool:
+    """Accept the current and previous bucket, so a code lives 1-2 bucket lengths."""
+    fp = _fingerprint(password_hash, session_stamp)
+    bucket = int(time.time() if now is None else now) // CODE_BUCKET_SECONDS
+    candidate = code.strip().encode('utf-8')
+    # No short-circuit: always compare both buckets.
+    ok = False
+    for b in (bucket, bucket - 1):
+        ok |= hmac.compare_digest(candidate, _code_for_bucket(secret, user_id, fp, b).encode('utf-8'))
+    return ok
 
 
-def build_reset_link(token: str) -> str:
-    separator = '&' if '?' in PASSWORD_RESET_URL else '?'
-    return f'{PASSWORD_RESET_URL}{separator}{urlencode({"token": token})}'
+def reset_code_ttl_minutes() -> int:
+    return CODE_BUCKET_SECONDS // 60
 
 
 def _send_smtp(message: EmailMessage) -> None:
@@ -89,43 +95,37 @@ def _send_smtp(message: EmailMessage) -> None:
         server.send_message(message)
 
 
-async def send_reset_email(email: str, name: str, link: str) -> None:
-    """Deliver the reset link. Without SMTP configured, the link is written to the server log."""
+async def send_reset_email(email: str, name: str, code: str) -> None:
+    """Deliver the reset code. Without SMTP configured, the code is written to the server log."""
     if not is_smtp_configured():
         log.warning(
-            'SMTP is not configured (SMTP_HOST/SMTP_FROM). Password reset link for %s: %s',
+            'SMTP is not configured (SMTP_HOST/SMTP_FROM). Password reset code for %s: %s',
             email,
-            link,
+            code,
         )
         return
 
-    minutes = PASSWORD_RESET_TOKEN_EXPIRES_MINUTES
+    minutes = reset_code_ttl_minutes()
     safe_name = html.escape(name or email)
-    safe_link = html.escape(link, quote=True)
     message = EmailMessage()
-    message['Subject'] = 'Reset password akun Flowles'
+    message['Subject'] = 'Kode reset password akun Flowles'
     message['From'] = SMTP_FROM
     message['To'] = email
     message.set_content(
         f'Halo {name},\n\n'
         'Kami menerima permintaan untuk mereset password akun Flowles Anda.\n'
-        f'Buka tautan berikut untuk membuat password baru (berlaku {minutes} menit):\n\n'
-        f'{link}\n\n'
+        f'Kode reset password Anda: {code}\n'
+        f'Kode berlaku sekitar {minutes} menit. Jangan bagikan kode ini kepada siapa pun.\n\n'
         'Jika Anda tidak meminta reset password, abaikan email ini. Password Anda tidak akan berubah.\n'
     )
     message.add_alternative(
         f"""\
 <div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:auto;color:#111">
-  <h2 style="margin-bottom:8px">Reset password</h2>
+  <h2 style="margin-bottom:8px">Kode reset password</h2>
   <p>Halo {safe_name},</p>
-  <p>Kami menerima permintaan untuk mereset password akun Flowles Anda.
-     Tautan ini berlaku selama {minutes} menit.</p>
-  <p style="margin:28px 0">
-    <a href="{safe_link}" style="background:#000;color:#fff;padding:14px 28px;border-radius:30px;text-decoration:none">
-      Buat password baru
-    </a>
-  </p>
-  <p style="color:#717171;font-size:13px">Jika Anda tidak meminta reset password, abaikan email ini.</p>
+  <p>Gunakan kode berikut untuk membuat password baru. Kode berlaku sekitar {minutes} menit.</p>
+  <p style="margin:28px 0;font-size:32px;letter-spacing:8px;font-weight:bold">{html.escape(code)}</p>
+  <p style="color:#717171;font-size:13px">Jangan bagikan kode ini kepada siapa pun. Jika Anda tidak meminta reset password, abaikan email ini.</p>
 </div>
 """,
         subtype='html',

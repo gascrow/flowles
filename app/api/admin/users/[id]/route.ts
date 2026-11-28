@@ -2,14 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth/session';
 import { backendFetch, backendError } from '@/lib/server/backendProxy';
 
-type Ctx = { params: { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 
 export async function POST(req: NextRequest, { params }: Ctx) {
   const auth = await requireUser(req, { admin: true });
   if (auth instanceof NextResponse) return auth;
 
+  const { id } = await params;
   const body = await req.json().catch(() => ({}));
-  const r = await backendFetch(`/api/v1/users/${encodeURIComponent(params.id)}/update`, {
+  const r = await backendFetch(`/api/v1/users/${encodeURIComponent(id)}/update`, {
     method: 'POST',
     token: auth.token,
     body,
@@ -23,7 +24,8 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
   const auth = await requireUser(req, { admin: true });
   if (auth instanceof NextResponse) return auth;
 
-  const r = await backendFetch(`/api/v1/users/${encodeURIComponent(params.id)}`, {
+  const { id } = await params;
+  const r = await backendFetch(`/api/v1/users/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     token: auth.token,
     timeoutMs: 10000,

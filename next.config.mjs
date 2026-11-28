@@ -1,15 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false, // helps with bpmn-js canvas initialization
-  experimental: {
-    // pdf-parse v2 uses pdfjs-dist, which breaks when webpack bundles it into the server build
-    // ("Object.defineProperty called on non-object"). Load them as plain Node packages instead.
-    serverComponentsExternalPackages: ['pdf-parse', 'pdfjs-dist'],
-  },
-  webpack: (config) => {
-    config.resolve.fallback = { fs: false, path: false };
-    return config;
-  },
+  // pdf-parse v2 uses pdfjs-dist, which breaks when bundled into the server build
+  // ("Object.defineProperty called on non-object"). Load them as plain Node packages instead.
+  serverExternalPackages: ['pdf-parse', 'pdfjs-dist'],
   async redirects() {
     return [
       {
