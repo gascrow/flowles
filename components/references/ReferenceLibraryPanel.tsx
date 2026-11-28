@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Library, Upload, Loader2, Trash2, FileText, Search, Check } from 'lucide-react';
+import { Library, Upload, Loader2, Trash2, FileText, Search, Check, GitCompare } from 'lucide-react';
+import { RegulationImpactModal } from '@/components/references/RegulationImpactModal';
 import { ReferenceRow, createReference, deleteReference, listReferences } from '@/lib/api/references';
 import { useSelectedReferences, MAX_SELECTED_REFERENCES } from '@/lib/references/selection';
 import { formatSize } from '@/lib/chat/attachments';
@@ -24,6 +25,7 @@ export const ReferenceLibraryPanel: React.FC = () => {
   const [knowledgeId, setKnowledgeId] = useState('');
   const [uploading, setUploading] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [compareBase, setCompareBase] = useState<ReferenceRow | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const { selected, toggle } = useSelectedReferences();
   const { isDemo } = useWorkspace();
@@ -204,6 +206,14 @@ export const ReferenceLibraryPanel: React.FC = () => {
                 >
                   {on && <Check size={12} />} {on ? 'Dipakai di chat' : 'Pakai di chat'}
                 </button>
+                <button
+                  onClick={() => setCompareBase(r)}
+                  title="Bandingkan dengan versi baru peraturan ini dan lihat SOP yang terdampak"
+                  aria-label={`Bandingkan versi ${r.title}`}
+                  className="h-8 px-2.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-[11px] font-semibold inline-flex items-center gap-1 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                >
+                  <GitCompare size={12} /> <span className="hidden sm:inline">Versi baru</span>
+                </button>
                 <button onClick={() => remove(r)} title="Hapus dokumen" aria-label={`Hapus ${r.title}`} className="p-2 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">
                   <Trash2 size={14} />
                 </button>
@@ -212,6 +222,7 @@ export const ReferenceLibraryPanel: React.FC = () => {
           })}
         </div>
       )}
+      {compareBase && rows && <RegulationImpactModal base={compareBase} rows={rows} onClose={() => setCompareBase(null)} onUploaded={load} />}
     </section>
   );
 };
