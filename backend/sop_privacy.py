@@ -25,6 +25,23 @@ GENERIC_ROLES = {
     'tim teknis', 'tim audit', 'tim review', 'tim verifikasi',
     'divisi keuangan', 'divisi it', 'divisi hrd', 'divisi pengadaan',
 }
+# A mention that starts with a position or unit word is a role in the SOP ("Kepala Bagian Umum",
+# "Sekretaris Daerah", "Subbagian Kepegawaian"), not a person or company name: keep it, the diagram needs it.
+ROLE_HEADS = {
+    'kepala', 'kasubbag', 'kasubag', 'kabag', 'kabid', 'kasi', 'kasie', 'sekretaris', 'sekda', 'wakil', 'ketua',
+    'direktur', 'manajer', 'manager', 'supervisor', 'koordinator', 'staf', 'staff', 'petugas', 'pegawai', 'pejabat',
+    'bendahara', 'pengurus', 'operator', 'admin', 'administrator', 'plt', 'plh', 'bagian', 'subbagian', 'sub',
+    'bidang', 'seksi', 'divisi', 'departemen', 'unit', 'tim', 'biro', 'dinas', 'badan', 'kantor', 'sekretariat',
+    'inspektorat', 'pemohon', 'pengaju', 'pelaksana', 'verifikator', 'auditor', 'atasan', 'pimpinan', 'hrd', 'hr',
+    # document and system words that start SOP titles and steps ("SOP Instalasi …", "Aplikasi Kepegawaian")
+    'sop', 'standar', 'prosedur', 'formulir', 'form', 'surat', 'aplikasi', 'sistem', 'dokumen', 'laporan', 'berkas',
+}
+
+
+def _is_role(name: str) -> bool:
+    return name in GENERIC_ROLES or (name.split(' ', 1)[0] in ROLE_HEADS)
+
+
 ALIAS_PATTERN = re.compile(r'\b(?:perusahaan|klien|vendor|orang) (?:[a-z]|\d+)\b', re.IGNORECASE)
 NAME_WORD = r'[A-ZÀ-ÖØ-Þ][\w&-]*'
 # shortcut: these context patterns cover common company mentions, calibrate them on SOP samples before widening.
@@ -55,17 +72,17 @@ def redact_sop(text: str, entities: list[tuple[str, str]]) -> str:
         # Legal matches (PT/CV + name) are always treated as company names.
         if match.lastgroup and not (
             match.lastgroup == 'context'
-            and _key(match.group('context')) in GENERIC_ROLES
+            and _is_role(_key(match.group('context')))
         )
     }
     for mention, label in entities:
         name = _key(mention)
-        if label not in ALIASES or name in GENERIC_ROLES or ALIAS_PATTERN.fullmatch(name):
+        if label not in ALIASES or _is_role(name) or ALIAS_PATTERN.fullmatch(name):
             continue
         if not name or mention not in text:
             raise ValueError('Invalid entity span')
         names.setdefault(name, label)
-    names.update({name: label for name, label in companies.items() if name not in GENERIC_ROLES and not ALIAS_PATTERN.fullmatch(name)})
+    names.update({name: label for name, label in companies.items() if not _is_role(name) and not ALIAS_PATTERN.fullmatch(name)})
 
     patterns = [rf'(?P<{label}>{pattern})' for label, pattern in IDENTIFIERS.items()]
     if names:

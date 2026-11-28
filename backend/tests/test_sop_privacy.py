@@ -64,3 +64,8 @@ class SopPrivacyTest(unittest.TestCase):
         self.assertNotIn('PT Maju Jaya', result)
         self.assertNotIn('CV Sejahtera Abadi', result)
         self.assertIn('Perusahaan', result)
+
+    def test_keeps_positions_and_units_that_ner_tags_as_organisations(self):
+        text = "Kepala Bagian Umum menyetujui. Subbagian Kepegawaian mencatat. Rina Harsanti mengajukan."
+        result = redact_sop(text, [('Kepala Bagian Umum', 'ORG'), ('Subbagian Kepegawaian', 'ORG'), ('Rina Harsanti', 'PER')])
+        self.assertEqual(result, "Kepala Bagian Umum menyetujui. Subbagian Kepegawaian mencatat. Orang 1 mengajukan.")
