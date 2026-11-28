@@ -101,7 +101,7 @@ function terms(text: string): string[] {
 function termFreq(text: string): Map<string, number> {
   const freq = new Map<string, number>();
   for (const w of terms(text)) {
-    for (const r of roots(w)) freq.set(r, (freq.get(r) ?? 0) + 1);
+    for (const r of Array.from(roots(w))) freq.set(r, (freq.get(r) ?? 0) + 1);
   }
   return freq;
 }

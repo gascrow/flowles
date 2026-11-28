@@ -1,5 +1,6 @@
 import type { FormFieldDefinition, ProcessElement, ProcessFlow, SOPProcessExtraction } from '../types/process';
 import { normalizeProcess } from './normalize';
+import { inferFormFields } from './formFields';
 
 /**
  * Executable enrichment for a BPMS (Camunda 7 dialect: JUEL expressions and `camunda:*` attributes,
@@ -62,6 +63,24 @@ export function makeExecutable(data: SOPProcessExtraction): SOPProcessExtraction
         };
         decider.formFields = [...fields, field];
       }
+    }
+  }
+
+  // Data fields named in the SOP sentence ("form berisi …", "melampirkan …") become the task form, so the
+  // diagram is deployable without filling in forms by hand. Existing fields are kept.
+  for (const el of elements) {
+    if (el.type !== 'userTask') continue;
+    const inferred = inferFormFields(el.sourceText || el.description);
+    if (!inferred.length) continue;
+    const fields = el.formFields || [];
+    const fresh = inferred.filter((f) => !fields.some((x) => x.id === f.id));
+    if (fresh.length) el.formFields = [...fresh, ...fields];
+  }
+  // A task that collects nothing still gets a notes field, so its form in the tasklist records what was
+  // done (an audit trail for each step) instead of being an empty "Complete" button.
+  for (const el of elements) {
+    if (el.type === 'userTask' && !(el.formFields && el.formFields.length)) {
+      el.formFields = [{ id: 'catatan', label: 'Catatan', type: 'string', required: false }];
     }
   }
 

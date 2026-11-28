@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth/session';
 import { ensureEngineReady } from '@/lib/bpmn/engineReady';
 import { cockpitUrl, createEngineClient, tasklistUrl } from '@/lib/engine/camunda';
+import { runAllPaths } from '@/lib/engine/paths';
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 /**
  * The process engine Flowles hands diagrams to (Camunda 7, the base of AlurKerja). Its address is set
@@ -39,6 +40,14 @@ export async function POST(req: NextRequest) {
     }
     const label = (typeof name === 'string' && name.trim() ? name.trim() : 'diagram').slice(0, 80);
     const ready = ensureEngineReady(xml, label);
+    if (mode === 'paths') {
+      try {
+        const report = await runAllPaths(client, label, ready);
+        return NextResponse.json({ engine: `Camunda ${version}`, mode: 'paths', ...report, cockpit: cockpitUrl(ENGINE_URL, report.processDefinitionId) });
+      } catch (err: any) {
+        return NextResponse.json({ error: err?.message || 'Uji semua jalur gagal.' }, { status: 422 });
+      }
+    }
     if (mode === 'start') {
       const started = await client.start(label, ready);
       return NextResponse.json({ engine: `Camunda ${version}`, ...started, tasklist: tasklistUrl(ENGINE_URL), cockpit: cockpitUrl(ENGINE_URL, started.processDefinitionId) });

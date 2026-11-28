@@ -139,6 +139,24 @@ Halaman `/demo` hanya tur tampilan dashboard. Fitur AI di User Tools membutuhkan
 
 ## Fitur
 
+### Lapisan jaminan mutu untuk AlurKerja: terverifikasi, siap deploy, terpantau
+
+AlurKerja sudah punya asisten AI (NORA) yang menyusun draf BPMN dari deskripsi SOP. Flowles tidak bersaing di draf, tetapi menutup apa yang masih dikerjakan manual sesudahnya:
+
+- **Siap deploy tanpa pengaturan manual** (`lib/bpmn/formFields.ts`, `lib/validation/deployReady.ts`):
+  - field form diambil dari kalimat SOP, tanpa AI. Contoh: "form berisi jenis cuti, tanggal mulai, … dan alasan" menjadi field bertipe teks atau tanggal, dan "melampirkan scan KTP" menjadi field berkas;
+  - setiap user task juga punya penanggung jawab dari lane dan field catatan sebagai jejak kerja;
+  - dialog **Uji di engine** menampilkan daftar **Kesiapan deploy** (penanggung jawab, form, kondisi cabang, implementasi service task, batas waktu). Tombol **Lengkapi otomatis dari SOP** mengisi yang bisa diturunkan dari naskah.
+- **Uji semua jalur** (`lib/engine/paths.ts`):
+  - satu instance nyata dijalankan di Camunda untuk setiap kombinasi jawaban keputusan, ditambah satu skenario "batas waktu terlewat" untuk setiap timer (jalur eskalasi dan pengingat);
+  - hasilnya: cabang keputusan yang teruji, akhir proses yang tercapai, dan langkah yang tidak pernah dilewati. Validator notasi hanya memeriksa gambar, sedangkan uji ini memeriksa perilaku proses saat dijalankan.
+- **Pantau SLA** (`lib/engine/monitor.ts`, tombol aktivitas di bilah alat kanvas):
+  - data pelaksanaan diambil dari riwayat engine atau dari log CSV ekspor AlurKerja (kolom kasus, langkah, mulai, selesai);
+  - waktu nyata tiap langkah dibandingkan dengan batas waktu di diagram, yang berasal dari pasal peraturan;
+  - langkah yang terlambat ditandai di kanvas;
+  - usulan perbaikan dihitung tanpa AI (eskalasi, SLA baru, revisi berulang, titik hambat). Setiap usulan bisa dikirim ke chat sebagai usulan perubahan yang perlu dikonfirmasi;
+  - log diproses di browser dan tidak dikirim ke AI. Tombol **Data simulasi** hanya untuk demo dan diberi label jelas.
+
 ### BPMN yang valid dan executable (`lib/bpmn/`)
 
 1. **Normalisasi** (`normalize.ts`):
@@ -302,7 +320,7 @@ backend/              FastAPI
 ## Tes dan benchmark
 
 ```bash
-npm test                                                   # 130 tes unit dan pipeline
+npm test                                                   # 150 tes unit dan pipeline
 npm run benchmark:lint                                     # 12 diagram sampel, generator lama vs baru
 CAMUNDA_URL=http://localhost:8090/engine-rest npm run engine:run -- *.bpmn   # deploy dan jalankan di Camunda 7
 npm run benchmark:report -- models/gemini-3.5-flash        # benchmark LLM, sebelum vs sesudah
