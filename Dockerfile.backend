@@ -1,0 +1,106 @@
+# syntax=docker/dockerfile:1
+# Modeled on .docs/open-webui/Dockerfile, adapted for Flowles (Python 3.12, flowles.main:app).
+ARG USE_SLIM=false
+ARG USE_CUDA=false
+ARG USE_CUDA_VER=cu128
+ARG USE_EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
+ARG USE_RERANKING_MODEL=""
+ARG USE_AUXILIARY_EMBEDDING_MODEL=TaylorAI/bge-micro-v2
+ARG USE_TIKTOKEN_ENCODING_NAME="cl100k_base"
+ARG UID=1001
+ARG GID=1001
+
+FROM python:3.12-slim-bookworm AS base
+
+ARG USE_SLIM
+ARG USE_CUDA
+ARG USE_CUDA_VER
+ARG USE_EMBEDDING_MODEL
+ARG USE_RERANKING_MODEL
+ARG USE_AUXILIARY_EMBEDDING_MODEL
+ARG USE_TIKTOKEN_ENCODING_NAME
+ARG UID
+ARG GID
+
+ENV PYTHONUNBUFFERED=1 \
+    ENV=prod \
+    PORT=8080 \
+    HOST=0.0.0.0 \
+    DOCKER=true \
+    DATA_DIR=/app/backend/data \
+    FLOWLES_SECRET_KEY_FILE=/app/backend/data/.webui_secret_key \
+    USE_SLIM_DOCKER=${USE_SLIM} \
+    USE_CUDA_DOCKER=${USE_CUDA} \
+    USE_CUDA_DOCKER_VER=${USE_CUDA_VER} \
+    RAG_EMBEDDING_MODEL=${USE_EMBEDDING_MODEL} \
+    RAG_RERANKING_MODEL=${USE_RERANKING_MODEL} \
+    AUXILIARY_EMBEDDING_MODEL=${USE_AUXILIARY_EMBEDDING_MODEL} \
+    WHISPER_MODEL="base" \
+    WHISPER_MODEL_DIR="/app/backend/data/cache/whisper/models" \
+    SENTENCE_TRANSFORMERS_HOME="/app/backend/data/cache/embedding/models" \
+    HF_HOME="/app/backend/data/cache/embedding/models" \
+    TIKTOKEN_ENCODING_NAME=${USE_TIKTOKEN_ENCODING_NAME} \
+    TIKTOKEN_CACHE_DIR="/app/backend/data/cache/tiktoken" \
+    SCARF_NO_ANALYTICS=true \
+    DO_NOT_TRACK=true \
+    ANONYMIZED_TELEMETRY=false \
+    UV_LINK_MODE=copy
+
+WORKDIR /app/backend
+
+RUN if [ "$USE_SLIM" = "true" ] && [ "$USE_CUDA" = "true" ]; then \
+      echo "USE_SLIM cannot be combined with USE_CUDA" >&2; exit 1; \
+    fi
+
+RUN addgroup --gid "${GID}" app && \
+    adduser --uid "${UID}" --gid "${GID}" --home /home/app --disabled-password --gecos "" app && \
+    mkdir -p /home/app/.cache/chroma /app/backend/data && \
+    printf '00000000-0000-0000-0000-000000000000' > /home/app/.cache/chroma/telemetry_user_id
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends curl jq ca-certificates && \
+    if [ "$USE_SLIM" != "true" ]; then \
+      apt-get install -y --no-install-recommends \
+        git build-essential pandoc gcc libmariadb-dev ffmpeg libsm6 libxext6; \
+    fi && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --chown=${UID}:${GID} backend/requirements*.txt ./
+
+RUN --mount=from=ghcr.io/astral-sh/uv:0.12.10,source=/uv,target=/bin/uv \
+    set -e; \
+    if [ "$USE_SLIM" = "true" ]; then \
+      uv pip install --system -r requirements-slim.txt --no-cache; \
+    elif [ "$USE_CUDA" = "true" ]; then \
+      uv pip install --system 'torch<=2.9.1' torchvision torchaudio \
+        --index-url "https://download.pytorch.org/whl/${USE_CUDA_DOCKER_VER}" --no-cache; \
+      uv pip install --system -r requirements.txt --no-cache; \
+    else \
+      uv pip install --system 'torch<=2.9.1' torchvision torchaudio \
+        --index-url https://download.pytorch.org/whl/cpu --no-cache; \
+      uv pip install --system -r requirements.txt --no-cache; \
+    fi
+
+RUN if [ "$USE_SLIM" != "true" ]; then \
+      python -c "import os; from sentence_transformers import SentenceTransformer; SentenceTransformer(os.environ['RAG_EMBEDDING_MODEL'], device='cpu')" && \
+      python -c "import os; from sentence_transformers import SentenceTransformer; SentenceTransformer(os.environ['AUXILIARY_EMBEDDING_MODEL'], device='cpu')" && \
+      python -c "import os; from faster_whisper import WhisperModel; WhisperModel(os.environ['WHISPER_MODEL'], device='cpu', compute_type='int8', download_root=os.environ['WHISPER_MODEL_DIR'])" && \
+      python -c "import os, tiktoken; tiktoken.get_encoding(os.environ['TIKTOKEN_ENCODING_NAME'])" && \
+      chmod -R a+rX /app/backend/data/cache; \
+    fi && \
+    chown -R "${UID}:${GID}" /app/backend/data /home/app
+
+COPY --chown=${UID}:${GID} CHANGELOG.md package.json /app/
+COPY --chown=${UID}:${GID} backend/ ./
+
+RUN sed -i 's/\r$//' start.sh && chmod +x start.sh
+
+USER ${UID}:${GID}
+ENV HOME=/home/app
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD curl --silent --fail "http://127.0.0.1:${PORT:-8080}/health" | jq -ne 'input.status == true' || exit 1
+
+CMD ["bash", "start.sh"]
