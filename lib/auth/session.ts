@@ -26,9 +26,9 @@ export function getTokenFromRequest(req: NextRequest): string | null {
   return null;
 }
 
-export function getTokenFromCookies(): string | null {
+export async function getTokenFromCookies(): Promise<string | null> {
   try {
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     return cookieStore.get(AUTH_COOKIE_NAME)?.value || null;
   } catch {
     return null;

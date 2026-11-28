@@ -18,12 +18,12 @@ export const Navbar: React.FC = () => {
 
         {/* Center Navigation Links (matching Figma screenshot) */}
         <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-neutral-600">
-          <a
+          <Link
             href="/"
             className="hover:text-neutral-950 transition-colors"
           >
             Beranda
-          </a>
+          </Link>
           <a
             href="#features"
             className="hover:text-neutral-950 transition-colors"
