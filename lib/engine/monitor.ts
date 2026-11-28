@@ -178,14 +178,12 @@ function percentile(sorted: number[], p: number): number {
   return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
 }
 
-export function analyzeLog(rows: EventRow[], xml: string, now = Date.now()): MonitorReport {
+/** Match a log row to a diagram task: by id, exact name, then by word overlap (60% of the words). */
+export function activityMatcher(xml: string): (row: EventRow) => string | undefined {
   const tasks = flowNodes(xml).filter((n) => /task$/i.test(n.type) || n.type === 'userTask');
-  const deadlines = deadlinesFromXml(xml);
   const byId = new Map(tasks.map((t) => [t.id, t]));
-
-  // Match each log activity to a diagram task: by id, exact name, then by word overlap.
   const match = new Map<string, string | undefined>();
-  const resolve = (row: EventRow): string | undefined => {
+  return (row: EventRow): string | undefined => {
     if (row.activityId && byId.has(row.activityId)) return row.activityId;
     const key = row.activity;
     if (!match.has(key)) {
@@ -199,6 +197,13 @@ export function analyzeLog(rows: EventRow[], xml: string, now = Date.now()): Mon
     }
     return match.get(key);
   };
+}
+
+export function analyzeLog(rows: EventRow[], xml: string, now = Date.now()): MonitorReport {
+  const tasks = flowNodes(xml).filter((n) => /task$/i.test(n.type) || n.type === 'userTask');
+  const deadlines = deadlinesFromXml(xml);
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const resolve = activityMatcher(xml);
 
   type Acc = { name: string; elementId?: string; durations: number[]; cases: Map<string, number>; breaches: number; overdueOpen: number };
   const acc = new Map<string, Acc>();

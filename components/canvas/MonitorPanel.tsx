@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, X, Upload, Server, Download, FlaskConical, AlertTriangle, Lightbulb, Loader2 } from 'lucide-react';
+import { Activity, X, Upload, Server, Download, FlaskConical, AlertTriangle, Lightbulb, Loader2, Shuffle } from 'lucide-react';
+import { simulateWhatIf, type WhatIfKind } from '@/lib/engine/whatif';
 import { analyzeLog, formatDuration, logTemplateCsv, parseEventLogCsv, simulatedLog, type EventRow, type MonitorReport } from '@/lib/engine/monitor';
 import type { InspectMarks } from '@/components/canvas/QualityPanel';
 
@@ -28,8 +29,21 @@ export const MonitorPanel: React.FC<Props> = ({ xml, name, onClose, onMarks, onP
   const [error, setError] = useState('');
   const [focus, setFocus] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [wiStep, setWiStep] = useState('');
+  const [wiKind, setWiKind] = useState<WhatIfKind>('faster');
+  const [wiPct, setWiPct] = useState(40);
 
   const report: MonitorReport | null = useMemo(() => (rows ? analyzeLog(rows, xml) : null), [rows, xml]);
+  const whatIf = useMemo(
+    () => (rows && wiStep ? simulateWhatIf(rows, xml, { kind: wiKind, step: wiStep, percent: wiPct / 100 }) : null),
+    [rows, xml, wiStep, wiKind, wiPct]
+  );
+  const presetWhatIf = (step: string | undefined, kind: WhatIfKind) => {
+    if (!step) return;
+    setWiStep(step);
+    setWiKind(kind);
+    window.setTimeout(() => document.getElementById('flowles-whatif')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
 
   useEffect(() => {
     if (!report) return onMarks(null);
@@ -210,10 +224,92 @@ export const MonitorPanel: React.FC<Props> = ({ xml, name, onClose, onMarks, onP
                         Tunjukkan
                       </button>
                     )}
+                    {r.elementId && r.kind !== 'noSla' && (
+                      <button
+                        onClick={() => presetWhatIf(r.elementId, r.kind === 'breach' ? 'capAtSla' : r.kind === 'rework' ? 'noRework' : 'faster')}
+                        className="text-[10px] px-2 py-1 rounded-md border border-neutral-300 dark:border-neutral-600 text-neutral-800 dark:text-neutral-100"
+                      >
+                        Simulasikan
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
               <p className="text-[10px] text-neutral-400">Usulan dihitung dari data, tanpa AI. Diagram baru berubah setelah Anda konfirmasi di chat.</p>
+            </div>
+
+            <div id="flowles-whatif" className="space-y-2 rounded-xl border border-neutral-200 dark:border-neutral-800 p-3">
+              <p className="font-medium text-neutral-900 dark:text-white flex items-center gap-1.5">
+                <Shuffle size={13} /> Simulasi what-if
+              </p>
+              <p className="text-[11px] text-neutral-500">Perkirakan dampak perubahan sebelum SOP diubah, dari kasus yang benar-benar terjadi.</p>
+              <div className="grid grid-cols-2 gap-1.5">
+                <select value={wiStep} onChange={(e) => setWiStep(e.target.value)} className="col-span-2 h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-2 text-[11px]">
+                  <option value="">Pilih langkah…</option>
+                  {report.steps
+                    .filter((s) => s.elementId)
+                    .map((s) => (
+                      <option key={s.elementId} value={s.elementId}>
+                        {s.name}
+                      </option>
+                    ))}
+                </select>
+                <select value={wiKind} onChange={(e) => setWiKind(e.target.value as WhatIfKind)} className="h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-2 text-[11px]">
+                  <option value="faster">Lebih cepat (delegasi)</option>
+                  <option value="capAtSla">Selalu dalam batas waktu</option>
+                  <option value="noRework">Tanpa revisi berulang</option>
+                  <option value="remove">Digabung / dihapus</option>
+                </select>
+                {wiKind === 'faster' ? (
+                  <label className="flex items-center gap-1.5 text-[11px] text-neutral-600 dark:text-neutral-300">
+                    <input type="range" min={10} max={80} step={10} value={wiPct} onChange={(e) => setWiPct(Number(e.target.value))} className="flex-1" aria-label="Persen lebih cepat" />
+                    <span className="tabular-nums w-8">{wiPct}%</span>
+                  </label>
+                ) : (
+                  <span />
+                )}
+              </div>
+              {whatIf && (
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      ['Rata-rata waktu proses', formatDuration(whatIf.before.avgCycleMs), formatDuration(whatIf.after.avgCycleMs)],
+                      ['90% kasus selesai dalam', formatDuration(whatIf.before.p90CycleMs), formatDuration(whatIf.after.p90CycleMs)],
+                      ['Kasus terlambat', pct(whatIf.before.lateShare), pct(whatIf.after.lateShare)],
+                    ].map(([label, before, after]) => (
+                      <div key={label} className="rounded-lg bg-neutral-50 dark:bg-neutral-800/60 px-2 py-1.5">
+                        <p className="text-[10px] text-neutral-500">{label}</p>
+                        <p className="text-[11px] tabular-nums">
+                          <span className="text-neutral-400 line-through">{before}</span> <span className="font-semibold text-neutral-900 dark:text-white">{after}</span>
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-neutral-500">
+                    Bila {whatIf.description}: rata-rata {formatDuration(whatIf.after.avgCycleMs)} (rentang 90%: {formatDuration(whatIf.afterRange[0])} sampai {formatDuration(whatIf.afterRange[1])}), dari {whatIf.cases}{' '}
+                    kasus yang diputar ulang.
+                  </p>
+                  <button
+                    onClick={() =>
+                      onPropose(
+                        `Ubah SOP berdasarkan simulasi what-if: ${whatIf.description}. Perkiraan rata-rata waktu proses ${formatDuration(whatIf.before.avgCycleMs)} menjadi ${formatDuration(whatIf.after.avgCycleMs)}.`,
+                        `Simulasi dari data pelaksanaan menunjukkan bila ${whatIf.description}, rata-rata waktu proses turun dari ${formatDuration(whatIf.before.avgCycleMs)} menjadi ${formatDuration(whatIf.after.avgCycleMs)} dan kasus terlambat dari ${pct(whatIf.before.lateShare)} menjadi ${pct(whatIf.after.lateShare)}. Ubah diagram agar perubahan itu terjadi (langkah id ${wiStep}): ${
+                          wiKind === 'faster'
+                            ? 'tambahkan delegasi ke pejabat pelaksana harian bila pelaksana berhalangan'
+                            : wiKind === 'capAtSla'
+                              ? 'tambahkan timer batas waktu non-interrupting dengan eskalasi ke atasan pelaksana'
+                              : wiKind === 'noRework'
+                                ? 'tambahkan daftar periksa kelengkapan di form pengajuan agar revisi tidak perlu'
+                                : 'gabungkan langkah itu dengan langkah sebelumnya oleh jabatan yang sama, atau hapus bila tidak diwajibkan peraturan'
+                        }. Jangan ubah langkah lain.`
+                      )
+                    }
+                    className="text-[10px] px-2 py-1 rounded-md bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium"
+                  >
+                    Usulkan perubahan ini
+                  </button>
+                </div>
+              )}
             </div>
           </>
         )}

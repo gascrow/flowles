@@ -32,6 +32,7 @@ import { liveStageLabel } from '@/lib/ai/stageLabel';
 import { diffProcess, diffSummary, isEmptyDiff, type ProcessDiff } from '@/lib/bpmn/diff';
 import { ensureEngineReady } from '@/lib/bpmn/engineReady';
 import { MonitorPanel } from '@/components/canvas/MonitorPanel';
+import { CompliancePanel } from '@/components/canvas/CompliancePanel';
 import { EngineRunDialog, type EngineRunState } from '@/components/canvas/EngineRunDialog';
 import { CompareVersionsModal } from '@/components/canvas/CompareVersionsModal';
 import { analyzeProcess } from '@/lib/validation/quality';
@@ -144,6 +145,7 @@ export default function WorkspacePage() {
   const [engineRun, setEngineRun] = useState<EngineRunState | null>(null);
   const [engineXml, setEngineXml] = useState('');
   const [isMonitorOpen, setIsMonitorOpen] = useState(false);
+  const [isComplianceOpen, setIsComplianceOpen] = useState(false);
   const [isSopDocumentOpen, setIsSopDocumentOpen] = useState<boolean>(false);
   const { orgType } = useOrgType();
   const { reference } = useReferenceSop();
@@ -747,7 +749,7 @@ export default function WorkspacePage() {
    * A change proposed from the document panel ("add this sentence", "remove this assumption"): it goes
    * into the chat as a request with a confirm card, so it gets an undo point and a log like any change.
    */
-  const handleProposeChange = (userText: string, instruction: string, sourceText = '', origin: 'dokumen' | 'simulasi' | 'pantau' = 'dokumen') => {
+  const handleProposeChange = (userText: string, instruction: string, sourceText = '', origin: 'dokumen' | 'simulasi' | 'pantau' | 'kepatuhan' = 'dokumen') => {
     if (isProcessing || isThinking) return;
     setIsChatOpen(true);
     setChatNotice(null);
@@ -758,14 +760,14 @@ export default function WorkspacePage() {
       {
         id: `msg_${t + 1}_assistant`,
         sender: 'assistant',
-        content: `Usulan perubahan dari ${origin === 'simulasi' ? 'simulasi' : origin === 'pantau' ? 'data pelaksanaan (Pantau SLA)' : 'panel Dokumen'}. Periksa, lalu klik "Terapkan ke diagram".`,
+        content: `Usulan perubahan dari ${origin === 'simulasi' ? 'simulasi' : origin === 'pantau' ? 'data pelaksanaan (Pantau SLA)' : origin === 'kepatuhan' ? 'pemeriksaan kepatuhan' : 'panel Dokumen'}. Periksa, lalu klik "Terapkan ke diagram".`,
         timestamp: now(),
         // Covered by the SOP already: the SOP text is not extended with a "Perubahan" line.
         action: { kind: 'refine', instruction, sourceText },
         actionState: 'pending',
       },
     ]);
-    addLog(origin === 'simulasi' ? 'simulasi' : 'telusur', `usulan perubahan dibuat dari ${origin === 'simulasi' ? 'simulasi' : origin === 'pantau' ? 'Pantau SLA' : 'panel Dokumen'} (menunggu konfirmasi)`);
+    addLog(origin === 'simulasi' ? 'simulasi' : 'telusur', `usulan perubahan dibuat dari ${origin === 'simulasi' ? 'simulasi' : origin === 'pantau' ? 'Pantau SLA' : origin === 'kepatuhan' ? 'Kepatuhan' : 'panel Dokumen'} (menunggu konfirmasi)`);
   };
 
   /** Accept an element the AI assumed: record it in the SOP so it is traced from now on. */
@@ -1141,6 +1143,7 @@ export default function WorkspacePage() {
     onCheckQuality: () => {
       setIsSimulationModalOpen(false);
       setIsMonitorOpen(false);
+      setIsComplianceOpen(false);
       openWithSyncedProcess(setIsValidationModalOpen)();
     },
     qualityScore,
@@ -1150,7 +1153,16 @@ export default function WorkspacePage() {
       ? () => {
           setIsValidationModalOpen(false);
           setIsSimulationModalOpen(false);
+          setIsComplianceOpen(false);
           setIsMonitorOpen(true);
+        }
+      : undefined,
+    onCompliance: activeProcess
+      ? () => {
+          setIsValidationModalOpen(false);
+          setIsSimulationModalOpen(false);
+          setIsMonitorOpen(false);
+          openWithSyncedProcess(setIsComplianceOpen)();
         }
       : undefined,
     // Latest change of this session, or the latest one recorded in the chat history.
@@ -1507,6 +1519,18 @@ export default function WorkspacePage() {
               : undefined
           }
         />}
+
+      {isComplianceOpen && activeProcess && (
+        <CompliancePanel
+          process={activeProcess}
+          onClose={() => setIsComplianceOpen(false)}
+          onMarks={setInspectMarks}
+          onPropose={(userText, instruction) => {
+            setIsComplianceOpen(false);
+            handleProposeChange(userText, instruction, '', 'kepatuhan');
+          }}
+        />
+      )}
 
       {isMonitorOpen && bpmnXml && (
         <MonitorPanel

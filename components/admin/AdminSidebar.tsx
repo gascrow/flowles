@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   Users,
   Cpu,
+  Scale,
   Menu,
   Wrench,
   LogOut,
@@ -41,6 +42,12 @@ export const AdminSidebar: React.FC = () => {
       href: '/admin/ai',
       icon: Cpu,
       active: pathname.startsWith('/admin/ai'),
+    },
+    {
+      label: 'Aturan Kepatuhan',
+      href: '/admin/compliance',
+      icon: Scale,
+      active: pathname.startsWith('/admin/compliance'),
     },
   ];
 
