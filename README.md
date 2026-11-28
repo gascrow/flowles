@@ -103,6 +103,8 @@ npm run dev
 3. Isi API key cloud dan/atau aktifkan on-premise, lalu pilih model utama (misalnya `models/gemini-3.5-flash`) dan model cadangan. Tombol **Tes** menunjukkan waktu respons tiap model.
 4. Buka **User Tools** (`/tools`), pilih contoh SOP atau unggah PDF, lalu klik **Buat diagram** di kartu konfirmasi.
 
+**Lupa password** (`/forgot-password`): pengguna memasukkan email, menerima kode 6 digit (berlaku sekitar 10-20 menit), lalu memasukkan kode dan password baru di halaman yang sama. Isi `SMTP_USERNAME`, `SMTP_PASSWORD` (Gmail App Password), dan `SMTP_FROM` di `.env` (lihat `.env.example`) lalu restart backend. Tanpa SMTP, kode hanya ditulis ke log backend.
+
 Migrasi database backend (tabel riwayat chat dan Pustaka Referensi) berjalan otomatis saat backend dinyalakan. Setelah menarik versi terbaru, restart backend sekali.
 
 Build produksi:

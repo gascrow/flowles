@@ -11,14 +11,12 @@ from flowles.env import FLOWLES_AUTH_TRUSTED_EMAIL_HEADER
 from flowles.events import EVENTS, publish_event
 from flowles.models.auths import Auths
 from flowles.models.users import Users
-from flowles.utils.auth import get_password_hash, validate_password
+from flowles.utils.auth import SESSION_SECRET, get_password_hash, validate_password
 from flowles.utils.misc import validate_email_format
 from flowles.utils.password_reset import (
-    build_reset_link,
-    create_reset_token,
-    read_reset_token,
+    make_reset_code,
     send_reset_email,
-    token_matches_auth,
+    verify_reset_code,
 )
 from flowles.utils.rate_limit import RateLimiter
 from pydantic import BaseModel
@@ -31,9 +29,11 @@ router = APIRouter()
 forgot_rate_limiter = RateLimiter(limit=3, window=60 * 15)
 # Per-client throttle on redemption attempts.
 reset_rate_limiter = RateLimiter(limit=10, window=60 * 15)
+# Per-address throttle: the 6-digit code must not be brute-forceable from many IPs.
+reset_email_rate_limiter = RateLimiter(limit=5, window=60 * 15)
 
-GENERIC_FORGOT_MESSAGE = 'Jika email terdaftar, tautan reset password telah dikirim.'
-INVALID_TOKEN_MESSAGE = 'Tautan reset password tidak valid atau sudah kedaluwarsa.'
+GENERIC_FORGOT_MESSAGE = 'Jika email terdaftar, kode reset password telah dikirim.'
+INVALID_CODE_MESSAGE = 'Kode reset password tidak valid atau sudah kedaluwarsa.'
 
 # Strong references so fire-and-forget tasks are not garbage-collected mid-flight.
 _background_tasks: set[asyncio.Task] = set()
@@ -44,12 +44,9 @@ class ForgotPasswordForm(BaseModel):
 
 
 class ResetPasswordForm(BaseModel):
-    token: str
+    email: str
+    code: str
     new_password: str
-
-
-class VerifyResetTokenForm(BaseModel):
-    token: str
 
 
 def _ensure_password_auth_enabled():
@@ -66,21 +63,18 @@ async def _issue_reset(email: str) -> None:
         auth = await Auths.get_auth_by_id(user.id)
         if not auth or not auth.active:
             return
-        token = create_reset_token(user.id, auth.password, auth.session_stamp)
-        await send_reset_email(user.email, user.name, build_reset_link(token))
+        code = make_reset_code(SESSION_SECRET, user.id, auth.password, auth.session_stamp)
+        await send_reset_email(user.email, user.name, code)
     except Exception as e:
         log.error('Password reset issue failed: %s', e)
 
 
-async def _resolve_token(token: str):
-    claims = read_reset_token(token)
-    if not claims:
-        return None, None
-    user = await Users.get_user_by_id(claims['id'])
-    auth = await Auths.get_auth_by_id(claims['id']) if user else None
+async def _resolve_code(email: str, code: str):
+    user = await Users.get_user_by_email(email)
+    auth = await Auths.get_auth_by_id(user.id) if user else None
     if not user or not auth or not auth.active:
         return None, None
-    if not token_matches_auth(claims, auth.password, auth.session_stamp):
+    if not verify_reset_code(SESSION_SECRET, user.id, auth.password, auth.session_stamp, code):
         return None, None
     return user, auth
 
@@ -103,15 +97,6 @@ async def forgot_password(request: Request, form_data: ForgotPasswordForm):
     return {'status': True, 'message': GENERIC_FORGOT_MESSAGE}
 
 
-@router.post('/verify')
-async def verify_reset_token(form_data: VerifyResetTokenForm):
-    _ensure_password_auth_enabled()
-    user, _ = await _resolve_token(form_data.token)
-    if not user:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=INVALID_TOKEN_MESSAGE)
-    return {'status': True, 'email': user.email}
-
-
 @router.post('/reset')
 async def reset_password(request: Request, form_data: ResetPasswordForm):
     _ensure_password_auth_enabled()
@@ -119,9 +104,13 @@ async def reset_password(request: Request, form_data: ResetPasswordForm):
     if await reset_rate_limiter.is_limited(request.app.state.redis, f'pwreset:reset:{client_key}'):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail=ERROR_MESSAGES.RATE_LIMIT_EXCEEDED)
 
-    user, auth = await _resolve_token(form_data.token)
+    email = form_data.email.strip().lower()
+    if await reset_email_rate_limiter.is_limited(request.app.state.redis, f'pwreset:reset-email:{email}'):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail=ERROR_MESSAGES.RATE_LIMIT_EXCEEDED)
+
+    user, auth = await _resolve_code(email, form_data.code)
     if not user:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=INVALID_TOKEN_MESSAGE)
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=INVALID_CODE_MESSAGE)
 
     if len(form_data.new_password) < 8:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail='Password minimal 8 karakter.')
@@ -133,12 +122,12 @@ async def reset_password(request: Request, form_data: ResetPasswordForm):
     hashed = await get_password_hash(form_data.new_password)
     try:
         # Compare-and-swap on the snapshot rotates the session stamp, which both
-        # signs out existing sessions and voids this reset token.
+        # signs out existing sessions and voids this reset code.
         success = await Auths.update_user_password_by_id(user.id, hashed, current_auth=auth)
     except ValueError:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=INVALID_TOKEN_MESSAGE) from None
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=INVALID_CODE_MESSAGE) from None
     if not success:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=INVALID_TOKEN_MESSAGE)
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=INVALID_CODE_MESSAGE)
 
     from flowles.socket.main import disconnect_user_sessions
 

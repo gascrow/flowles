@@ -1,0 +1,35 @@
+# Dependencies & build artifacts
+node_modules
+.next
+.test-build
+tsconfig.tsbuildinfo
+*.log
+
+# VCS & local env
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+
+# Local runtime data & virtualenvs
+.data
+backend/data
+backend/.venv
+backend/__pycache__
+**/__pycache__
+*.pyc
+
+# Docs, scratches, scripts, and tests not needed in container builds
+.docs
+.scratch
+graphify-out
+docs
+scripts
+tests
+backend/tests
+README.md
+CLAUDE.md
+AGENTS.md
+docker-compose*.yml
+Dockerfile*
