@@ -241,3 +241,22 @@ export function applySla(process: SOPProcessExtraction, taskId: string, duration
     ],
   };
 }
+
+/**
+ * Set a step's deadline to the one other SOPs use for the same step (Peta SOP "Samakan batas waktu").
+ * Changes the SLA and an existing reminder timer only: no new timer is added, so the diagram's shape
+ * stays as it was. The change is written into the SOP text, so it stays traceable.
+ */
+export function harmonizeSla(process: SOPProcessExtraction, taskId: string, duration: string, line: string): SOPProcessExtraction | null {
+  const task = process.elements.find((e) => e.id === taskId);
+  const iso = toIsoDuration(duration);
+  if (!task || !iso) return null;
+  const timer = process.elements.find((b) => b.type === 'boundaryTimerEvent' && b.attachedToRef === taskId);
+  return {
+    ...process,
+    sopNarrative: process.sopNarrative ? `${process.sopNarrative.trimEnd()}\n${line}` : line,
+    elements: process.elements.map((e) =>
+      e.id === taskId ? { ...e, slaDuration: duration } : timer && e.id === timer.id ? { ...e, timerDuration: iso, name: `Batas waktu ${duration.trim()} terlewati` } : e
+    ),
+  };
+}

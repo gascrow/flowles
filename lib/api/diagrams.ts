@@ -122,3 +122,32 @@ export async function copyDiagram(srcId: string, overrides: DiagramFields & { id
     ...overrides,
   });
 }
+
+// ---------- Dashboard folders (stored on the server so they follow the user to any browser) ----------
+export interface FolderRow {
+  id: string;
+  team_id?: string | null;
+  parent_id?: string | null;
+  name: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export const listFolders = () => call<FolderRow[]>('/api/diagram-folders');
+
+export const saveFolder = (f: { id: string; teamId?: string | null; parentId?: string | null; name: string; createdAt?: number }) =>
+  call<FolderRow>('/api/diagram-folders', {
+    method: 'POST',
+    body: JSON.stringify({ id: f.id, team_id: f.teamId ?? null, parent_id: f.parentId ?? null, name: f.name, created_at: f.createdAt }),
+  });
+
+export const updateFolder = (id: string, fields: { name?: string; parentId?: string | null }) =>
+  call<FolderRow>(`/api/diagram-folders/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      ...(fields.name !== undefined ? { name: fields.name } : {}),
+      ...('parentId' in fields ? { parent_id: fields.parentId ?? null } : {}),
+    }),
+  });
+
+export const deleteFolder = (id: string) => call<boolean>(`/api/diagram-folders/${encodeURIComponent(id)}`, { method: 'DELETE' });

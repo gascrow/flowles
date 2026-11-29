@@ -1,5 +1,6 @@
 'use client';
 
+import { Select } from '@/components/ui/Select';
 import React, { useState, useEffect } from 'react';
 import { ProcessElement, FormFieldDefinition } from '@/lib/types/process';
 import { X, Sliders, Plus, Trash2, Check, Clock, User, FileText } from 'lucide-react';
@@ -175,20 +176,22 @@ export const PropertyInspector: React.FC<PropertyInspectorProps> = ({
                     </button>
                   </div>
                   <div className="flex items-center space-x-2 text-[10px] text-neutral-500 dark:text-neutral-400">
-                    <select
+                    <Select
+                      size="sm"
+                      ariaLabel="Jenis isian"
                       value={field.type}
-                      onChange={(e) => {
+                      onChange={(v) => {
                         const updated = [...formFields];
-                        updated[idx].type = e.target.value as any;
+                        updated[idx].type = v as any;
                         setFormFields(updated);
                       }}
-                      className="bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-800 dark:text-neutral-200 rounded px-1.5 py-0.5 outline-none"
-                    >
-                      <option value="string">Teks</option>
-                      <option value="number">Angka / Nominal</option>
-                      <option value="date">Tanggal</option>
-                      <option value="file">Dokumen / Bukti</option>
-                    </select>
+                      options={[
+                        { value: 'string', label: 'Teks' },
+                        { value: 'number', label: 'Angka / Nominal' },
+                        { value: 'date', label: 'Tanggal' },
+                        { value: 'file', label: 'Dokumen / Bukti' },
+                      ]}
+                    />
                     <label className="flex items-center space-x-1 cursor-pointer">
                       <input
                         type="checkbox"

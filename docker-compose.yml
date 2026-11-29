@@ -45,9 +45,24 @@ services:
     environment:
       FLOWLESS_BASE_URL: http://backend:8080
       FLOWLESS_SOP_NER_MODEL: /app/sop-ner
+      CAMUNDA_URL: http://camunda:8080/engine-rest
+      # Cockpit/Tasklist links shown in the editor; reachable from your computer through an SSH tunnel.
+      CAMUNDA_PUBLIC_URL: ${CAMUNDA_PUBLIC_URL:-http://localhost:8090/engine-rest}
     volumes:
       - frontend_data:/app/.data
       - ${SOP_NER_MODEL_DIR:-./.data/sop-ner}:/app/sop-ner:ro
+    restart: unless-stopped
+
+  # Camunda 7 (the engine AlurKerja is built on): "Uji jalankan" deploys diagrams here and runs test cases.
+  # Published on the VPS loopback only; open it from your computer with: ssh -L 8090:localhost:8090 root@IP_VPS
+  camunda:
+    build:
+      context: .
+      dockerfile: Dockerfile.camunda
+    image: flowles-camunda:7.22.0
+    container_name: flowles-camunda
+    ports:
+      - "127.0.0.1:8090:8080"
     restart: unless-stopped
 
   ollama:

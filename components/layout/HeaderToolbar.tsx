@@ -143,7 +143,7 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                   setIsEditingTitle(false);
                 }
               }}
-              className="min-w-0 w-full max-w-[320px] text-base font-sm text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-600 rounded-lg px-3 py-1 outline-none bg-neutral-50 dark:bg-neutral-800"
+              className="min-w-0 w-full max-w-[320px] text-base font-sm text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-600 rounded-full px-3 py-1 outline-none bg-neutral-50 dark:bg-neutral-800"
             />
           ) : (
             <h1

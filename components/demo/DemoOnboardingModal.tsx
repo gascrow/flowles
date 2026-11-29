@@ -71,7 +71,7 @@ export const DemoOnboardingModal: React.FC<DemoOnboardingModalProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="user@useflowles.com"
-                  className="w-full px-4 py-2.5 sm:py-3 text-sm rounded-xl border border-black focus:border-black focus:ring-2 focus:ring-black outline-none text-neutral-900 transition-all shadow-xs"
+                  className="w-full px-4 py-2.5 sm:py-3 text-sm rounded-full border border-black focus:border-black focus:ring-2 focus:ring-black outline-none text-neutral-900 transition-all shadow-xs"
                 />
               </div>
 
@@ -87,7 +87,7 @@ export const DemoOnboardingModal: React.FC<DemoOnboardingModalProps> = ({
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     placeholder="Nama Depan"
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-neutral-900 transition-all placeholder:text-neutral-400"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-full border border-neutral-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-neutral-900 transition-all placeholder:text-neutral-400"
                   />
                   <input
                     type="text"
@@ -95,7 +95,7 @@ export const DemoOnboardingModal: React.FC<DemoOnboardingModalProps> = ({
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                     placeholder="Nama Belakang"
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-neutral-900 transition-all placeholder:text-neutral-400"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-full border border-neutral-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none text-neutral-900 transition-all placeholder:text-neutral-400"
                   />
                 </div>
               </div>

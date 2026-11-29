@@ -14,7 +14,9 @@ test('local model ids are told apart from cloud ids', () => {
 
 test('a user may pick any local model when the admin allows it, cloud only from the admin list', () => {
   const admin = ['models/gemini-3.5-flash', 'models/gemini-3.5-flash-lite'];
-  assert.deepEqual(modelsToTry(admin, 'qwen2.5:3b', true), ['qwen2.5:3b', ...admin]);
+  // A local pick stays local: the SOP is not sent to a cloud model as a fallback.
+  assert.deepEqual(modelsToTry(admin, 'qwen2.5:3b', true), ['qwen2.5:3b']);
+  assert.deepEqual(modelsToTry([...admin, 'llama3:8b'], 'qwen2.5:3b', true), ['qwen2.5:3b', 'llama3:8b']);
   assert.deepEqual(modelsToTry(admin, 'qwen2.5:3b', false), admin);
   assert.deepEqual(modelsToTry(admin, 'gpt-4o', true), admin);
   assert.deepEqual(modelsToTry(admin, 'models/gemini-3.5-flash-lite', true), ['models/gemini-3.5-flash-lite', 'models/gemini-3.5-flash']);

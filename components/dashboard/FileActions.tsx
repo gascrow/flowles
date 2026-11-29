@@ -2,10 +2,12 @@
 
 import React, { createContext, useContext, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Sparkles, X, ArrowRight, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { AiCreateDialog } from './AiCreateDialog';
 import { useWorkspace, ProcessItem } from './WorkspaceContext';
 import { useToast } from '@/components/ui/Toast';
 import { DASHBOARD_PRESETS, useOrgType } from '@/lib/persona';
+import { uploadSopFile } from '@/lib/client/uploadSop';
 
 /** Built-in presets follow the organisation type chosen at onboarding. */
 export function useBuiltinPresets() {
@@ -34,6 +36,7 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const { addProcess, touchProcess, activeView, setActiveView, isDemo } = useWorkspace();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isImporting, setIsImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState('');
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
 
@@ -99,13 +102,11 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setAiOpen(true);
   };
 
-  const submitAi = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitAi = async (text: string) => {
     if (isDemo) {
       toast.info('Mode Demo', 'Fitur AI Diagram Generator memerlukan akun terdaftar.');
       return;
     }
-    const text = aiPrompt.trim();
     if (!text) {
       toast.error('Prompt kosong', 'Deskripsikan proses yang ingin dibuat.');
       return;
@@ -133,11 +134,7 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (!file) return;
     setIsImporting(true);
     try {
-      const form = new FormData();
-      form.append('file', file);
-      const res = await fetch('/api/upload-sop', { method: 'POST', body: form });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error || 'Gagal mengimpor file.');
+      const data = await uploadSopFile(file, { onProgress: (p) => setImportProgress(p.label) });
       const content: string = data.content || '';
       const filename = typeof data.filename === 'string' ? data.filename : 'SOP';
       const created = await addProcess({
@@ -157,6 +154,7 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
       toast.error('Impor gagal', err instanceof Error ? err.message : 'Terjadi kesalahan.');
     } finally {
       setIsImporting(false);
+      setImportProgress('');
     }
   };
 
@@ -178,65 +176,12 @@ export const FileActionsProvider: React.FC<{ children: React.ReactNode }> = ({ c
       {isImporting && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/20">
           <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl text-xs">
-            <Loader2 size={14} className="animate-spin" /> Mengimpor dokumen...
+            <Loader2 size={14} className="animate-spin" /> {importProgress || 'Mengimpor dokumen'}...
           </div>
         </div>
       )}
 
-      {aiOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="fixed inset-0" onClick={() => setAiOpen(false)} />
-          <form
-            onSubmit={submitAi}
-            className="relative w-full max-w-lg rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-2xl p-5 space-y-4 animate-in fade-in zoom-in-95"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sparkles size={16} />
-                <h3 className="text-sm font-semibold">Buat diagram dengan AI</h3>
-              </div>
-              <button type="button" onClick={() => setAiOpen(false)} className="text-neutral-400 hover:text-neutral-800 dark:hover:text-white">
-                <X size={16} />
-              </button>
-            </div>
-            <textarea
-              autoFocus
-              rows={4}
-              value={aiPrompt}
-              onChange={(e) => setAiPrompt(e.target.value)}
-              placeholder="Deskripsikan proses SOP yang ingin dibuat menjadi diagram BPMN..."
-              className="w-full resize-none rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 p-3 text-xs outline-none focus:border-neutral-400 text-neutral-900 dark:text-white"
-            />
-            <div className="flex flex-wrap gap-1.5">
-              {builtinPresets.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setAiPrompt(p.prompt)}
-                  className="text-[10px] px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300"
-                >
-                  {p.title}
-                </button>
-              ))}
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setAiOpen(false)}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100"
-              >
-                Generate <ArrowRight size={13} />
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {aiOpen && <AiCreateDialog initialPrompt={aiPrompt} presets={builtinPresets} onClose={() => setAiOpen(false)} onSubmit={submitAi} />}
     </FileActionsContext.Provider>
   );
 };

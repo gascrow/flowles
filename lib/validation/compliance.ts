@@ -27,8 +27,12 @@ export interface OrgRule {
   tasksA?: string;
   tasksB?: string;
   severity: 'error' | 'warning';
-  /** Where the rule comes from (regulation, internal policy). */
+  /** Where the rule comes from: the document's title and article, filled in from the reference library. */
   basis?: string;
+  /** The document in the user's Pustaka Referensi the rule is taken from (required). */
+  referenceId?: string;
+  /** Article or section of that document, e.g. "Pasal 7 ayat (2)". */
+  article?: string;
 }
 
 export interface ComplianceFinding {
@@ -266,10 +270,3 @@ export function checkCompliance(process: SOPProcessExtraction, orgRules: OrgRule
     passed,
   };
 }
-
-/** Example rules an admin can start from (shown in Admin > Aturan Kepatuhan). */
-export const EXAMPLE_RULES: Omit<OrgRule, 'id'>[] = [
-  { name: 'Pengadaan disetujui minimal 2 jabatan', when: 'pengadaan, pembelian', kind: 'minApprovals', min: 2, severity: 'error', basis: 'Kebijakan internal pengadaan' },
-  { name: 'Pembayaran disetujui Kepala Bagian Keuangan', when: 'pembayaran, pencairan, keuangan', kind: 'requiredApprover', approver: 'Kepala Bagian Keuangan', severity: 'error', basis: 'Kebijakan internal keuangan' },
-  { name: 'Pembuat dan penyetuju pembayaran terpisah', when: 'pembayaran, pencairan', kind: 'separateTasks', tasksA: 'membayar, mencairkan, membuat', tasksB: 'menyetujui, mengesahkan', severity: 'error', basis: 'PP 60/2008 (SPIP): pemisahan fungsi' },
-];

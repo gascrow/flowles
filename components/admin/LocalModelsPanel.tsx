@@ -219,7 +219,7 @@ export function LocalModelsPanel({ onChanged }: { onChanged?: () => void }) {
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && startPull(name)}
               placeholder="Nama model, misalnya qwen2.5:7b"
-              className="flex-1 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs font-mono outline-none focus:border-neutral-500"
+              className="flex-1 rounded-full border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-1.5 text-xs font-mono outline-none focus:border-neutral-500"
               disabled={Boolean(pulling)}
             />
             <button onClick={() => startPull(name)} disabled={!name.trim() || Boolean(pulling)} className={btn}>

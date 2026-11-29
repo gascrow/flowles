@@ -4,6 +4,7 @@ import { splitSentences, traceProcess, roots } from '../lib/ai/trace';
 import { analyzeProcess } from '../lib/validation/quality';
 import { parseLlmProcessJson } from '../lib/ai/llmOutput';
 import type { SOPProcessExtraction } from '../lib/types/process';
+import { BOOK_SOP_CUTI_PROCESS } from './fixtures/bookSopCuti';
 
 const SOP = `SOP Penerbitan Izin Usaha
 1. Pemohon mengajukan berkas permohonan izin ke loket pelayanan.
@@ -147,4 +148,14 @@ Peraturan Perusahaan Nomor 12 Tahun 2025 tentang Keuangan.
   const steps = splitSentences(doc).filter((s) => s.isStep);
   assert.equal(steps.length, 1);
   assert.match(steps[0].text, /1\. Pengajuan/);
+});
+
+test('a book SOP: cover text, labels and page headers are not steps, and repeated steps count as covered', () => {
+  const trace = traceProcess(BOOK_SOP_CUTI_PROCESS);
+  assert.equal(trace.coverage.percent, 100);
+  const notSteps = ['DINAS TANAMAN PANGAN,', 'NOMOR DOKUMEN NOMOR REVISI HALAMAN', 'Standar Operasional Prosedur (SOP)', 'FLOW CHART PENGAJUAN CUTI'];
+  for (const text of notSteps) assert.ok(trace.sentences.filter((s) => s.text === text).every((s) => !s.isStep), text);
+  assert.ok(trace.sentences.filter((s) => /^\| (PENGERTIAN|TUJUAN|KEBIJAKAN|PIHAK TERKAIT|LAMPIRAN) \|/.test(s.text)).every((s) => !s.isStep));
+  const report = analyzeProcess(BOOK_SOP_CUTI_PROCESS);
+  assert.equal(report.issues.filter((i) => i.rule === 'sop-sentence-not-modeled').length, 0);
 });

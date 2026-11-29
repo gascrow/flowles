@@ -11,6 +11,11 @@ import {
   deleteDiagram,
   listDiagrams,
   updateDiagram,
+  listFolders,
+  saveFolder,
+  updateFolder,
+  deleteFolder as deleteFolderOnServer,
+  type FolderRow,
 } from '@/lib/api/diagrams';
 
 export interface TeamMember {
@@ -107,6 +112,8 @@ interface WorkspaceContextType {
   restoreProcess: (id: string) => void;
   permanentDeleteProcess: (id: string) => void;
   emptyTrash: () => void;
+  /** Adds files made elsewhere (a background book import) that this list does not have yet. */
+  refreshFiles: () => void;
   // AI presets (per user)
   presets: AiPreset[];
   addPreset: (title: string, prompt: string) => AiPreset | null;
@@ -185,6 +192,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
       toast.error('Gagal menyimpan ke server', err instanceof Error ? err.message : 'Terjadi kesalahan.');
       if (currentUser) reloadProcesses(currentUser).catch(() => {});
     });
+  };
+
+  const foldersOnServer = useRef(false);
+  // Folders live on the server too, so they follow the user to another browser. Demo mode stays local.
+  const syncFolder = (work: () => Promise<unknown>) => {
+    if (isDemo) return;
+    work().catch((err) => toast.error('Gagal menyimpan folder', err instanceof Error ? err.message : 'Terjadi kesalahan.'));
   };
 
   // Load user, then their persisted workspace (support mode demo murni terisolasi)
@@ -284,6 +298,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
           processes?: ProcessItem[];
           presets?: AiPreset[];
           activeTeamId?: string;
+          /** Local folders were uploaded once; after that the server list is the truth. */
+          foldersOnServer?: boolean;
         } = {};
         try {
           saved = JSON.parse(localStorage.getItem(storageKey(u.id)) || '{}');
@@ -308,7 +324,35 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
         const allTeams = [personal, ...otherTeams];
 
         setTeams(allTeams);
-        setFolders(saved.folders || []);
+        // Server folders first; folders made before they were stored on the server are uploaded once.
+        const localFolders = saved.folders || [];
+        setFolders(localFolders);
+        listFolders()
+          .then(async (rows: FolderRow[]) => {
+            const onServer = new Set(rows.map((r) => r.id));
+            const fromServer: Folder[] = rows.map((r) => ({
+              id: r.id,
+              teamId: r.team_id || personal.id,
+              name: r.name,
+              parentId: r.parent_id ?? null,
+              createdAt: r.created_at,
+            }));
+            // Only the first time: later, a folder missing on the server was deleted elsewhere and stays deleted.
+            const pending = saved.foldersOnServer ? [] : localFolders.filter((f) => !onServer.has(f.id));
+            const uploaded: Folder[] = [];
+            let failed = false;
+            for (const f of pending) {
+              try {
+                await saveFolder(f);
+              } catch {
+                failed = true; // keep it locally; the next visit tries again
+              }
+              uploaded.push(f);
+            }
+            foldersOnServer.current = !failed;
+            setFolders([...fromServer, ...uploaded]);
+          })
+          .catch(() => undefined);
         setPresets(saved.presets || []);
         setActiveTeamId(
           saved.activeTeamId && allTeams.some((t) => t.id === saved.activeTeamId) ? saved.activeTeamId : personal.id
@@ -356,7 +400,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
     try {
       localStorage.setItem(
         storageKey(currentUser.id),
-        JSON.stringify({ teams, folders, processes: unsyncedLocal.current, presets, activeTeamId })
+        JSON.stringify({ teams, folders, processes: unsyncedLocal.current, presets, activeTeamId, foldersOnServer: foldersOnServer.current })
       );
     } catch {
       // ignore quota errors
@@ -401,7 +445,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
     if (!currentUser || id === `team-${currentUser.id}`) return false;
     const doomed = processes.filter((p) => p.teamId === id).map((p) => p.id);
     setTeams((prev) => prev.filter((t) => t.id !== id));
+    const doomedFolders = folders.filter((f) => f.teamId === id).map((f) => f.id);
     setFolders((prev) => prev.filter((f) => f.teamId !== id));
+    syncFolder(() => Promise.all(doomedFolders.map((fid) => deleteFolderOnServer(fid))));
     setProcesses((prev) => prev.filter((p) => p.teamId !== id));
     sync(Promise.all(doomed.map(deleteDiagram)));
     if (activeTeamId === id) setActiveTeamId(`team-${currentUser.id}`);
@@ -425,6 +471,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
       createdAt: Date.now(),
     };
     setFolders((prev) => [...prev, folder]);
+    syncFolder(() => saveFolder(folder));
     return folder;
   };
 
@@ -432,6 +479,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
     const clean = name.trim();
     if (!clean) return;
     setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, name: clean } : f)));
+    syncFolder(() => updateFolder(id, { name: clean }));
   };
 
   const duplicateFolder = (id: string): Folder | null => {
@@ -445,6 +493,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
       createdAt: Date.now(),
     };
     setFolders((prev) => [...prev, newFolder]);
+    syncFolder(() => saveFolder(newFolder));
     // Duplicate files in this folder too
     const filesToCopy = processes.filter((p) => p.folderId === id && !p.isDeleted);
     const now = Date.now();
@@ -472,6 +521,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
   const moveFolder = (id: string, targetParentId: string | null) => {
     if (id === targetParentId) return;
     setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, parentId: targetParentId } : f)));
+    syncFolder(() => updateFolder(id, { parentId: targetParentId }));
   };
 
   const deleteFolder = (id: string) => {
@@ -487,6 +537,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
       }
     }
     setFolders((prev) => prev.filter((f) => !doomed.has(f.id)));
+    syncFolder(() => Promise.all(Array.from(doomed).map((fid) => deleteFolderOnServer(fid))));
     // Files inside become "unsorted" (not deleted)
     const inDoomed = (p: ProcessItem) => !!p.folderId && doomed.has(p.folderId);
     const moved = processes.filter(inDoomed).map((p) => p.id);
@@ -560,6 +611,20 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
     sync(Promise.all(doomed.map(deleteDiagram)));
   };
 
+  const refreshFiles = () => {
+    if (isDemo || !currentUser) return;
+    const user = currentUser;
+    listDiagrams()
+      .then((rows) => {
+        setProcesses((prev) => {
+          const have = new Set(prev.map((p) => p.id));
+          const added = rows.filter((r) => !have.has(r.id)).map((r) => rowToProcess(r, user));
+          return added.length ? [...added, ...prev] : prev;
+        });
+      })
+      .catch(() => undefined);
+  };
+
   // ---- Presets ----
   const addPreset = (title: string, prompt: string): AiPreset | null => {
     if (!title.trim() || !prompt.trim()) return null;
@@ -606,6 +671,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode; isDemo?: b
         restoreProcess,
         permanentDeleteProcess,
         emptyTrash,
+        refreshFiles,
         presets,
         addPreset,
         deletePreset,

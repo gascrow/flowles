@@ -48,3 +48,6 @@ CLAUDE.md
 AGENTS.md
 # Compiled unit tests (npm test)
 .test-build/
+
+# Deploy archives (flowles.tgz, sop-ner.tgz)
+*.tgz

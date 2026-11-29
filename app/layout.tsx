@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { DM_Sans } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/lib/theme/ThemeContext';
+import { ConfirmHost } from '@/components/ui/ConfirmDialog';
 
 const dmSans = DM_Sans({
   subsets: ['latin'],
@@ -44,6 +45,7 @@ export default function RootLayout({
       <body className="h-full bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 antialiased font-sans transition-colors duration-150">
         <ThemeProvider>
           {children}
+          <ConfirmHost />
         </ThemeProvider>
       </body>
     </html>

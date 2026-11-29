@@ -1,14 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { randomUUID } from 'crypto';
 import { requireUser } from '@/lib/auth/session';
-import { protectSopText, SopPrivacyError } from '@/lib/server/sopPrivacy';
-import { indexProtectedSop } from '@/lib/server/sopKnowledge';
-import { extractSopPdf, extractSopImage, SopPdfError } from '@/lib/server/sopPdf';
-import mammoth from 'mammoth';
+import { SopPrivacyError } from '@/lib/server/sopPrivacy';
+import { processSopUpload } from '@/lib/server/sopUpload';
+import { startSopJob } from '@/lib/server/sopJobs';
 
 const ALLOWED_EXT = new Set(['.txt', '.md', '.sop', '.pdf', '.docx', '.png', '.jpg', '.jpeg', '.webp']);
-const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp']);
-const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_BYTES = 50 * 1024 * 1024; // 50 MB: room for SOP books of several hundred pages
 const MAX_REQUEST_BYTES = MAX_BYTES + 64 * 1024;
 
 function extensionOf(name: string): string {
@@ -25,7 +22,7 @@ export async function POST(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
 
   try {
-    const tooLarge = () => new SopPrivacyError(413, 'Ukuran file maksimal 10 MB.');
+    const tooLarge = () => new SopPrivacyError(413, 'Ukuran file maksimal 50 MB.');
     if (Number(req.headers.get('content-length')) > MAX_REQUEST_BYTES) throw tooLarge();
     let bytes = 0;
     const body = req.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
@@ -59,76 +56,20 @@ export async function POST(req: NextRequest) {
 
     if (file.size > MAX_BYTES) {
       return NextResponse.json(
-        { error: 'Ukuran file maksimal 10 MB.' },
+        { error: 'Ukuran file maksimal 50 MB.' },
         { status: 400 }
       );
     }
 
-    let content = '';
-    let pages: number | undefined;
-    let ocrPages: number[] | undefined;
-    const arrayBuf = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuf);
-
-    if (ext === '.pdf') {
-      try {
-        const pdf = await extractSopPdf(buffer, req.signal);
-        content = pdf.text;
-        pages = pdf.pages || undefined;
-        ocrPages = pdf.ocrPages;
-      } catch (pdfErr: unknown) {
-        if (pdfErr instanceof SopPdfError) {
-          return NextResponse.json({ error: pdfErr.message }, { status: pdfErr.status });
-        }
-        const msg = pdfErr instanceof Error ? pdfErr.message : '';
-        const friendly = /password/i.test(msg)
-          ? 'Berkas PDF dilindungi kata sandi. Buka proteksinya terlebih dahulu.'
-          : /invalid|corrupt|structure/i.test(msg)
-            ? 'Berkas PDF rusak atau bukan PDF yang valid.'
-            : 'Gagal membaca isi berkas PDF.';
-        return NextResponse.json({ error: friendly }, { status: 400 });
-      }
-    } else if (IMAGE_EXT.has(ext)) {
-      try {
-        content = await extractSopImage(buffer, req.signal);
-      } catch (imgErr: unknown) {
-        if (imgErr instanceof SopPdfError) {
-          return NextResponse.json({ error: imgErr.message }, { status: imgErr.status });
-        }
-        return NextResponse.json({ error: 'Gagal membaca teks dari gambar. Pastikan kualitas gambar cukup jelas.' }, { status: 400 });
-      }
-    } else if (ext === '.docx') {
-      try {
-        const res = await mammoth.extractRawText({ buffer });
-        content = res.value || '';
-      } catch {
-        return NextResponse.json(
-          { error: 'Gagal membaca isi berkas DOCX.' },
-          { status: 400 }
-        );
-      }
-    } else {
-      content = buffer.toString('utf-8');
+    const fileBytes = Buffer.from(await file.arrayBuffer());
+    // mode=job: answer at once with a job id and process in the background (large scanned books), so the
+    // work is not bound by this request's time limit. The client polls /api/upload-sop/jobs/[id].
+    if (form.get('mode') === 'job') {
+      const job = startSopJob({ userId: auth.user.id, token: auth.token, bytes: fileBytes, ext, size: file.size, knowledgeId });
+      return NextResponse.json({ jobId: job.id }, { status: 202, headers: { 'Cache-Control': 'no-store' } });
     }
-
-    content = content.trim();
-    if (!content) {
-      return NextResponse.json({ error: 'Dokumen tidak memuat teks narasi yang terbaca.' }, { status: 400 });
-    }
-
-    const id = randomUUID();
-    const filename = 'SOP-' + id.slice(0, 8);
-    const protectedText = await protectSopText(content, req.signal);
-    if (knowledgeId) await indexProtectedSop(knowledgeId, protectedText, filename + '.txt', auth.token);
-    return NextResponse.json({
-      id,
-      filename: filename + ext,
-      size: file.size,
-      ...(pages ? { pages } : {}),
-      ...(ocrPages?.length ? { ocrPages } : {}),
-      ...(knowledgeId ? { indexed: true } : {}),
-      content: protectedText,
-    }, { headers: { 'Cache-Control': 'no-store' } });
+    const result = await processSopUpload({ bytes: fileBytes, ext, size: file.size, knowledgeId, token: auth.token, signal: req.signal });
+    return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err: unknown) {
     if (err instanceof SopPrivacyError) return NextResponse.json({ error: err.message }, { status: err.status });
     return NextResponse.json({ error: 'Gagal mengunggah berkas SOP.' }, { status: 500 });

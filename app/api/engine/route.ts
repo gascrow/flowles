@@ -11,6 +11,8 @@ export const maxDuration = 300;
  * on the server (CAMUNDA_URL), never by the browser, like the AI connection.
  */
 const ENGINE_URL = (process.env.CAMUNDA_URL || 'http://localhost:8090/engine-rest').replace(/\/$/, '');
+/** Base for Cockpit/Tasklist links in the browser: the engine's public address when it differs (Docker). */
+const LINK_URL = (process.env.CAMUNDA_PUBLIC_URL || ENGINE_URL).replace(/\/$/, '');
 const MAX_XML = 2_000_000;
 
 /** Is the engine reachable? */
@@ -18,7 +20,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
   if (auth instanceof NextResponse) return auth;
   const version = await createEngineClient(ENGINE_URL, 3000).version();
-  return NextResponse.json({ reachable: version !== null, version, engine: 'Camunda 7', url: ENGINE_URL, cockpit: cockpitUrl(ENGINE_URL) });
+  return NextResponse.json({ reachable: version !== null, version, engine: 'Camunda 7', url: ENGINE_URL, cockpit: cockpitUrl(LINK_URL) });
 }
 
 /** Deploy the diagram and run one test instance to the end (mode 'start': only start it, for Tasklist). */
@@ -43,17 +45,17 @@ export async function POST(req: NextRequest) {
     if (mode === 'paths') {
       try {
         const report = await runAllPaths(client, label, ready);
-        return NextResponse.json({ engine: `Camunda ${version}`, mode: 'paths', ...report, cockpit: cockpitUrl(ENGINE_URL, report.processDefinitionId) });
+        return NextResponse.json({ engine: `Camunda ${version}`, mode: 'paths', ...report, cockpit: cockpitUrl(LINK_URL, report.processDefinitionId) });
       } catch (err: any) {
         return NextResponse.json({ error: err?.message || 'Uji semua jalur gagal.' }, { status: 422 });
       }
     }
     if (mode === 'start') {
       const started = await client.start(label, ready);
-      return NextResponse.json({ engine: `Camunda ${version}`, ...started, tasklist: tasklistUrl(ENGINE_URL), cockpit: cockpitUrl(ENGINE_URL, started.processDefinitionId) });
+      return NextResponse.json({ engine: `Camunda ${version}`, ...started, tasklist: tasklistUrl(LINK_URL), cockpit: cockpitUrl(LINK_URL, started.processDefinitionId) });
     }
     const result = await client.run(label, ready);
-    return NextResponse.json({ engine: `Camunda ${version}`, ...result, cockpit: cockpitUrl(ENGINE_URL, result.processDefinitionId) });
+    return NextResponse.json({ engine: `Camunda ${version}`, ...result, cockpit: cockpitUrl(LINK_URL, result.processDefinitionId) });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Uji di engine gagal.' }, { status: 500 });
   }

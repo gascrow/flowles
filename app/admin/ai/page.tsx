@@ -1,5 +1,6 @@
 'use client';
 
+import { Select } from '@/components/ui/Select';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Cloud, Server, Loader2, CheckCircle2, AlertCircle, Plug, Save, ArrowUp, ArrowDown, X, RefreshCw, Link2 } from 'lucide-react';
 import { AdminTopbar } from '@/components/admin/AdminTopbar';
@@ -17,7 +18,7 @@ type TestResult = { ok: boolean; ms: number; reply?: string; error?: string };
 
 const card = 'rounded-[20px] border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-5 sm:p-6 shadow-xs';
 const input =
-  'w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-neutral-900 dark:text-neutral-100 outline-none focus:border-neutral-500';
+  'w-full rounded-full border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm text-neutral-900 dark:text-neutral-100 outline-none focus:border-neutral-500';
 const label = 'block text-xs font-medium text-neutral-600 dark:text-neutral-300 mb-1.5';
 const primaryBtn =
   'h-9 px-4 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-neutral-800 dark:hover:bg-neutral-100 disabled:opacity-50';
@@ -274,11 +275,17 @@ export default function AiConnectionsPage() {
             <div className="space-y-3">
               <div>
                 <label className={label}>Penyedia</label>
-                <select className={input} value={provider} onChange={(e) => setProvider(e.target.value)}>
-                  <option value="gemini">Google Gemini</option>
-                  <option value="openai">OpenAI</option>
-                  <option value="custom">Lainnya (OpenAI-compatible)</option>
-                </select>
+                <Select
+                  className="w-full"
+                  ariaLabel="Penyedia AI"
+                  value={provider}
+                  onChange={setProvider}
+                  options={[
+                    { value: 'gemini', label: 'Google Gemini' },
+                    { value: 'openai', label: 'OpenAI' },
+                    { value: 'custom', label: 'Lainnya (OpenAI-compatible)' },
+                  ]}
+                />
               </div>
               {provider === 'custom' && (
                 <div>
@@ -356,23 +363,18 @@ export default function AiConnectionsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="space-y-2">
               <label className={label}>Model utama</label>
-              <select className={input} value={mainModel} onChange={(e) => setMainModel(e.target.value)}>
-                {mainModel && !sourceOf(mainModel) && <option value={mainModel}>{short(mainModel)} (tidak terdaftar)</option>}
-                {cloudModels.length > 0 && (
-                  <optgroup label="Cloud">
-                    {cloudModels.map((m) => (
-                      <option key={m.id} value={m.id}>{short(m.id)}</option>
-                    ))}
-                  </optgroup>
-                )}
-                {onpremModels.length > 0 && (
-                  <optgroup label="On-premise">
-                    {onpremModels.map((m) => (
-                      <option key={m.id} value={m.id}>{m.id}</option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
+              <Select
+                className="w-full"
+                ariaLabel="Model utama"
+                placeholder="Pilih model"
+                value={mainModel}
+                onChange={setMainModel}
+                options={[
+                  ...(mainModel && !sourceOf(mainModel) ? [{ value: mainModel, label: `${short(mainModel)} (tidak terdaftar)` }] : []),
+                  ...cloudModels.map((m) => ({ value: m.id, label: short(m.id), hint: 'Cloud' })),
+                  ...onpremModels.map((m) => ({ value: m.id, label: m.id, hint: 'On-premise' })),
+                ]}
+              />
               <div className="flex items-center gap-2">
                 <button onClick={() => mainModel && testModel(mainModel)} disabled={!mainModel} className={ghostBtn}>
                   <Plug size={13} /> Tes model utama
@@ -397,20 +399,16 @@ export default function AiConnectionsPage() {
                 </div>
               ))}
               {fallbacks.length < 5 && (
-                <select
-                  className={input}
+                <Select
+                  className="w-full"
+                  ariaLabel="Tambah model cadangan"
+                  placeholder="+ Tambah model cadangan"
                   value=""
-                  onChange={(e) => e.target.value && setFallbacks((f) => [...f, e.target.value])}
-                >
-                  <option value="">+ Tambah model cadangan</option>
-                  {models
+                  onChange={(v) => setFallbacks((f) => [...f, v])}
+                  options={models
                     .filter((m) => m.id !== mainModel && !fallbacks.includes(m.id))
-                    .map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {short(m.id)} ({m.source === 'onprem' ? 'on-premise' : 'cloud'})
-                      </option>
-                    ))}
-                </select>
+                    .map((m) => ({ value: m.id, label: short(m.id), hint: m.source === 'onprem' ? 'On-premise' : 'Cloud' }))}
+                />
               )}
             </div>
           </div>

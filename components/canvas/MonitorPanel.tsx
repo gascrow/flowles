@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, X, Upload, Server, Download, FlaskConical, AlertTriangle, Lightbulb, Loader2, Shuffle } from 'lucide-react';
 import { simulateWhatIf, type WhatIfKind } from '@/lib/engine/whatif';
+import { Select } from '@/components/ui/Select';
 import { analyzeLog, formatDuration, logTemplateCsv, parseEventLogCsv, simulatedLog, type EventRow, type MonitorReport } from '@/lib/engine/monitor';
 import type { InspectMarks } from '@/components/canvas/QualityPanel';
 
@@ -244,22 +245,28 @@ export const MonitorPanel: React.FC<Props> = ({ xml, name, onClose, onMarks, onP
               </p>
               <p className="text-[11px] text-neutral-500">Perkirakan dampak perubahan sebelum SOP diubah, dari kasus yang benar-benar terjadi.</p>
               <div className="grid grid-cols-2 gap-1.5">
-                <select value={wiStep} onChange={(e) => setWiStep(e.target.value)} className="col-span-2 h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-2 text-[11px]">
-                  <option value="">Pilih langkah…</option>
-                  {report.steps
-                    .filter((s) => s.elementId)
-                    .map((s) => (
-                      <option key={s.elementId} value={s.elementId}>
-                        {s.name}
-                      </option>
-                    ))}
-                </select>
-                <select value={wiKind} onChange={(e) => setWiKind(e.target.value as WhatIfKind)} className="h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-2 text-[11px]">
-                  <option value="faster">Lebih cepat (delegasi)</option>
-                  <option value="capAtSla">Selalu dalam batas waktu</option>
-                  <option value="noRework">Tanpa revisi berulang</option>
-                  <option value="remove">Digabung / dihapus</option>
-                </select>
+                <Select
+                  size="sm"
+                  className="col-span-2 w-full"
+                  ariaLabel="Langkah yang diubah"
+                  placeholder="Pilih langkah…"
+                  value={wiStep}
+                  onChange={setWiStep}
+                  options={report.steps.filter((s) => s.elementId).map((s) => ({ value: s.elementId!, label: s.name }))}
+                />
+                <Select
+                  size="sm"
+                  className="w-full"
+                  ariaLabel="Jenis perubahan"
+                  value={wiKind}
+                  onChange={setWiKind}
+                  options={[
+                    { value: 'faster', label: 'Lebih cepat (delegasi)' },
+                    { value: 'capAtSla', label: 'Selalu dalam batas waktu' },
+                    { value: 'noRework', label: 'Tanpa revisi berulang' },
+                    { value: 'remove', label: 'Digabung / dihapus' },
+                  ]}
+                />
                 {wiKind === 'faster' ? (
                   <label className="flex items-center gap-1.5 text-[11px] text-neutral-600 dark:text-neutral-300">
                     <input type="range" min={10} max={80} step={10} value={wiPct} onChange={(e) => setWiPct(Number(e.target.value))} className="flex-1" aria-label="Persen lebih cepat" />

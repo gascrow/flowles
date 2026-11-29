@@ -69,3 +69,31 @@ class SopPrivacyTest(unittest.TestCase):
         text = "Kepala Bagian Umum menyetujui. Subbagian Kepegawaian mencatat. Rina Harsanti mengajukan."
         result = redact_sop(text, [('Kepala Bagian Umum', 'ORG'), ('Subbagian Kepegawaian', 'ORG'), ('Rina Harsanti', 'PER')])
         self.assertEqual(result, "Kepala Bagian Umum menyetujui. Subbagian Kepegawaian mencatat. Orang 1 mengajukan.")
+
+    def test_keeps_capitalised_headings_acronyms_and_public_bodies(self):
+        text = (
+            "PROTOKOLER PENERIMAAN TAMU\nTamu datang dan tamu diterima oleh petugas. Pengajuan oleh PNS ke BKD Provinsi Jambi.\n"
+            "HORTIKULTURA DAN PETERNAKAN\nKasubbag menerbitkan SPM dan DP3. Rina Harsanti mengajukan syarat-syarat."
+        )
+        result = redact_sop(text, [
+            ('TAMU', 'PER'), ('PENERIMAAN', 'ORG'), ('PNS', 'ORG'), ('BKD Provinsi Jambi', 'ORG'), ('Jambi', 'ORG'),
+            ('HORTIKULTURA DAN', 'ORG'), ('SPM', 'PER'), ('DP3', 'PER'), ('syarat-syarat', 'PER'), ('Rina Harsanti', 'PER'),
+        ])
+        self.assertEqual(result, text.replace('Rina Harsanti', 'Orang 1'))
+
+    def test_still_masks_capitalised_person_names(self):
+        text = 'DITETAPKAN OLEH\nKEPALA DINAS\nAKHMAD MAUSHUL\nNIP. 19651211'
+        self.assertNotIn('AKHMAD MAUSHUL', redact_sop(text, [('AKHMAD MAUSHUL', 'PER')]))
+
+    def test_keeps_capitalised_title_words_but_not_a_name_written_both_ways(self):
+        text = 'KENAIKAN GAJI BERKALA\nKenaikan Gaji Berkala diajukan. RINA HARSANTI menyetujui. Rina Harsanti mencatat.'
+        result = redact_sop(text, [('BERKALA', 'ORG'), ('RINA HARSANTI', 'PER'), ('Rina Harsanti', 'PER')])
+        self.assertIn('KENAIKAN GAJI BERKALA', result)
+        self.assertNotIn('RINA', result)
+        self.assertNotIn('Rina', result)
+
+    def test_masks_civil_servant_numbers(self):
+        text = 'DITETAPKAN OLEH KEPALA DINAS\nNIP. 19651211 199009 1 001\nVerifikator NIP: 196512111990091001'
+        result = redact_sop(text, [])
+        self.assertNotIn('19651211', result)
+        self.assertEqual(result.count('NIP [NIP]'), 2)

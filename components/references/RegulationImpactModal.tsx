@@ -1,5 +1,7 @@
 'use client';
 
+import { createPortal } from 'react-dom';
+import { Select } from '@/components/ui/Select';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, GitCompare, Upload, Loader2, CheckCircle2, AlertTriangle, ExternalLink, Clock, Plus, Minus } from 'lucide-react';
 import { type ReferenceRow, createReference, getReference } from '@/lib/api/references';
@@ -7,6 +9,7 @@ import { getDiagram, listDiagrams, updateDiagram, type DiagramDetail } from '@/l
 import { applyDeadlineUpdate, diffRegulation, impactOnProcess, wordDiff, type RegulationDiff, type StepImpact } from '@/lib/references/impact';
 import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
 import { ProgressGlide, ShimmerText } from '@/components/ui/AiWorking';
+import { uploadSopFile } from '@/lib/client/uploadSop';
 
 interface Affected {
   diagram: DiagramDetail;
@@ -81,11 +84,8 @@ export const RegulationImpactModal: React.FC<{ base: ReferenceRow; rows: Referen
     setError('');
     setPhase('reading');
     try {
-      const form = new FormData();
-      form.append('file', file);
-      const res = await fetch('/api/upload-sop', { method: 'POST', body: form });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || typeof json.content !== 'string') throw new Error(json.error || `Gagal membaca ${file.name}.`);
+      const json = await uploadSopFile(file);
+      if (typeof json?.content !== 'string') throw new Error(`Gagal membaca ${file.name}.`);
       const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
       const row = await createReference({
         title: `${base.title} (versi baru)`,
@@ -133,7 +133,7 @@ export const RegulationImpactModal: React.FC<{ base: ReferenceRow; rows: Referen
 
   const btn = 'inline-flex items-center gap-1 text-[11px] px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-600 text-neutral-800 dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-800 disabled:opacity-50';
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
       <div className="w-full max-w-3xl max-h-[calc(100vh-32px)] flex flex-col rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Dampak perubahan peraturan">
         <div className="px-5 py-3.5 border-b border-neutral-100 dark:border-neutral-800 flex items-center gap-2">
@@ -142,7 +142,7 @@ export const RegulationImpactModal: React.FC<{ base: ReferenceRow; rows: Referen
             <p className="text-sm font-semibold text-neutral-900 dark:text-white">Dampak perubahan peraturan</p>
             <p className="text-[11px] text-neutral-500 truncate">Versi lama: {base.title}</p>
           </div>
-          <button onClick={onClose} aria-label="Tutup" className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-800 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800">
+          <button onClick={onClose} aria-label="Tutup" className="p-1.5 rounded-full text-neutral-400 hover:text-neutral-800 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800">
             <X size={16} />
           </button>
         </div>
@@ -150,22 +150,19 @@ export const RegulationImpactModal: React.FC<{ base: ReferenceRow; rows: Referen
         <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-neutral-600 dark:text-neutral-300">Versi baru:</span>
-            <select
+            <Select
+              size="sm"
+              className="max-w-[320px]"
+              ariaLabel="Versi baru dari pustaka"
+              placeholder="Pilih dari pustaka…"
               value={newId}
-              onChange={(e) => {
-                setNewId(e.target.value);
-                if (e.target.value) run(e.target.value);
-              }}
               disabled={phase === 'reading' || phase === 'scanning'}
-              className="h-8 max-w-[320px] rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-2 text-xs"
-            >
-              <option value="">Pilih dari pustaka…</option>
-              {others.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.title}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => {
+                setNewId(v);
+                if (v) run(v);
+              }}
+              options={others.map((r) => ({ value: r.id, label: r.title }))}
+            />
             <span className="text-neutral-400">atau</span>
             <button onClick={() => fileRef.current?.click()} disabled={phase === 'reading' || phase === 'scanning'} className={btn}>
               <Upload size={12} /> Unggah versi baru
@@ -226,7 +223,7 @@ export const RegulationImpactModal: React.FC<{ base: ReferenceRow; rows: Referen
                     onClick={async () => {
                       for (const a of affected) if (a.impacts.some((i) => i.kind === 'deadline' || i.kind === 'new')) await apply(a);
                     }}
-                    className="text-[11px] px-2.5 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium"
+                    className="text-[11px] px-2.5 py-1.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium"
                   >
                     Perbarui semua batas waktu ({totals.actionable})
                   </button>
@@ -318,6 +315,7 @@ export const RegulationImpactModal: React.FC<{ base: ReferenceRow; rows: Referen
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

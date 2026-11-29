@@ -68,7 +68,9 @@ export const CompliancePanel: React.FC<Props> = ({ process, onClose, onMarks, on
                 <span className="min-w-0 space-y-0.5">
                   <span className="block font-medium text-neutral-900 dark:text-neutral-100">{f.title}</span>
                   <span className="block text-neutral-700 dark:text-neutral-200">{f.message}</span>
-                  <span className="block text-[11px] text-neutral-500 dark:text-neutral-400">Dasar: {f.basis}</span>
+                  <span className="block text-[11px] text-neutral-500 dark:text-neutral-400">
+                    Dasar: {f.basis}
+                  </span>
                 </span>
               </button>
               {f.instruction && (
@@ -109,7 +111,7 @@ export const CompliancePanel: React.FC<Props> = ({ process, onClose, onMarks, on
         )}
 
         <p className="text-[10px] text-neutral-400 leading-relaxed">
-          Dihitung dari alur dan jabatan di diagram, tanpa AI. Aturan organisasi diatur admin di Aturan Kepatuhan. Diagram baru berubah setelah usulan dikonfirmasi di chat.
+          Dihitung dari alur dan jabatan di diagram, tanpa AI. Prinsip bawaan berdasar PP 60/2008 (SPIP) dan UU 25/2009. Aturan tambahan Anda diatur di Dashboard &gt; Pustaka Referensi &gt; Aturan kepatuhan, masing-masing merujuk dokumen di Pustaka. Diagram baru berubah setelah usulan dikonfirmasi di chat.
         </p>
       </div>
     </aside>

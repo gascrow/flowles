@@ -210,7 +210,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
                       >
                         {covered ? <Check size={8} strokeWidth={4} className="text-white" /> : <span className="w-1 h-1 rounded-full bg-white" />}
                       </span>
-                      <div className={`rounded-full px-2 py-1 -mx-2 ${isSelected ? 'bg-blue-50 dark:bg-blue-950/40' : ''}`}>
+                      <div className={`rounded-xl px-2 py-1 -mx-2 ${isSelected ? 'bg-blue-50 dark:bg-blue-950/40' : ''}`}>
                         <p className="text-[13px] leading-relaxed text-neutral-800 dark:text-neutral-100">{s.text}</p>
                         {covered ? (
                           <div className="mt-1 flex flex-wrap gap-1">
@@ -265,7 +265,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
                     </p>
                   </div>
                   {assumptions.map((el) => (
-                    <div key={el.id} className="flex items-center gap-2 rounded-full border border-neutral-100 dark:border-neutral-800 px-2 py-1.5">
+                    <div key={el.id} className="flex items-center gap-2 rounded-xl border border-neutral-100 dark:border-neutral-800 px-2 py-1.5">
                       <button onClick={() => onSelectElement?.(el.id)} className="min-w-0 flex-1 text-left" title="Pilih di kanvas">
                         <span className="block text-xs text-neutral-900 dark:text-white truncate">{el.name || el.id}</span>
                         <span className="block text-[10px] text-neutral-500">

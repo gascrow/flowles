@@ -51,7 +51,8 @@ test('sends only the protected text to Knowledge after verifying write access', 
     if (path === '/api/v1/files/') {
       const file = (init.body as FormData).get('file');
       assert.ok(file instanceof Blob);
-      assert.equal((file as File).name, 'SOP-test.txt');
+      // Knowledge receives the masked text as Markdown, so headings and tables keep their structure.
+      assert.equal((file as File).name, 'SOP-test.md');
       assert.equal(await file.text(), 'Tim Pengadaan menghubungi Perusahaan 1.');
       return Response.json({ id: 'protected-file' });
     }

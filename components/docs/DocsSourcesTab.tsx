@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmAction } from '@/components/ui/ConfirmDialog';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -32,6 +33,7 @@ import { useReferenceSop } from '@/lib/discover/selection';
 import { REFERENCE_SOPS, ReferenceSop } from '@/lib/discover/library';
 import { formatSize } from '@/lib/chat/attachments';
 import { relativeTime } from '@/lib/chat/history';
+import { uploadSopFile } from '@/lib/client/uploadSop';
 
 const ACCEPTED_FILE_TYPES = ['.pdf', '.docx', '.txt', '.md'];
 
@@ -86,7 +88,7 @@ export const DocsSourcesTab: React.FC<DocsSourcesTabProps> = ({ isNarrow: propIs
   }, []);
 
   const handleDelete = async (row: ReferenceRow) => {
-    if (!window.confirm(`Hapus sumber "${row.title}"?`)) return;
+    if (!(await confirmAction({ title: `Hapus sumber "${row.title}"?`, confirmLabel: 'Hapus', danger: true }))) return;
     try {
       await deleteReference(row.id);
       if (selected.includes(row.id)) toggle(row.id);
@@ -356,6 +358,7 @@ const AddSourceModal: React.FC<AddSourceModalProps> = ({ initialMode = 'file', o
   const [activePill, setActivePill] = useState<'file' | 'web' | 'note' | 'sop'>(initialMode);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState('');
 
   // File state
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -380,13 +383,8 @@ const AddSourceModal: React.FC<AddSourceModalProps> = ({ initialMode = 'file', o
     setError('');
     setLoading(true);
     try {
-      const form = new FormData();
-      form.append('file', f);
-      const res = await fetch('/api/upload-sop', { method: 'POST', body: form });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || typeof json.content !== 'string') {
-        throw new Error(json.error || `Gagal membaca berkas ${f.name}.`);
-      }
+      const json = await uploadSopFile(f, { onProgress: (p) => setUploadProgress(p.label) });
+      if (typeof json?.content !== 'string') throw new Error(`Gagal membaca berkas ${f.name}.`);
       const ext = f.name.slice(f.name.lastIndexOf('.')).toLowerCase();
       await createReference({
         title: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || f.name,
@@ -401,6 +399,7 @@ const AddSourceModal: React.FC<AddSourceModalProps> = ({ initialMode = 'file', o
       setError(err?.message || 'Gagal mengunggah berkas.');
     } finally {
       setLoading(false);
+      setUploadProgress('');
     }
   };
 
@@ -683,7 +682,7 @@ const AddSourceModal: React.FC<AddSourceModalProps> = ({ initialMode = 'file', o
                     className="w-full h-8 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-md font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
                   >
                     {loading && <Loader2 size={13} className="animate-spin" />}
-                    <span>{loading ? 'Mengunggah...' : 'Simpan Sumber Berkas'}</span>
+                    <span>{loading ? `${uploadProgress || 'Mengunggah'}...` : 'Simpan Sumber Berkas'}</span>
                   </button>
                 </div>
               )}

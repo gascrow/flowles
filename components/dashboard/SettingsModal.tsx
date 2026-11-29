@@ -1,5 +1,7 @@
 'use client';
 
+import { Select } from '@/components/ui/Select';
+import { confirmAction } from '@/components/ui/ConfirmDialog';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Users,
@@ -37,7 +39,7 @@ const NAV: { group: string; items: { id: SettingsSection; label: string; icon: R
 ];
 
 const inputCls =
-  'w-full h-9 px-3 text-xs rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800/80 outline-none focus:border-blue-500 dark:focus:border-blue-400 text-neutral-900 dark:text-white transition-colors';
+  'w-full h-9 px-3 text-xs rounded-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800/80 outline-none focus:border-blue-500 dark:focus:border-blue-400 text-neutral-900 dark:text-white transition-colors';
 const selectCls =
   'w-full h-9 px-3 text-xs rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800/80 outline-none focus:border-blue-500 dark:focus:border-blue-400 text-neutral-900 dark:text-white appearance-none pr-8 cursor-pointer transition-colors';
 
@@ -116,12 +118,12 @@ export const SettingsModal: React.FC = () => {
     toast.success('Akses tautan diperbarui', acc);
   };
 
-  const handleDeleteTeam = () => {
+  const handleDeleteTeam = async () => {
     if (isPersonal) {
       toast.error('Tim pribadi tidak dapat dihapus');
       return;
     }
-    if (!confirm(`Hapus tim "${activeTeam.name}" beserta seluruh folder & file-nya? Tindakan ini tidak dapat dibatalkan.`)) return;
+    if (!(await confirmAction({ title: `Hapus tim "${activeTeam.name}"?`, message: 'Seluruh folder dan file tim ini ikut terhapus. Tindakan ini tidak dapat dibatalkan.', confirmLabel: 'Hapus tim', danger: true }))) return;
     if (deleteTeam(activeTeam.id)) {
       toast.success('Tim berhasil dihapus');
       closeSettings();
@@ -175,8 +177,8 @@ export const SettingsModal: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  const handleDeleteAccount = () => {
-    if (!confirm('Hapus akun Anda? Seluruh data akun akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.')) return;
+  const handleDeleteAccount = async () => {
+    if (!(await confirmAction({ title: 'Hapus akun Anda?', message: 'Seluruh data akun dihapus permanen. Tindakan ini tidak dapat dibatalkan.', confirmLabel: 'Hapus akun', danger: true }))) return;
     toast.error('Aksi dibatasi', 'Hubungi administrator untuk menghapus akun Anda.');
   };
 
@@ -304,17 +306,17 @@ export const SettingsModal: React.FC = () => {
                       <label className="text-xs font-medium text-neutral-700 dark:text-neutral-300 block mb-1.5">
                         Jenis organisasi
                       </label>
-                      <select
+                      <Select
+                        className="w-full"
+                        ariaLabel="Jenis organisasi"
+                        placeholder="Pilih jenis organisasi"
                         value={orgType || ''}
-                        onChange={(e) => e.target.value && setOrgType(e.target.value as OrgType)}
-                        className={inputCls}
-                      >
-                        <option value="" disabled>
-                          Pilih jenis organisasi
-                        </option>
-                        <option value="pemerintah">{ORG_LABEL.pemerintah}</option>
-                        <option value="perusahaan">{ORG_LABEL.perusahaan}</option>
-                      </select>
+                        onChange={(v) => setOrgType(v as OrgType)}
+                        options={[
+                          { value: 'pemerintah', label: ORG_LABEL.pemerintah },
+                          { value: 'perusahaan', label: ORG_LABEL.perusahaan },
+                        ]}
+                      />
                       <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1">
                         Menyesuaikan contoh SOP, istilah yang dipakai AI, dan template dokumen SOP.
                       </p>

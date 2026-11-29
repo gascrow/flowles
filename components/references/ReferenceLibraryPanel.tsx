@@ -1,7 +1,11 @@
 'use client';
 
+import { confirmAction } from '@/components/ui/ConfirmDialog';
+import { ComplianceRulesTab } from '@/components/references/ComplianceRulesTab';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { PRIMARY_BTN, SEARCH_ICON, SEARCH_INPUT, SEARCH_WRAP, SEGMENT, SEGMENT_BTN, TOOLBAR, TOOLBAR_RIGHT } from '@/components/ui/toolbar';
 import React, { useEffect, useRef, useState } from 'react';
-import { Library, Upload, Loader2, Trash2, FileText, Search, Check, GitCompare } from 'lucide-react';
+import { Upload, Loader2, Trash2, FileText, Search, Check, GitCompare } from 'lucide-react';
 import { RegulationImpactModal } from '@/components/references/RegulationImpactModal';
 import { ReferenceRow, createReference, deleteReference, listReferences } from '@/lib/api/references';
 import { useSelectedReferences, MAX_SELECTED_REFERENCES } from '@/lib/references/selection';
@@ -10,6 +14,7 @@ import { relativeTime } from '@/lib/chat/history';
 import { useWorkspace } from '@/components/dashboard/WorkspaceContext';
 import { useToast } from '@/components/ui/Toast';
 import { DemoInteractiveTooltip } from '@/components/demo/DemoInteractiveTooltip';
+import { uploadSopFile } from '@/lib/client/uploadSop';
 
 const ACCEPTED = ['.pdf', '.docx', '.txt', '.md'];
 
@@ -26,6 +31,10 @@ export const ReferenceLibraryPanel: React.FC = () => {
   const [uploading, setUploading] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [compareBase, setCompareBase] = useState<ReferenceRow | null>(null);
+  // Dokumen: the regulations and documents themselves. Aturan: checks taken from them, run on every SOP.
+  const [tab, setTab] = useState<'docs' | 'rules'>('docs');
+  // The rules tab puts its buttons into the shared toolbar row.
+  const [ruleActions, setRuleActions] = useState<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const { selected, toggle } = useSelectedReferences();
   const { isDemo } = useWorkspace();
@@ -55,17 +64,16 @@ export const ReferenceLibraryPanel: React.FC = () => {
       }
       setUploading(file.name);
       try {
-        const form = new FormData();
-        form.append('file', file);
-        if (destination) form.append('knowledgeId', destination);
-        const res = await fetch('/api/upload-sop', { method: 'POST', body: form });
-        const json = await res.json().catch(() => ({}));
-        if (res.ok && destination && json.indexed === true) {
+        const json = await uploadSopFile(file, {
+          knowledgeId: destination || undefined,
+          onProgress: (p) => setUploading(`${file.name}: ${p.label.toLowerCase()}`),
+        });
+        if (destination && json?.indexed === true) {
           setIndexed((count) => count + 1);
           continue;
         }
-        if (destination) throw new Error(json.error || 'Knowledge belum mengonfirmasi pengindeksan.');
-        if (!res.ok || typeof json.content !== 'string') throw new Error(json.error || `Gagal membaca ${file.name}.`);
+        if (destination) throw new Error('Knowledge belum mengonfirmasi pengindeksan.');
+        if (typeof json?.content !== 'string') throw new Error(`Gagal membaca ${file.name}.`);
         const filename = typeof json.filename === 'string' ? json.filename : 'SOP' + ext;
         await createReference({
           title: filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || filename,
@@ -85,7 +93,7 @@ export const ReferenceLibraryPanel: React.FC = () => {
   };
 
   const remove = async (row: ReferenceRow) => {
-    if (!window.confirm(`Hapus "${row.title}" dari pustaka? Dokumen ini dihapus permanen dan tidak bisa dikembalikan.`)) return;
+    if (!(await confirmAction({ title: `Hapus "${row.title}" dari pustaka?`, message: 'Dokumen ini dihapus permanen dan tidak bisa dikembalikan.', confirmLabel: 'Hapus', danger: true }))) return;
     try {
       await deleteReference(row.id);
       if (selected.includes(row.id)) toggle(row.id);
@@ -108,72 +116,83 @@ export const ReferenceLibraryPanel: React.FC = () => {
         if (files.length && !uploading) upload(files);
       }}
     >
-      <div>
-        <h2 className="text-base font-semibold text-neutral-900 dark:text-white flex items-center gap-2">
-          <Library size={16} /> Pustaka Referensi
-        </h2>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 max-w-2xl leading-relaxed">
-          Unggah dokumen yang relevan: peraturan, SOP lama, struktur organisasi, atau daftar jabatan. Dokumen yang ditandai{' '}
-          <b>Dipakai di chat</b> dicari setiap kali AI menjawab atau membuat diagram, dan bagian yang dipakai dikutip sebagai sumber [R1], [R2]
-          yang dicek kebenarannya. Pustaka pribadi hanya bisa dilihat oleh akun Anda.
-        </p>
+      <div className={TOOLBAR}>
+        <div className={SEGMENT}>
+          {(
+            [
+              ['docs', `Dokumen${rows ? ` (${rows.length})` : ''}`],
+              ['rules', 'Aturan kepatuhan'],
+            ] as const
+          ).map(([id, text]) => (
+            <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id} className={SEGMENT_BTN}>
+              {text}
+            </button>
+          ))}
+        </div>
+        {tab === 'docs' ? (
+          <div className={TOOLBAR_RIGHT}>
+            <label className={SEARCH_WRAP}>
+              <Search size={14} className={SEARCH_ICON} />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari dokumen..." aria-label="Cari dokumen referensi" className={SEARCH_INPUT} />
+            </label>
+            <DemoInteractiveTooltip
+              title="Pustaka Referensi SOP"
+              description="Unggah peraturan perundang-undangan, naskah dinas, atau SOP acuan sebagai sumber pengetahuan AI."
+              position="bottom"
+            >
+              <button
+                onClick={() => {
+                  if (isDemo) {
+                    toast.info('Mode Demo', 'Unggah dokumen referensi SOP memerlukan akun terdaftar.');
+                    return;
+                  }
+                  fileRef.current?.click();
+                }}
+                disabled={!!uploading}
+                className={PRIMARY_BTN}
+              >
+                {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                {uploading ? `Membaca ${uploading}...` : 'Unggah dokumen'}
+              </button>
+            </DemoInteractiveTooltip>
+            <input ref={fileRef} type="file" accept={ACCEPTED.join(',')} multiple className="hidden" onChange={(e) => upload(Array.from(e.target.files || []))} />
+          </div>
+        ) : (
+          <div ref={setRuleActions} className={TOOLBAR_RIGHT} />
+        )}
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-        <DemoInteractiveTooltip
-          title="Pustaka Referensi SOP"
-          description="Unggah peraturan perundang-undangan, naskah dinas, atau SOP acuan sebagai sumber pengetahuan AI."
-          position="bottom"
-        >
-          <button
-            onClick={() => {
-              if (isDemo) {
-                toast.info('Mode Demo', 'Unggah dokumen referensi SOP memerlukan akun terdaftar.');
-                return;
-              }
-              fileRef.current?.click();
-            }}
-            disabled={!!uploading}
-            className="h-9 px-3.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
-          >
-            {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-            {uploading ? `Membaca ${uploading}...` : 'Unggah dokumen'}
-          </button>
-        </DemoInteractiveTooltip>
-        <input ref={fileRef} type="file" accept={ACCEPTED.join(',')} multiple className="hidden" onChange={(e) => upload(Array.from(e.target.files || []))} />
-        <label className="relative flex-1">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari dokumen..."
-            aria-label="Cari dokumen referensi"
-            className="w-full h-9 pl-9 pr-3 text-xs rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 outline-none focus:border-neutral-400"
-          />
-        </label>
-        <span className="text-[11px] text-neutral-500">
-          {selected.length}/{MAX_SELECTED_REFERENCES} dipakai di chat
+      {tab === 'rules' ? (
+        <ComplianceRulesTab documents={(rows || []).map((r) => ({ id: r.id, title: r.title }))} actionsTarget={ruleActions} />
+      ) : (
+      <>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-500">
+        <span>
+          {selected.length}/{MAX_SELECTED_REFERENCES} dokumen dipakai di chat dan pembuatan diagram
         </span>
+        <label className="flex items-center gap-2">
+          ID koleksi Knowledge
+          <input
+            value={knowledgeId}
+            onChange={(event) => setKnowledgeId(event.target.value)}
+            disabled={!!uploading}
+            maxLength={100}
+            placeholder="Opsional"
+            className="w-48 h-8 px-3 rounded-full border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs"
+          />
+          <InfoTip label="Tentang koleksi Knowledge" align="right">
+            Kosongkan untuk menyimpan di pustaka pribadi. Isi dengan ID koleksi Knowledge bila dokumen juga perlu diindeks ke koleksi itu (setelah disamarkan).
+          </InfoTip>
+        </label>
       </div>
-
-      <label className="block text-xs text-neutral-600 dark:text-neutral-400">
-        ID koleksi Knowledge (opsional)
-        <input
-          value={knowledgeId}
-          onChange={(event) => setKnowledgeId(event.target.value)}
-          disabled={!!uploading}
-          maxLength={100}
-          placeholder="Kosongkan untuk menyimpan di pustaka pribadi"
-          className="mt-1 block w-full max-w-sm h-9 px-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900"
-        />
-      </label>
-      {indexed > 0 && <p role="status" className="text-xs text-neutral-600 dark:text-neutral-400">{indexed} dokumen tersamarkan ditambahkan ke Knowledge.</p>}
-      {error && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+      {indexed > 0 && <p role="status" className="text-sm text-neutral-600 dark:text-neutral-400">{indexed} dokumen tersamarkan ditambahkan ke Knowledge.</p>}
+      {error && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
 
       {rows === null ? (
-        <p className="text-xs text-neutral-500 py-6 text-center">Memuat pustaka...</p>
+        <p className="text-sm text-neutral-500 py-6 text-center">Memuat pustaka...</p>
       ) : shown.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-neutral-300 dark:border-neutral-700 py-10 text-center text-xs text-neutral-500 dark:text-neutral-400">
+        <div className="rounded-xl border border-dashed border-neutral-300 dark:border-neutral-700 py-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
           {rows.length ? `Tidak ada dokumen yang cocok dengan "${query}".` : 'Belum ada dokumen. Klik "Unggah dokumen" atau seret berkas PDF/DOCX ke sini.'}
         </div>
       ) : (
@@ -187,8 +206,8 @@ export const ReferenceLibraryPanel: React.FC = () => {
                   <FileText size={15} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold text-neutral-900 dark:text-white truncate">{r.title}</span>
-                  <span className="block text-[11px] text-neutral-500 dark:text-neutral-400">
+                  <span className="block text-sm font-semibold text-neutral-900 dark:text-white truncate">{r.title}</span>
+                  <span className="block text-xs text-neutral-500 dark:text-neutral-400">
                     {(r.kind || 'teks').toUpperCase()}
                     {r.pages ? ` · ${r.pages} halaman` : ''} · {r.words.toLocaleString('id-ID')} kata · {formatSize(r.size)} · diunggah {relativeTime(r.created_at)}
                   </span>
@@ -198,7 +217,7 @@ export const ReferenceLibraryPanel: React.FC = () => {
                   disabled={full}
                   aria-pressed={on}
                   title={full ? `Maksimal ${MAX_SELECTED_REFERENCES} dokumen dipakai sekaligus` : on ? 'Berhenti memakai di chat' : 'Pakai di chat dan pembuatan diagram'}
-                  className={`h-8 px-3 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-40 ${
+                  className={`h-8 px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40 ${
                     on
                       ? 'border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200'
                       : 'border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800'
@@ -210,11 +229,11 @@ export const ReferenceLibraryPanel: React.FC = () => {
                   onClick={() => setCompareBase(r)}
                   title="Bandingkan dengan versi baru peraturan ini dan lihat SOP yang terdampak"
                   aria-label={`Bandingkan versi ${r.title}`}
-                  className="h-8 px-2.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-[11px] font-semibold inline-flex items-center gap-1 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                  className="h-8 px-2.5 rounded-full border border-neutral-200 dark:border-neutral-700 text-xs font-semibold inline-flex items-center gap-1 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800"
                 >
                   <GitCompare size={12} /> <span className="hidden sm:inline">Versi baru</span>
                 </button>
-                <button onClick={() => remove(r)} title="Hapus dokumen" aria-label={`Hapus ${r.title}`} className="p-2 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                <button onClick={() => remove(r)} title="Hapus dokumen" aria-label={`Hapus ${r.title}`} className="p-2 rounded-full text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">
                   <Trash2 size={14} />
                 </button>
               </div>
@@ -223,6 +242,8 @@ export const ReferenceLibraryPanel: React.FC = () => {
         </div>
       )}
       {compareBase && rows && <RegulationImpactModal base={compareBase} rows={rows} onClose={() => setCompareBase(null)} onUploaded={load} />}
+      </>
+      )}
     </section>
   );
 };

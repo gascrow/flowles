@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmAction } from '@/components/ui/ConfirmDialog';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Menu as MenuIcon,
@@ -40,8 +41,10 @@ import { useFileActions, useBuiltinPresets } from '@/components/dashboard/FileAc
 import { DiscoverSopPanel } from '@/components/discover/DiscoverSopPanel';
 import { ReferenceLibraryPanel } from '@/components/references/ReferenceLibraryPanel';
 import { PortfolioPanel } from '@/components/portfolio/PortfolioPanel';
+import { BookImportProgress } from '@/components/portfolio/BookImportProgress';
 import { UserAvatar } from '@/components/dashboard/UserSidebar';
 import { useToast } from '@/components/ui/Toast';
+import { InfoTip } from '@/components/ui/InfoTip';
 import { DemoInteractiveTooltip } from '@/components/demo/DemoInteractiveTooltip';
 
 const FILE_TABS: { id: FilesTab; label: string }[] = [
@@ -112,6 +115,10 @@ export function UserDashboardView() {
   const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
   const [renameFolderValue, setRenameFolderValue] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
+  // Files picked for a bulk action, and the last one clicked (Shift-click selects the range up to it).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
+  const [lastPicked, setLastPicked] = useState<string | null>(null);
   const [presetTitle, setPresetTitle] = useState('');
   const [presetPrompt, setPresetPrompt] = useState('');
 
@@ -129,6 +136,9 @@ export function UserDashboardView() {
     setMenuId(null);
     setMoveMenuId(null);
     setRenamingId(null);
+    setSelected(new Set());
+    setBulkMoveOpen(false);
+    setLastPicked(null);
   }, [activeView, filesTab]);
 
   const folderName = (id?: string | null) => (id ? folders.find((f) => f.id === id)?.name : undefined);
@@ -228,13 +238,13 @@ export function UserDashboardView() {
     restoreProcess(p.id);
     toast.success('File dipulihkan', `"${p.title}" kembali ke daftar file.`);
   };
-  const doPermanentDelete = (p: ProcessItem) => {
+  const doPermanentDelete = async (p: ProcessItem) => {
     closeMenus();
     if (isDemo) {
       toast.info('Mode Demo', 'Penghapusan file aktif setelah mendaftar akun.');
       return;
     }
-    if (!confirm(`Hapus permanen "${p.title}"? Tindakan ini tidak dapat dibatalkan.`)) return;
+    if (!(await confirmAction({ title: `Hapus permanen "${p.title}"?`, message: 'File ini dihapus dari server dan tidak bisa dipulihkan.', confirmLabel: 'Hapus permanen', danger: true }))) return;
     permanentDeleteProcess(p.id);
     toast.success('Dihapus permanen', `"${p.title}" telah dihapus.`);
   };
@@ -246,6 +256,67 @@ export function UserDashboardView() {
     }
     updateProcess(p.id, { folderId: target });
     toast.success('File dipindahkan', target ? `Ke folder "${folderName(target)}".` : 'Ke Tanpa folder.');
+  };
+
+  // ---------- Bulk actions ----------
+  // Only files still listed count (a search or another view may hide some that were picked).
+  const picked = files.filter((p) => selected.has(p.id));
+  const allPicked = files.length > 0 && picked.length === files.length;
+  const clearSelection = () => {
+    setSelected(new Set());
+    setBulkMoveOpen(false);
+    setLastPicked(null);
+  };
+  const togglePick = (p: ProcessItem, range: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      const on = !prev.has(p.id);
+      const from = range && lastPicked ? files.findIndex((f) => f.id === lastPicked) : -1;
+      const to = files.findIndex((f) => f.id === p.id);
+      const ids = from >= 0 && to >= 0 ? files.slice(Math.min(from, to), Math.max(from, to) + 1).map((f) => f.id) : [p.id];
+      ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+      return next;
+    });
+    setLastPicked(p.id);
+  };
+  const togglePickAll = () => (allPicked ? clearSelection() : setSelected(new Set(files.map((p) => p.id))));
+  const bulkGuard = () => {
+    setBulkMoveOpen(false);
+    if (!isDemo) return true;
+    toast.info('Mode Demo', 'Aksi untuk banyak file aktif setelah mendaftar akun.');
+    return false;
+  };
+  const countText = (n: number) => `${n} file`;
+  const bulkMove = (target: string | null) => {
+    if (!bulkGuard() || !picked.length) return;
+    picked.forEach((p) => updateProcess(p.id, { folderId: target }));
+    toast.success(`${countText(picked.length)} dipindahkan`, target ? `Ke folder "${folderName(target)}".` : 'Ke Tanpa folder.');
+    clearSelection();
+  };
+  const bulkArchive = (archive: boolean) => {
+    if (!bulkGuard() || !picked.length) return;
+    picked.forEach((p) => (archive ? archiveProcess(p.id) : unarchiveProcess(p.id)));
+    toast.success(archive ? `${countText(picked.length)} diarsipkan` : `${countText(picked.length)} dikeluarkan dari Arsip`);
+    clearSelection();
+  };
+  const bulkTrash = () => {
+    if (!bulkGuard() || !picked.length) return;
+    picked.forEach((p) => softDeleteProcess(p.id));
+    toast.success(`${countText(picked.length)} dipindahkan ke Sampah`, 'Bisa dipulihkan dari menu Sampah.');
+    clearSelection();
+  };
+  const bulkRestore = () => {
+    if (!bulkGuard() || !picked.length) return;
+    picked.forEach((p) => restoreProcess(p.id));
+    toast.success(`${countText(picked.length)} dipulihkan`);
+    clearSelection();
+  };
+  const bulkPermanentDelete = async () => {
+    if (!bulkGuard() || !picked.length) return;
+    if (!(await confirmAction({ title: `Hapus permanen ${countText(picked.length)}?`, message: 'File ini dihapus dari server dan tidak bisa dipulihkan.', items: picked.slice(0, 20).map((p) => p.title), confirmLabel: 'Hapus permanen', danger: true }))) return;
+    picked.forEach((p) => permanentDeleteProcess(p.id));
+    toast.success(`${countText(picked.length)} dihapus permanen`);
+    clearSelection();
   };
 
   const handleCreateSubfolder = () => {
@@ -300,10 +371,10 @@ export function UserDashboardView() {
     }
   };
 
-  const handleDeleteFolder = () => {
+  const handleDeleteFolder = async () => {
     if (!currentFolder) return;
     setFolderMenuOpen(false);
-    if (!confirm(`Hapus folder "${currentFolder.name}"? File di dalamnya akan dipindahkan ke Tanpa folder.`)) return;
+    if (!(await confirmAction({ title: `Hapus folder "${currentFolder.name}"?`, message: 'File di dalamnya tidak ikut terhapus: dipindahkan ke Tanpa folder.', confirmLabel: 'Hapus folder', danger: true }))) return;
     deleteFolder(currentFolder.id);
     toast.success('Folder dihapus', 'File di dalamnya dipindahkan ke Tanpa folder.');
   };
@@ -325,6 +396,32 @@ export function UserDashboardView() {
     portfolio: 'Peta SOP',
     styles: 'Gaya Kustom',
     models: 'Model',
+  };
+
+  // What each menu is for, behind the info icon beside its title.
+  const VIEW_INFO: Record<string, React.ReactNode> = {
+    portfolio: (
+      <>
+        Melihat banyak SOP sekaligus, bukan satu per satu. Pilih SOP yang dinilai (semua, satu folder seperti hasil impor buku, atau tanpa folder). Isinya:
+        <b> Ringkasan</b> angka utama, <b>Alur SOP</b> alur dan lama layanan tiap SOP, <b>Jabatan</b> beban kerja dan serah terima antar-jabatan, dan{' '}
+        <b>Temuan</b> batas waktu yang bertentangan serta langkah yang berulang. Tab <b>Panduan jabatan</b> menyusun semua tugas satu jabatan menjadi panduan
+        yang bisa dicetak. Semua dihitung dari diagram, tanpa AI.
+      </>
+    ),
+    presets: (
+      <>
+        <b>Discover SOP</b>: cari contoh SOP berdasarkan kata kunci. Mulai dari contoh, atau jadikan referensi agar AI mengikuti struktur, pola keputusan, dan nama
+        jabatan SOP sejenis saat menerjemahkan SOP Anda. <b>Preset</b>: prompt singkat untuk membuat diagram dengan AI; simpan preset sendiri untuk proses yang
+        sering dibuat.
+      </>
+    ),
+    references: (
+      <>
+        Unggah dokumen yang relevan: peraturan, SOP lama, struktur organisasi, atau daftar jabatan. Dokumen yang ditandai <b>Dipakai di chat</b> dicari setiap
+        kali AI menjawab atau membuat diagram, dan bagian yang dipakai dikutip sebagai sumber [R1], [R2] yang dicek kebenarannya. Pustaka pribadi hanya bisa
+        dilihat oleh akun Anda.
+      </>
+    ),
   };
 
   const members = activeTeam?.members || [];
@@ -381,7 +478,7 @@ export function UserDashboardView() {
       <div
         key={f.id}
         onClick={() => renamingFolderId !== f.id && setActiveView(`folder:${f.id}`)}
-        className="group grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem_7rem_4rem_2rem] items-center gap-3 px-4 sm:px-8 py-3 border-b border-neutral-100 dark:border-neutral-800/80 text-xs transition-colors cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-900"
+        className="group grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem_7rem_4rem_2rem] items-center gap-3 px-4 sm:px-8 py-3 border-b border-neutral-100 dark:border-neutral-800/80 text-sm transition-colors cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-900"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <FolderIcon size={14} className="text-neutral-400 shrink-0" />
@@ -396,7 +493,7 @@ export function UserDashboardView() {
                 if (e.key === 'Enter') commitFolderRename();
                 if (e.key === 'Escape') setRenamingFolderId(null);
               }}
-              className="flex-1 min-w-0 px-2 py-1 rounded-md border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 outline-none"
+              className="flex-1 min-w-0 px-2 py-1 rounded-full border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 outline-none"
             />
           ) : (
             <span className="font-medium text-neutral-900 dark:text-white truncate">{f.name}</span>
@@ -416,7 +513,7 @@ export function UserDashboardView() {
           <UserAvatar
             name={currentUser?.name || '?'}
             image={currentUser?.profile_image_url}
-            size="w-6 h-6 text-[10px]"
+            size="w-6 h-6 text-[11px]"
           />
         </div>
 
@@ -427,7 +524,7 @@ export function UserDashboardView() {
               e.stopPropagation();
               setFolderRowMenuId(folderRowMenuId === f.id ? null : f.id);
             }}
-            className={`p-1 rounded-md text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
+            className={`p-1 rounded-full text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
               folderRowMenuId === f.id ? 'opacity-100' : 'md:opacity-0 group-hover:opacity-100'
             }`}
             title="Aksi folder"
@@ -446,7 +543,7 @@ export function UserDashboardView() {
               />
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute right-0 top-full mt-1 w-52 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 z-50 animate-in fade-in zoom-in-95 cursor-default text-xs"
+                className="absolute right-0 top-full mt-1 w-52 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 z-50 animate-in fade-in zoom-in-95 cursor-default text-sm"
               >
                 <MenuItem
                   icon={ExternalLink}
@@ -478,9 +575,9 @@ export function UserDashboardView() {
                   icon={Trash2}
                   label="Hapus folder"
                   danger
-                  onClick={() => {
+                  onClick={async () => {
                     setFolderRowMenuId(null);
-                    if (!confirm(`Hapus folder "${f.name}"?`)) return;
+                    if (!(await confirmAction({ title: `Hapus folder "${f.name}"?`, message: 'File di dalamnya tidak ikut terhapus: dipindahkan ke Tanpa folder.', confirmLabel: 'Hapus folder', danger: true }))) return;
                     deleteFolder(f.id);
                     toast.success('Folder dihapus', 'File di dalamnya dipindahkan ke Tanpa folder.');
                   }}
@@ -500,12 +597,27 @@ export function UserDashboardView() {
       <div
         key={p.id}
         onClick={() => !p.isDeleted && renamingId !== p.id && openFile(p)}
-        className={`group grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem_7rem_4rem_2rem] items-center gap-3 px-4 sm:px-8 py-3 border-b border-neutral-100 dark:border-neutral-800/80 text-xs transition-colors ${
+        className={`group grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem_7rem_4rem_2rem] items-center gap-3 px-4 sm:px-8 py-3 border-b border-neutral-100 dark:border-neutral-800/80 text-sm transition-colors ${
           p.isDeleted ? '' : 'cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-900'
-        } ${p.isArchived && activeView !== 'archive' ? 'opacity-70' : ''}`}
+        } ${p.isArchived && activeView !== 'archive' ? 'opacity-70' : ''} ${selected.has(p.id) ? 'bg-neutral-100/70 dark:bg-neutral-800/50' : ''}`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <Shapes size={14} className="text-neutral-400 shrink-0" />
+          <span className="relative w-3.5 h-3.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+            <Shapes
+              size={14}
+              className={`absolute inset-0 text-neutral-400 transition-opacity ${selected.size ? 'opacity-0' : 'md:group-hover:opacity-0'} max-md:opacity-0`}
+            />
+            <input
+              type="checkbox"
+              checked={selected.has(p.id)}
+              onChange={() => undefined}
+              onClick={(e) => togglePick(p, e.shiftKey)}
+              aria-label={`Pilih ${p.title}`}
+              className={`absolute inset-0 w-3.5 h-3.5 m-0 cursor-pointer accent-neutral-900 dark:accent-white transition-opacity ${
+                selected.size ? 'opacity-100' : 'md:opacity-0 md:group-hover:opacity-100'
+              }`}
+            />
+          </span>
           {renamingId === p.id ? (
             <input
               autoFocus
@@ -517,7 +629,7 @@ export function UserDashboardView() {
                 if (e.key === 'Enter') commitRename();
                 if (e.key === 'Escape') setRenamingId(null);
               }}
-              className="flex-1 min-w-0 px-2 py-1 rounded-md border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 outline-none"
+              className="flex-1 min-w-0 px-2 py-1 rounded-full border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 outline-none"
             />
           ) : (
             <DemoInteractiveTooltip
@@ -533,7 +645,7 @@ export function UserDashboardView() {
 
         <div className="hidden md:block">
           {p.isArchived && activeView !== 'archive' ? (
-            <span className="text-[10px] px-1.5 py-0.5 rounded-md border border-neutral-300 dark:border-neutral-700 text-neutral-500">
+            <span className="text-[11px] px-1.5 py-0.5 rounded-md border border-neutral-300 dark:border-neutral-700 text-neutral-500">
               Diarsipkan
             </span>
           ) : showLocation || activeView === 'archive' || activeView === 'trash' ? (
@@ -550,7 +662,7 @@ export function UserDashboardView() {
           <UserAvatar
             name={p.authorName || '?'}
             image={isAuthorMe ? currentUser?.profile_image_url : undefined}
-            size="w-6 h-6 text-[10px]"
+            size="w-6 h-6 text-[11px]"
           />
         </div>
 
@@ -562,7 +674,7 @@ export function UserDashboardView() {
               setMoveMenuId(null);
               setMenuId(menuId === p.id ? null : p.id);
             }}
-            className={`p-1 rounded-md text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
+            className={`p-1 rounded-full text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
               menuId === p.id ? 'opacity-100' : 'md:opacity-0 group-hover:opacity-100'
             }`}
             title="Aksi"
@@ -585,12 +697,12 @@ export function UserDashboardView() {
               >
                 {p.isDeleted ? (
                   <>
-                    <MenuItem icon={RotateCcw} label="Pulihkan" onClick={() => doRestore(p)} />
+                    <MenuItem icon={RotateCcw} label='Pulihkan' onClick={() => doRestore(p)} />
                     <MenuItem icon={Trash2} label="Hapus permanen" danger onClick={() => doPermanentDelete(p)} />
                   </>
                 ) : moveMenuId === p.id ? (
                   <>
-                    <p className="px-3 py-1 text-[10px] uppercase tracking-wider text-neutral-400">Pindahkan ke</p>
+                    <p className="px-3 py-1 text-[11px] uppercase tracking-wider text-neutral-400">Pindahkan ke</p>
                     <MenuItem icon={Shapes} label="Tanpa folder" onClick={() => doMove(p, null)} />
                     {folders.map((f) => (
                       <MenuItem key={f.id} icon={FolderIcon} label={f.name} onClick={() => doMove(p, f.id)} />
@@ -651,6 +763,89 @@ export function UserDashboardView() {
       ? 'Belum ada file yang diarsipkan.'
       : 'Daftar masih kosong.';
 
+  const pickAllBox = (
+    <input
+      type="checkbox"
+      checked={allPicked}
+      ref={(el) => {
+        if (el) el.indeterminate = picked.length > 0 && !allPicked;
+      }}
+      onChange={togglePickAll}
+      disabled={files.length === 0}
+      aria-label="Pilih semua file"
+      className="w-3.5 h-3.5 m-0 shrink-0 cursor-pointer accent-neutral-900 dark:accent-white disabled:opacity-40"
+    />
+  );
+
+  const bulkButton = (Icon: React.ElementType, label: string, onClick: () => void, danger = false) => (
+    <button
+      key={label}
+      onClick={onClick}
+      className={`h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-sm font-medium transition-colors ${
+        danger
+          ? 'text-rose-300 hover:bg-rose-500/15 dark:text-rose-600 dark:hover:bg-rose-500/10'
+          : 'text-white/90 hover:bg-white/10 dark:text-neutral-800 dark:hover:bg-neutral-900/10'
+      }`}
+    >
+      <Icon size={14} />
+      <span className="hidden sm:inline">{label}</span>
+    </button>
+  );
+
+  const renderBulkBar = () =>
+    picked.length > 0 && (
+      <div className="sticky bottom-4 z-30 flex justify-center px-4 pointer-events-none">
+        <div
+          role="toolbar"
+          aria-label="Aksi untuk file terpilih"
+          className="pointer-events-auto relative flex items-center gap-1 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 shadow-2xl px-2 py-1.5"
+        >
+          <span className="px-2 text-sm font-semibold tabular-nums whitespace-nowrap">{picked.length} dipilih</span>
+          <span className="w-px h-5 bg-white/15 dark:bg-neutral-900/15 mx-1" />
+          {activeView === 'trash' ? (
+            <>
+              {bulkButton(RotateCcw, 'Pulihkan', bulkRestore)}
+              {bulkButton(Trash2, 'Hapus permanen', bulkPermanentDelete, true)}
+            </>
+          ) : (
+            <>
+              <div className="relative">
+                {bulkButton(FolderInput, 'Pindahkan', () => setBulkMoveOpen((v) => !v))}
+                {bulkMoveOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setBulkMoveOpen(false)} />
+                    <div className="absolute bottom-full left-0 mb-2 w-56 max-h-72 overflow-y-auto rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 z-50 text-neutral-900 dark:text-white">
+                      <p className="px-3 py-1 text-[11px] uppercase tracking-wider text-neutral-400">Pindahkan ke</p>
+                      <MenuItem icon={Shapes} label="Tanpa folder" onClick={() => bulkMove(null)} />
+                      {folders.map((f) => (
+                        <MenuItem key={f.id} icon={FolderIcon} label={f.name} onClick={() => bulkMove(f.id)} />
+                      ))}
+                      <MenuItem
+                        icon={Plus}
+                        label="Folder baru"
+                        onClick={() => {
+                          const f = createFolder();
+                          if (f) bulkMove(f.id);
+                        }}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+              {activeView === 'archive'
+                ? bulkButton(ArchiveRestore, 'Keluarkan', () => bulkArchive(false))
+                : bulkButton(Archive, 'Arsipkan', () => bulkArchive(true))}
+              {bulkButton(Trash2, 'Ke Sampah', bulkTrash, true)}
+            </>
+          )}
+          <span className="w-px h-5 bg-white/15 dark:bg-neutral-900/15 mx-1" />
+          <button onClick={clearSelection} aria-label="Batalkan pilihan" className="p-1.5 rounded-full text-white/70 hover:text-white hover:bg-white/10 dark:text-neutral-500 dark:hover:text-neutral-900 dark:hover:bg-neutral-900/10">
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+    );
+
   const renderFileList = () => {
     if (folderId) {
       const subfolders = folders.filter((f) => f.parentId === folderId && (!q || f.name.toLowerCase().includes(q)));
@@ -658,7 +853,7 @@ export function UserDashboardView() {
 
       if (subfolders.length === 0 && folderFiles.length === 0) {
         return (
-          <p className="py-12 text-center text-xs text-neutral-400">
+          <p className="py-12 text-center text-sm text-neutral-400">
             {q ? emptyText : 'Folder ini masih kosong. Buat file baru atau subfolder.'}
           </p>
         );
@@ -666,8 +861,11 @@ export function UserDashboardView() {
 
       return (
         <>
-          <div className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem_7rem_4rem_2rem] gap-3 px-4 sm:px-8 py-2.5 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-medium text-neutral-500">
-            <SortHeader k="title" label="Nama" />
+          <div className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem_7rem_4rem_2rem] gap-3 px-4 sm:px-8 py-2.5 border-b border-neutral-200 dark:border-neutral-800 text-[11px] font-medium text-neutral-500">
+            <span className="flex items-center gap-2.5 min-w-0">
+              {pickAllBox}
+              <SortHeader k="title" label="Nama" />
+            </span>
             <span className="hidden md:block uppercase tracking-wider" />
             <SortHeader k="createdAt" label="Dibuat" className="hidden md:flex" />
             <SortHeader k="updatedAt" label="Diubah" className="hidden md:flex" />
@@ -684,19 +882,19 @@ export function UserDashboardView() {
     if (showFolderRows) {
       return (
         <>
-          <div className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem] gap-3 px-4 sm:px-8 py-2.5 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-medium uppercase tracking-wider text-neutral-500">
+          <div className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem] gap-3 px-4 sm:px-8 py-2.5 border-b border-neutral-200 dark:border-neutral-800 text-[11px] font-medium uppercase tracking-wider text-neutral-500">
             <span>Nama</span>
             <span className="hidden md:block">Files</span>
             <span>Dibuat</span>
           </div>
           {folderRows.length === 0 ? (
-            <p className="py-12 text-center text-xs text-neutral-400">{q ? emptyText : 'Belum ada folder.'}</p>
+            <p className="py-12 text-center text-sm text-neutral-400">{q ? emptyText : 'Belum ada folder.'}</p>
           ) : (
             folderRows.map((f) => (
               <button
                 key={f.id}
                 onClick={() => setActiveView(`folder:${f.id}`)}
-                className="w-full grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem] items-center gap-3 px-4 sm:px-8 py-3 border-b border-neutral-100 dark:border-neutral-800/80 text-xs text-left hover:bg-neutral-50 dark:hover:bg-neutral-900"
+                className="w-full grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem] items-center gap-3 px-4 sm:px-8 py-3 border-b border-neutral-100 dark:border-neutral-800/80 text-sm text-left hover:bg-neutral-50 dark:hover:bg-neutral-900"
               >
                 <span className="flex items-center gap-2.5 font-medium text-neutral-900 dark:text-white min-w-0">
                   <FolderIcon size={14} className="text-neutral-400 shrink-0" />
@@ -726,8 +924,11 @@ export function UserDashboardView() {
 
     return (
       <>
-        <div className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem_7rem_4rem_2rem] gap-3 px-4 sm:px-8 py-2.5 border-b border-neutral-200 dark:border-neutral-800 text-[10px] font-medium text-neutral-500">
-          <SortHeader k="title" label="Nama" />
+        <div className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_7rem_7rem_7rem_4rem_2rem] gap-3 px-4 sm:px-8 py-2.5 border-b border-neutral-200 dark:border-neutral-800 text-[11px] font-medium text-neutral-500">
+          <span className="flex items-center gap-2.5 min-w-0">
+            {pickAllBox}
+            <SortHeader k="title" label="Nama" />
+          </span>
           <span className="hidden md:block uppercase tracking-wider">
             {showLocation || activeView === 'archive' || activeView === 'trash' ? 'Lokasi' : ''}
           </span>
@@ -738,11 +939,11 @@ export function UserDashboardView() {
         </div>
 
         {files.length === 0 ? (
-          <p className="py-12 text-center text-xs text-neutral-400">{emptyText}</p>
+          <p className="py-12 text-center text-sm text-neutral-400">{emptyText}</p>
         ) : grouped ? (
           groups.map((g) => (
             <div key={g.label}>
-              <h3 className="px-4 sm:px-8 pt-6 pb-3 text-base font-semibold text-neutral-900 dark:text-white border-b border-neutral-100 dark:border-neutral-800/80">
+              <h3 className="px-4 sm:px-8 pt-6 pb-3 text-lg font-semibold text-neutral-900 dark:text-white border-b border-neutral-100 dark:border-neutral-800/80">
                 {g.label}
               </h3>
               {g.items.map(renderRow)}
@@ -792,7 +993,7 @@ export function UserDashboardView() {
       <header className="h-16 shrink-0 flex items-center gap-3 px-4 sm:px-8 border-b border-transparent">
         <button
           onClick={toggleMobileSidebar}
-          className="md:hidden p-1.5 rounded-lg text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          className="md:hidden p-1.5 rounded-full text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800"
           title="Buka Menu"
         >
           <MenuIcon size={18} />
@@ -805,7 +1006,7 @@ export function UserDashboardView() {
                 <button
                   key={t.id}
                   onClick={() => setFilesTab(t.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors border ${
+                  className={`px-3 py-1.5 rounded-full text-sm whitespace-nowrap transition-colors border ${
                     filesTab === t.id
                       ? 'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white font-semibold shadow-xs'
                       : 'border-transparent text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white font-medium'
@@ -824,7 +1025,7 @@ export function UserDashboardView() {
                 onBlur={commitFolderName}
                 onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                 size={Math.max(8, folderNameDraft.length)}
-                className="px-1.5 py-0.5 rounded-md text-base font-semibold bg-transparent border border-transparent hover:border-neutral-300 dark:hover:border-neutral-700 focus:border-neutral-400 dark:focus:border-neutral-500 outline-none text-neutral-900 dark:text-white min-w-0"
+                className="px-1.5 py-0.5 rounded-full text-lg font-semibold bg-transparent border border-transparent hover:border-neutral-300 dark:hover:border-neutral-700 focus:border-neutral-400 dark:focus:border-neutral-500 outline-none text-neutral-900 dark:text-white min-w-0"
                 title="Klik untuk mengganti nama folder"
               />
               <div className="relative flex items-center gap-0.5">
@@ -833,14 +1034,14 @@ export function UserDashboardView() {
                     setIsMovingFolder(false);
                     setFolderMenuOpen(!folderMenuOpen);
                   }}
-                  className="p-1 rounded-md text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  className="p-1 rounded-full text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800"
                   title="Opsi folder"
                 >
                   <MoreHorizontal size={16} />
                 </button>
                 <button
                   onClick={handleCreateSubfolder}
-                  className="p-1 rounded-md text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  className="p-1 rounded-full text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800"
                   title="Subfolder baru"
                 >
                   <FolderPlus size={16} />
@@ -855,10 +1056,10 @@ export function UserDashboardView() {
                         setIsMovingFolder(false);
                       }}
                     />
-                    <div className="absolute left-0 top-full mt-1 w-52 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 z-50 text-xs animate-in fade-in zoom-in-95 cursor-default">
+                    <div className="absolute left-0 top-full mt-1 w-52 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 z-50 text-sm animate-in fade-in zoom-in-95 cursor-default">
                       {isMovingFolder ? (
                         <>
-                          <div className="flex items-center justify-between px-2.5 py-1 text-[10px] uppercase font-semibold text-neutral-400">
+                          <div className="flex items-center justify-between px-2.5 py-1 text-[11px] uppercase font-semibold text-neutral-400">
                             <span>Pindahkan ke</span>
                             <button
                               onClick={() => setIsMovingFolder(false)}
@@ -919,8 +1120,9 @@ export function UserDashboardView() {
               </div>
             </>
           ) : (
-            <h1 className="text-base font-semibold text-neutral-900 dark:text-white">
+            <h1 className="text-lg font-semibold text-neutral-900 dark:text-white flex items-center gap-1.5">
               {VIEW_TITLE[activeView] || 'Semua File'}
+              {VIEW_INFO[activeView] && <InfoTip label={`Tentang ${VIEW_TITLE[activeView]}`}>{VIEW_INFO[activeView]}</InfoTip>}
             </h1>
           )}
         </div>
@@ -934,7 +1136,7 @@ export function UserDashboardView() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari"
-                className="w-40 lg:w-48 h-8 pl-8 pr-7 text-xs rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 outline-none focus:border-neutral-400 dark:focus:border-neutral-500 text-neutral-900 dark:text-white placeholder-neutral-400"
+                className="w-40 lg:w-48 h-8 pl-8 pr-7 text-sm rounded-full border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 outline-none focus:border-neutral-400 dark:focus:border-neutral-500 text-neutral-900 dark:text-white placeholder-neutral-400"
               />
               {searchQuery && (
                 <button
@@ -950,12 +1152,12 @@ export function UserDashboardView() {
           {activeView === 'trash' ? (
             <button
               disabled={files.length === 0}
-              onClick={() => {
-                if (!confirm('Kosongkan Sampah? Semua file di Sampah akan dihapus permanen.')) return;
+              onClick={async () => {
+                if (!(await confirmAction({ title: 'Kosongkan Sampah?', message: `${files.length} file di Sampah dihapus permanen dan tidak bisa dipulihkan.`, confirmLabel: 'Kosongkan', danger: true }))) return;
                 emptyTrash();
                 toast.success('Sampah dikosongkan');
               }}
-              className="h-8 px-3 rounded-lg text-xs font-semibold border border-rose-300 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-40"
+              className="h-8 px-3 rounded-full text-sm font-semibold border border-rose-300 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-40"
             >
               Kosongkan Trash
             </button>
@@ -967,6 +1169,7 @@ export function UserDashboardView() {
 
       {/* Content */}
       <main className="flex-1 overflow-y-auto pb-24">
+        {!isDemo && <BookImportProgress />}
         {isFileView && (
           <>
             {showQuickCards && (
@@ -981,7 +1184,7 @@ export function UserDashboardView() {
                   >
                     <button
                       onClick={onClick}
-                      className="w-full h-24 sm:h-28 flex flex-col items-center justify-center gap-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 hover:shadow-md transition text-xs text-neutral-700 dark:text-neutral-300"
+                      className="w-full h-24 sm:h-28 flex flex-col items-center justify-center gap-3 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 hover:shadow-md transition text-sm text-neutral-700 dark:text-neutral-300"
                     >
                       <Icon size={24} strokeWidth={1.4} />
                       {label}
@@ -991,17 +1194,18 @@ export function UserDashboardView() {
               </div>
             )}
             {renderFileList()}
+            {renderBulkBar()}
           </>
         )}
 
         {activeView === 'portfolio' && (
-          <div className="px-4 sm:px-8 py-4 max-w-5xl">
+          <div className="px-4 sm:px-8 py-4">
             <PortfolioPanel />
           </div>
         )}
 
         {activeView === 'references' && (
-          <div className="px-4 sm:px-8 py-4 max-w-5xl">
+          <div className="px-4 sm:px-8 py-4">
             <ReferenceLibraryPanel />
           </div>
         )}
@@ -1011,12 +1215,10 @@ export function UserDashboardView() {
             <DiscoverSopPanel onStartFrom={(sop) => createFromText(sop.title, sop.text)} />
 
             <div className="border-t border-neutral-200 dark:border-neutral-800 pt-6">
-              <h2 className="text-base font-semibold text-neutral-900 dark:text-white flex items-center gap-2">
+              <h2 className="text-lg font-semibold text-neutral-900 dark:text-white flex items-center gap-2">
                 <Sparkles size={16} /> Preset
+                <InfoTip>Prompt singkat untuk membuat diagram dengan AI. Simpan preset Anda sendiri untuk proses yang sering dibuat.</InfoTip>
               </h2>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-                Prompt singkat untuk membuat diagram dengan AI. Simpan preset Anda sendiri untuk proses yang sering dibuat.
-              </p>
             </div>
             <form
               onSubmit={(e) => {
@@ -1036,19 +1238,19 @@ export function UserDashboardView() {
               }}
               className="rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4 space-y-3"
             >
-              <p className="text-xs font-semibold">Buat preset baru</p>
+              <p className="text-sm font-semibold">Buat preset baru</p>
               <input
                 value={presetTitle}
                 onChange={(e) => setPresetTitle(e.target.value)}
                 placeholder="Judul preset"
-                className="w-full h-9 px-3 text-xs rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 outline-none focus:border-neutral-400"
+                className="w-full h-9 px-3 text-sm rounded-full border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 outline-none focus:border-neutral-400"
               />
               <textarea
                 rows={3}
                 value={presetPrompt}
                 onChange={(e) => setPresetPrompt(e.target.value)}
                 placeholder="Prompt yang akan digunakan untuk membuat diagram BPMN..."
-                className="w-full resize-none p-3 text-xs rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 outline-none focus:border-neutral-400"
+                className="w-full resize-none p-3 text-sm rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 outline-none focus:border-neutral-400"
               />
               <div className="flex justify-end">
                 <DemoInteractiveTooltip
@@ -1058,7 +1260,7 @@ export function UserDashboardView() {
                 >
                   <button
                     type="submit"
-                    className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-neutral-900 dark:bg-white text-white dark:text-neutral-900"
+                    className="px-4 py-1.5 rounded-full text-sm font-semibold bg-neutral-900 dark:bg-white text-white dark:text-neutral-900"
                   >
                     Simpan preset
                   </button>
@@ -1074,7 +1276,7 @@ export function UserDashboardView() {
                     className="group rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4 flex flex-col gap-2"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-xs font-semibold">{p.title}</p>
+                      <p className="text-sm font-semibold">{p.title}</p>
                       {p.custom ? (
                         <button
                           onClick={() => {
@@ -1091,12 +1293,12 @@ export function UserDashboardView() {
                           <Trash2 size={13} />
                         </button>
                       ) : (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-neutral-100 dark:bg-neutral-800 text-neutral-500">
+                        <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-neutral-100 dark:bg-neutral-800 text-neutral-500">
                           Bawaan
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 flex-1">{p.prompt}</p>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 flex-1">{p.prompt}</p>
                     <DemoInteractiveTooltip
                       title={`Preset: ${p.title}`}
                       description="Generate diagram alur proses bisnis langsung dari instruksi preset ini ke editor."
@@ -1104,7 +1306,7 @@ export function UserDashboardView() {
                     >
                       <button
                         onClick={() => openAiDialog(p.prompt)}
-                        className="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-800 dark:text-neutral-200 hover:underline"
+                        className="self-start inline-flex items-center gap-1 text-xs font-semibold text-neutral-800 dark:text-neutral-200 hover:underline"
                       >
                         <Sparkles size={11} /> Gunakan preset
                       </button>
@@ -1123,7 +1325,7 @@ export function UserDashboardView() {
         {helpOpen && (
           <>
             <div className="fixed inset-0" onClick={() => setHelpOpen(false)} />
-            <div className="absolute right-0 bottom-full mb-2 w-64 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-4 text-xs space-y-2 animate-in fade-in zoom-in-95">
+            <div className="absolute right-0 bottom-full mb-2 w-64 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-4 text-sm space-y-2 animate-in fade-in zoom-in-95">
               <p className="font-semibold">Bantuan</p>
               <ul className="space-y-1.5 text-neutral-600 dark:text-neutral-400 list-disc pl-4">
                 <li>Klik <b>File Baru</b> untuk membuat diagram BPMN baru.</li>

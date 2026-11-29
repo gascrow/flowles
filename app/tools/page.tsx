@@ -953,8 +953,27 @@ export default function WorkspacePage() {
   useEffect(() => {
     if (loadedDiagram.current) return;
     loadedDiagram.current = true;
-    const id = new URLSearchParams(window.location.search).get('id');
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
     if (id) openDiagram(id);
+    // ?focus=<elementId> (from Peta SOP): select that step once the diagram is on the canvas.
+    const focus = params.get('focus');
+    if (id && focus) {
+      let tries = 0;
+      const timer = setInterval(() => {
+        tries += 1;
+        try {
+          if (modelerRef.current?.get('elementRegistry').get(focus)) {
+            selectElementOnCanvas(focus);
+            setSelectedElementId(focus);
+            clearInterval(timer);
+          }
+        } catch {
+          // canvas not ready yet
+        }
+        if (tries > 60) clearInterval(timer);
+      }, 250);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

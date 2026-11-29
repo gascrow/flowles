@@ -11,6 +11,7 @@ import { AiWorking, ShimmerText } from '@/components/ui/AiWorking';
 import { ChangeList } from '@/components/canvas/CompareVersionsModal';
 import { diffSummary, type ProcessDiff } from '@/lib/bpmn/diff';
 import { ModelPicker } from './ModelPicker';
+import { uploadSopFile } from '@/lib/client/uploadSop';
 
 interface ChatPanelProps {
   messages: ChatMessage[];
@@ -85,6 +86,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const openQuestions = (activeProcess?.clarifications || []).filter((q) => !q.answer);
   const [uploadError, setUploadError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState('');
   /** Files read and waiting in the composer; they are sent with the next message. */
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -151,12 +153,11 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     setIsUploading(true);
     try {
       for (const file of picked) {
-        const form = new FormData();
-        form.append('file', file);
-        const res = await fetch('/api/upload-sop', { method: 'POST', body: form });
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setUploadError(`${file.name}: ${typeof json.error === 'string' ? json.error : `unggah gagal (${res.status})`}`);
+        let json;
+        try {
+          json = await uploadSopFile(file, { onProgress: (p) => setUploadProgress(p.label) });
+        } catch (err) {
+          setUploadError(`${file.name}: ${err instanceof Error ? err.message : 'unggah gagal'}`);
           continue;
         }
         const attachment = makeAttachment(json);
@@ -167,6 +168,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       setUploadError('Gagal mengunggah berkas.');
     } finally {
       setIsUploading(false);
+      setUploadProgress('');
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
@@ -470,7 +472,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     <span />
                     <span />
                   </span>
-                  <ShimmerText>Membaca berkas</ShimmerText>
+                  <ShimmerText>{uploadProgress || 'Membaca berkas'}</ShimmerText>
                 </div>
               )}
             </div>

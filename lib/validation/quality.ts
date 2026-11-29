@@ -416,7 +416,10 @@ export function analyzeProcess(data: SOPProcessExtraction): QualityReport {
   if (narrative.trim()) {
     const trace = traceProcess(data, narrative);
     coverage = trace.coverage;
-    const missing = trace.sentences.filter((s) => s.isStep && s.elementIds.length === 0);
+    // The same line can appear twice (a repeated table cell): report it once.
+    const missing = trace.sentences
+      .filter((s) => s.isStep && s.elementIds.length === 0)
+      .filter((s, i, all) => all.findIndex((o) => o.text === s.text) === i);
     for (const s of missing.slice(0, 5)) {
       add({
         rule: 'sop-sentence-not-modeled',

@@ -39,7 +39,7 @@ const ROLE_LABEL: Record<string, string> = {
 export const UserAvatar: React.FC<{ name?: string; image?: string; size?: string }> = ({
   name = 'User',
   image,
-  size = 'w-6 h-6 text-[11px]',
+  size = 'w-6 h-6 text-xs',
 }) =>
   image && !image.startsWith('/user.png') ? (
     // eslint-disable-next-line @next/next/no-img-element
@@ -140,7 +140,7 @@ export const UserSidebar: React.FC = () => {
     return (
       <button
         onClick={() => go(view)}
-        className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs transition-colors border ${
+        className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm transition-colors border ${
           active
             ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-white font-semibold border-neutral-200 dark:border-neutral-700'
             : 'border-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800/60 hover:text-neutral-900 dark:hover:text-white font-medium'
@@ -148,7 +148,7 @@ export const UserSidebar: React.FC = () => {
       >
         <Icon size={15} className="shrink-0" />
         <span className="flex-1 text-left truncate">{label}</span>
-        {!!count && <span className="text-[10px] text-neutral-400 tabular-nums">{count}</span>}
+        {!!count && <span className="text-[11px] text-neutral-400 tabular-nums">{count}</span>}
       </button>
     );
   };
@@ -160,11 +160,11 @@ export const UserSidebar: React.FC = () => {
         <div className="flex items-center gap-1">
           <button
             onClick={() => setIsTeamMenuOpen(!isTeamMenuOpen)}
-            className="flex-1 flex items-center gap-2.5 px-1.5 py-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors min-w-0"
+            className="flex-1 flex items-center gap-2.5 px-1.5 py-1.5 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors min-w-0"
             title="Ganti tim & akun"
           >
             <FlowlesMark className="w-6 h-6" />
-            <span className="text-sm font-semibold truncate">{activeTeam?.name || 'Memuat tim...'}</span>
+            <span className="text-base font-semibold truncate">{activeTeam?.name || 'Memuat tim...'}</span>
             <ChevronDown
               size={14}
               className={`text-neutral-400 shrink-0 transition-transform ${isTeamMenuOpen ? 'rotate-180' : ''}`}
@@ -172,7 +172,7 @@ export const UserSidebar: React.FC = () => {
           </button>
           <button
             onClick={closeMobileSidebar}
-            className="md:hidden p-1.5 rounded-lg text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            className="md:hidden p-1.5 rounded-full text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800"
             title="Tutup Menu"
           >
             <X size={18} />
@@ -182,15 +182,15 @@ export const UserSidebar: React.FC = () => {
         {isTeamMenuOpen && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setIsTeamMenuOpen(false)} />
-            <div className="absolute left-0 top-full mt-1.5 w-72 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl z-50 text-xs animate-in fade-in zoom-in-95">
+            <div className="absolute left-0 top-full mt-1.5 w-72 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl z-50 text-sm animate-in fade-in zoom-in-95">
               {/* Account status */}
               <div className="flex items-center gap-3 px-3.5 py-3 border-b border-neutral-100 dark:border-neutral-800">
-                <UserAvatar name={userName} image={currentUser?.profile_image_url} size="w-9 h-9 text-sm" />
+                <UserAvatar name={userName} image={currentUser?.profile_image_url} size="w-9 h-9 text-base" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold truncate">{userName}</p>
-                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">{currentUser?.email || '-'}</p>
+                  <p className="text-sm font-semibold truncate">{userName}</p>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">{currentUser?.email || '-'}</p>
                 </div>
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-900/60 shrink-0">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-900/60 shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   {ROLE_LABEL[currentUser?.role || 'user'] || currentUser?.role}
                 </span>
@@ -210,7 +210,7 @@ export const UserSidebar: React.FC = () => {
                   >
                     <span className="w-4 shrink-0">{t.id === activeTeam?.id && <Check size={14} />}</span>
                     <div
-                      className={`w-5 h-5 rounded-full ${t.color} text-neutral-900 text-[10px] font-bold flex items-center justify-center shrink-0`}
+                      className={`w-5 h-5 rounded-full ${t.color} text-neutral-900 text-[11px] font-bold flex items-center justify-center shrink-0`}
                     >
                       {t.initial}
                     </div>
@@ -264,7 +264,7 @@ export const UserSidebar: React.FC = () => {
       {/* 3. Team folders */}
       <div className="mt-6 flex-1 min-h-0 flex flex-col">
         <div className="flex items-center justify-between px-2.5 mb-1.5">
-          <span className="text-[10px] font-semibold tracking-wider text-neutral-500 dark:text-neutral-400 uppercase">
+          <span className="text-[11px] font-semibold tracking-wider text-neutral-500 dark:text-neutral-400 uppercase">
             Folder Tim
           </span>
           <DemoInteractiveTooltip
@@ -274,7 +274,7 @@ export const UserSidebar: React.FC = () => {
           >
             <button
               onClick={handleCreateFolder}
-              className="p-1 rounded-md text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="p-1 rounded-full text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800"
               title="Buat folder"
             >
               <FolderPlus size={14} />
@@ -283,7 +283,7 @@ export const UserSidebar: React.FC = () => {
         </div>
         <div className="overflow-y-auto space-y-0.5 pr-0.5">
           {folders.length === 0 ? (
-            <p className="px-2.5 py-1 text-[11px] text-neutral-400">Belum ada folder.</p>
+            <p className="px-2.5 py-1 text-xs text-neutral-400">Belum ada folder.</p>
           ) : (
             folders.map((f) => {
               const active = activeView === `folder:${f.id}`;
@@ -291,7 +291,7 @@ export const UserSidebar: React.FC = () => {
                 <button
                   key={f.id}
                   onClick={() => go(`folder:${f.id}`)}
-                  className={`w-full flex items-center gap-2 pl-3.5 pr-2.5 py-1.5 rounded-lg text-xs transition-colors border ${
+                  className={`w-full flex items-center gap-2 pl-3.5 pr-2.5 py-1.5 rounded-lg text-sm transition-colors border ${
                     active
                       ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-white font-semibold border-neutral-200 dark:border-neutral-700'
                       : 'border-transparent text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800/60 hover:text-neutral-900 dark:hover:text-white'
@@ -327,7 +327,7 @@ export const UserSidebar: React.FC = () => {
                 closeMobileSidebar();
                 newBlankFile();
               }}
-              className="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-semibold hover:bg-neutral-800 dark:hover:bg-neutral-100 transition"
+              className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold hover:bg-neutral-800 dark:hover:bg-neutral-100 transition"
             >
               <Plus size={14} />
               File Baru
@@ -345,7 +345,7 @@ export const UserSidebar: React.FC = () => {
         {isNewMenuOpen && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setIsNewMenuOpen(false)} />
-            <div className="absolute left-0 right-0 bottom-full mb-1.5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 z-50 text-xs animate-in fade-in zoom-in-95 space-y-0.5">
+            <div className="absolute left-0 right-0 bottom-full mb-1.5 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xl p-1.5 z-50 text-sm animate-in fade-in zoom-in-95 space-y-0.5">
               {[
                 {
                   label: 'Diagram kosong',
@@ -401,7 +401,7 @@ export const UserSidebar: React.FC = () => {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Users size={18} />
-                <h3 className="text-sm font-bold">Buat Tim Baru</h3>
+                <h3 className="text-base font-bold">Buat Tim Baru</h3>
               </div>
               <button onClick={() => setIsNewTeamModalOpen(false)} className="text-neutral-400 hover:text-neutral-700 dark:hover:text-white">
                 <X size={16} />
@@ -409,27 +409,27 @@ export const UserSidebar: React.FC = () => {
             </div>
             <form onSubmit={handleCreateTeam} className="space-y-3">
               <div>
-                <label className="text-xs text-neutral-500 dark:text-neutral-400 block mb-1">Nama tim</label>
+                <label className="text-sm text-neutral-500 dark:text-neutral-400 block mb-1">Nama tim</label>
                 <input
                   type="text"
                   autoFocus
                   value={newTeamName}
                   onChange={(e) => setNewTeamName(e.target.value)}
                   placeholder="Contoh: Tim Finance & GA"
-                  className="w-full h-9 px-3 text-xs rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 outline-none focus:border-neutral-400 text-neutral-900 dark:text-white"
+                  className="w-full h-9 px-3 text-sm rounded-full border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 outline-none focus:border-neutral-400 text-neutral-900 dark:text-white"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setIsNewTeamModalOpen(false)}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+                  className="px-3.5 py-1.5 rounded-full text-sm font-medium text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800"
+                  className="px-4 py-1.5 rounded-full text-sm font-semibold bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800"
                 >
                   Buat Tim
                 </button>

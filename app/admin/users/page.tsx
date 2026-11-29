@@ -1,5 +1,6 @@
 'use client';
 
+import { Select } from '@/components/ui/Select';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Users as UsersIcon,
@@ -199,7 +200,7 @@ export default function UserManagementPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari nama atau email..."
-              className="w-full h-10 pl-9 pr-4 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white text-xs sm:text-sm outline-none focus:border-neutral-400 dark:focus:border-neutral-600 transition-colors"
+              className="w-full h-10 pl-9 pr-4 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white text-xs sm:text-sm outline-none focus:border-neutral-400 dark:focus:border-neutral-600 transition-colors"
             />
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           </div>
@@ -271,16 +272,18 @@ export default function UserManagementPage() {
                         </td>
 
                         <td className="px-5 sm:px-6 py-3.5">
-                          <select
+                          <Select
+                            size="sm"
+                            ariaLabel={`Peran ${user.name || user.email}`}
                             value={user.role}
                             disabled={isBusy}
-                            onChange={(e) => handleRoleChange(user.id, e.target.value)}
-                            className="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 outline-none focus:border-neutral-400 dark:focus:border-neutral-500 cursor-pointer"
-                          >
-                            <option value="user">User</option>
-                            <option value="admin">Admin</option>
-                            <option value="pending">Pending</option>
-                          </select>
+                            onChange={(v) => handleRoleChange(user.id, v)}
+                            options={[
+                              { value: 'user', label: 'User' },
+                              { value: 'admin', label: 'Admin' },
+                              { value: 'pending', label: 'Pending' },
+                            ]}
+                          />
                         </td>
 
                         <td className="px-5 sm:px-6 py-3.5">
@@ -365,7 +368,7 @@ export default function UserManagementPage() {
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="Budi Santoso"
-                    className="w-full h-10 px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-xs outline-none focus:border-neutral-400 dark:focus:border-neutral-500"
+                    className="w-full h-10 px-3 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-xs outline-none focus:border-neutral-400 dark:focus:border-neutral-500"
                   />
                 </div>
 
@@ -379,7 +382,7 @@ export default function UserManagementPage() {
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
                     placeholder="budi@example.com"
-                    className="w-full h-10 px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-xs outline-none focus:border-neutral-400 dark:focus:border-neutral-500"
+                    className="w-full h-10 px-3 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-xs outline-none focus:border-neutral-400 dark:focus:border-neutral-500"
                   />
                 </div>
 
@@ -393,7 +396,7 @@ export default function UserManagementPage() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Minimal 6 karakter"
-                    className="w-full h-10 px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-xs outline-none focus:border-neutral-400 dark:focus:border-neutral-500"
+                    className="w-full h-10 px-3 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-xs outline-none focus:border-neutral-400 dark:focus:border-neutral-500"
                   />
                 </div>
 
@@ -401,15 +404,17 @@ export default function UserManagementPage() {
                   <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
                     Peran (Role)
                   </label>
-                  <select
+                  <Select
+                    className="w-full"
+                    ariaLabel="Peran pengguna baru"
                     value={newRole}
-                    onChange={(e) => setNewRole(e.target.value as any)}
-                    className="w-full h-10 px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-xs outline-none focus:border-neutral-400 dark:focus:border-neutral-500 cursor-pointer"
-                  >
-                    <option value="user">User (Dapat menggunakan BPMN Tools)</option>
-                    <option value="admin">Admin (Akses penuh Dashboard)</option>
-                    <option value="pending">Pending (Menunggu Persetujuan)</option>
-                  </select>
+                    onChange={(v) => setNewRole(v as any)}
+                    options={[
+                      { value: 'user', label: 'User (Dapat menggunakan BPMN Tools)' },
+                      { value: 'admin', label: 'Admin (Akses penuh Dashboard)' },
+                      { value: 'pending', label: 'Pending (Menunggu Persetujuan)' },
+                    ]}
+                  />
                 </div>
 
                 <div className="pt-2 flex items-center justify-end space-x-2">

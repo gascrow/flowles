@@ -39,7 +39,7 @@ const STOPWORDS = new Set(
 const LIST_MARKER = /^\s*(?:\d+[.)]|[a-zA-Z][.)]|[-*•]|\[[ x]\])\s+/;
 
 const NON_STEP_SECTION_HEADING =
-  /^(?:\d+(?:\.\d+)*[.)]\s*|[A-Za-z][.)]\s*|#+\s*)?(?:tujuan|maksud dan tujuan|ruang lingkup|cakupan|definisi|istilah|pengertian|dasar hukum|landasan hukum|referensi|rujukan|ketentuan umum|kualifikasi pelaksana|peralatan(?:\s+dan\s+perlengkapan)?|peringatan|pencatatan(?:\s+dan\s+pendataan)?|pihak terkait|dokumen terkait|identitas sop|lampiran)\b/i;
+  /^(?:\d+(?:\.\d+)*[.)]\s*|[A-Za-z][.)]\s*|#+\s*)?(?:tujuan|maksud dan tujuan|ruang lingkup|cakupan|definisi|istilah|pengertian|dasar hukum|landasan hukum|referensi|rujukan|ketentuan umum|kualifikasi pelaksana|peralatan(?:\s+dan\s+perlengkapan)?|peringatan|pencatatan(?:\s+dan\s+pendataan)?|pihak terkait|dokumen terkait|identitas sop|lampiran|kebijakan|keterangan|mutu baku|kelengkapan|aktor pelaksana)\b/i;
 
 const STEP_SECTION_HEADING =
   /^(?:\d+(?:\.\d+)*[.)]\s*|[A-Za-z][.)]\s*|#+\s*)?(?:prosedur|langkah(?:\s+kerja|\s+pelaksanaan)?|alur(?:\s+proses)?|matriks(?:\s+ringkasan)?(?:\s+alur)?|mekanisme|tata cara|uraian(?:\s+kegiatan|\s+prosedur)?|pelaksanaan|tahapan(?:\s+proses)?)\b/i;
@@ -52,9 +52,30 @@ function isSectionHeading(trimmed: string): boolean {
   return words.length > 0 && words.length <= 10;
 }
 
+/** Masked names ("Orang 3", "Perusahaan 12") carry no wording of their own. */
+const ALIAS = /\b(?:Orang|Perusahaan|Klien|Vendor)\s+\d+\b/g;
+
+/**
+ * Text with no lower-case wording: a cover banner, the office name, a page header or a table of field
+ * labels ("NOMOR DOKUMEN NOMOR REVISI HALAMAN", "| SEKRETARIAT | TANGGAL TERBIT … |"). Not a step.
+ */
+function isCapsOnly(text: string): boolean {
+  const rest = text.replace(ALIAS, ' ');
+  // Nothing left but masked names and punctuation ("| | Orang 1. Orang 2 |"): a signature block, not a step.
+  if (!/[A-Za-z]{2}/.test(rest)) return /\b(?:Orang|Perusahaan|Klien|Vendor)\s+\d+\b/.test(text);
+  return /[A-Z]{2}/.test(rest) && !/[a-z]{2}/.test(rest);
+}
+
 /** Split the narrative into sentences with offsets; table rows count as one sentence each. */
 export function splitSentences(text: string): SopSentence[] {
   const out: SopSentence[] = [];
+  // A line printed on every page (a running header such as "Standar Operasional Prosedur (SOP)").
+  const lineCount = new Map<string, number>();
+  for (const l of text.split('\n')) {
+    const k = l.trim().toLowerCase();
+    if (k) lineCount.set(k, (lineCount.get(k) ?? 0) + 1);
+  }
+  const repeated = (l: string) => (lineCount.get(l.toLowerCase()) ?? 0) >= 3 && l.split(/\s+/).length <= 10;
   let offset = 0;
   let firstContentLine = true;
   let inNonStepSection = false;
@@ -67,13 +88,21 @@ export function splitSentences(text: string): SopSentence[] {
     const isTitle = firstContentLine && !/[.!?;:|]\s*$/.test(trimmedLine) && trimmedLine.split(/\s+/).length <= 10;
     firstContentLine = false;
 
+    if (repeated(trimmedLine) || (isCapsOnly(trimmedLine) && trimmedLine.replace(/\|/g, ' ').split(/\s+/).filter(Boolean).length <= 16)) {
+      if (!/^[\s|:-]+$/.test(trimmedLine)) out.push(makeSentence(out.length, trimmedLine, lineStart + line.indexOf(trimmedLine), false));
+      continue;
+    }
+
     if (line.includes('|')) {
       inNonStepSection = false;
       const cells = line.split('|').map((c) => c.trim()).filter(Boolean);
       const separator = /^[\s|:-]+$/.test(line);
-      const header = /\b(kegiatan|aktivitas|uraian|pelaksana|tahap|langkah|aktor|pic|output|sla)\b/i.test(line) && !/\d/.test(cells[0] || '');
+      const header = /\b(kegiatan|aktivitas|aktifitas|uraian|pelaksana|tahap|langkah|aktor|pic|output|sla)\b/i.test(line) && !/\d/.test(cells[0] || '');
       if (separator) continue;
-      out.push(makeSentence(out.length, trimmedLine, lineStart + line.indexOf(trimmedLine), !header));
+      // A row whose first cell is a section label ("| TUJUAN | … |", "| PIHAK TERKAIT | … |") is cover
+      // information, not a step; a row of capitals only is a field table.
+      const labelRow = cells.length > 1 && isSectionHeading(cells[0]) && NON_STEP_SECTION_HEADING.test(cells[0]);
+      out.push(makeSentence(out.length, trimmedLine, lineStart + line.indexOf(trimmedLine), !header && !labelRow && !isCapsOnly(trimmedLine)));
       continue;
     }
 
@@ -109,7 +138,8 @@ export function splitSentences(text: string): SopSentence[] {
       if (!trimmed) continue;
       const start = lineStart + bodyStart + m.index + raw.indexOf(trimmed);
       const words = trimmed.split(/\s+/).length;
-      const isStep = !isTitle && !inNonStepSection && words >= 3 && !trimmed.endsWith(':');
+      // "+ catatan dari …" continues a document cell of a flow page, it is not a sentence of its own.
+      const isStep = !isTitle && !inNonStepSection && words >= 3 && !trimmed.endsWith(':') && !/^[+&]/.test(trimmed);
       out.push(makeSentence(out.length, trimmed, start, isStep));
     }
   }
@@ -233,6 +263,20 @@ export function traceProcess(process: SOPProcessExtraction, narrative = process.
     elementSentence[el.id] = idx;
     if (idx !== null) sentences[idx].elementIds.push(el.id);
   }
+
+  // A book SOP repeats its steps (the procedure list, the flow page, the actor table, the quality table)
+  // and a page break can cut one step over two table rows. A step sentence whose wording an element
+  // already quotes, or that quotes an element's whole source, is covered by that element too.
+  const quoted = process.elements
+    .filter((el) => !isStructural(el) && el.sourceText && words(el.sourceText).length >= 3)
+    .map((el) => ({ id: el.id, w: words(el.sourceText!) }));
+  sentences.forEach((s, i) => {
+    if (!s.isStep || s.elementIds.length || sentenceWords[i].length < 2) return;
+    const hit = quoted.find(
+      (q) => containment(sentenceWords[i], q.w) >= 0.75 || (q.w.length >= 4 && containment(q.w, sentenceWords[i]) >= 0.8)
+    );
+    if (hit) s.elementIds.push(hit.id);
+  });
 
   const inferredElementIds = process.elements
     .filter(

@@ -160,6 +160,8 @@ from flowles.routers import (
     chats,
     configs,
     diagrams,
+    diagram_folders,
+    compliance_rules,
     evaluations,
     files,
     folders,
@@ -900,6 +902,8 @@ app.include_router(channels.router, prefix='/api/v1/channels', tags=['channels']
 app.include_router(chats.router, prefix='/api/v1/chats', tags=['chats'])
 app.include_router(notes.router, prefix='/api/v1/notes', tags=['notes'])
 app.include_router(diagrams.router, prefix='/api/v1/diagrams', tags=['diagrams'])
+app.include_router(diagram_folders.router, prefix='/api/v1/diagram-folders', tags=['diagram-folders'])
+app.include_router(compliance_rules.router, prefix='/api/v1/compliance-rules', tags=['compliance-rules'])
 app.include_router(references.router, prefix='/api/v1/references', tags=['references'])
 app.include_router(search.router, prefix='/api/v1/search', tags=['search'])
 

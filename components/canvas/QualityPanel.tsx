@@ -34,7 +34,8 @@ interface Props {
   aiError?: string;
 }
 
-const key = (i: QualityIssue) => `${i.rule}|${i.elementId || ''}`;
+// Findings about SOP sentences have no element: the sentence tells them apart.
+const key = (i: QualityIssue) => `${i.rule}|${i.elementId || ''}|${i.elementId ? '' : i.sentence || i.message}`;
 
 function SeverityIcon({ severity }: { severity: QualityIssue['severity'] }) {
   if (severity === 'error') return <AlertCircle size={13} className="text-rose-600 shrink-0 mt-0.5" />;
@@ -60,6 +61,7 @@ export const QualityPanel: React.FC<Props> = ({ process, onClose, onMarks, onApp
   const [lint, setLint] = useState<{ errors: number; warnings: number } | null>(null);
   const [aiResult, setAiResult] = useState<string | null>(null);
   const beforeAi = useRef<Set<string> | null>(null);
+  const scoreBeforeAi = useRef<number | null>(null);
 
   // Outline every finding on the canvas; the focused one stands out.
   const elementIssues = report.issues.filter((i) => i.elementId);
@@ -89,7 +91,9 @@ export const QualityPanel: React.FC<Props> = ({ process, onClose, onMarks, onApp
   useEffect(() => {
     if (aiBusy || !beforeAi.current) return;
     const before = beforeAi.current;
+    const scoreBefore = scoreBeforeAi.current;
     beforeAi.current = null;
+    scoreBeforeAi.current = null;
     const now = new Set(report.issues.map(key));
     const solved = Array.from(before).filter((k) => !now.has(k)).length;
     const left = Array.from(before).filter((k) => now.has(k)).length;
@@ -97,10 +101,13 @@ export const QualityPanel: React.FC<Props> = ({ process, onClose, onMarks, onApp
       setAiResult(`Perbaikan gagal: ${aiError}`);
       return;
     }
+    // Solved findings can hide new ones the change created (an added step left unconnected): say so.
+    const worse = scoreBefore !== null && report.score < scoreBefore;
+    const drop = worse ? ` Skor turun dari ${scoreBefore} ke ${report.score} karena perubahan ini menimbulkan temuan baru. Batalkan dengan Undo di chat bila hasilnya tidak sesuai.` : '';
     setAiResult(
-      solved === 0
+      (solved === 0
         ? 'Model tidak berhasil memperbaiki temuan yang dikirim. Coba lagi, atau perbaiki manual dengan saran di bawah.'
-        : `${solved} temuan teratasi${left ? `, ${left} masih tersisa` : ''}. Perubahannya disorot di diagram dan tercatat di chat.`
+        : `${solved} temuan teratasi${left ? `, ${left} masih tersisa` : ''}. Perubahannya disorot di diagram dan tercatat di chat.`) + drop
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aiBusy, report]);
@@ -126,6 +133,7 @@ export const QualityPanel: React.FC<Props> = ({ process, onClose, onMarks, onApp
   };
   const runAi = (issues: QualityIssue[]) => {
     beforeAi.current = new Set(issues.map(key));
+    scoreBeforeAi.current = report.score;
     setAiResult(null);
     onAiFix(issues);
   };

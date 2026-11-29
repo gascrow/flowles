@@ -59,7 +59,8 @@ export const ApprovalSlaCard: React.FC<Props> = ({ process, onSelectElement, onA
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missingKey, selected.join(',')]);
 
-  if (!analysis.approvals.length) return null;
+  // Shown for every diagram with steps: without approvals it still gives the process time and missing deadlines.
+  if (!process.elements.some((e) => /Task$/.test(e.type))) return null;
 
   /** One step without a deadline: the regulation's deadline (with its quote) or, for approvals, an input. */
   const renderStep = (a: { id: string; name: string; actor: string }, isApproval: boolean) => {
@@ -174,7 +175,11 @@ export const ApprovalSlaCard: React.FC<Props> = ({ process, onSelectElement, onA
         </div>
       )}
 
-      {analysis.withoutSla.length === 0 ? (
+      {analysis.approvals.length === 0 ? (
+        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+          Diagram ini tidak punya langkah persetujuan. Waktu maksimum dihitung dari batas waktu langkah kerjanya.
+        </p>
+      ) : analysis.withoutSla.length === 0 ? (
         <p className="flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400">
           <CheckCircle2 size={12} /> Semua persetujuan punya batas waktu dan pengingat.
         </p>
