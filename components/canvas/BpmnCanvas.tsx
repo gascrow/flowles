@@ -18,6 +18,8 @@ import {
   ShieldCheck,
   History,
   Rocket,
+  Activity,
+  Scale,
   FileText,
   Minus,
   Plus,
@@ -64,6 +66,10 @@ export interface CanvasTools {
   onShowChanges?: () => void;
   /** Deploy to the process engine (Camunda 7) and run a test instance. */
   onTestEngine?: () => void;
+  /** Real step durations against the SOP deadlines (engine history or event log). */
+  onMonitor?: () => void;
+  /** Internal-control check (separation of functions, approvals, organisation rules). */
+  onCompliance?: () => void;
 }
 
 type ShapeType = 'startEvent' | 'userTask' | 'exclusiveGateway' | 'endEvent';
@@ -796,6 +802,18 @@ export const BpmnCanvas: React.FC<BpmnCanvasProps> = ({
             <button onClick={tools.onTestEngine} title="Uji di engine: deploy ke Camunda 7 dan jalankan instance uji sampai selesai" aria-label="Uji di engine" className="h-7 px-2 rounded-lg flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">
               <Rocket size={14} />
               <span className="hidden 2xl:inline">Uji di engine</span>
+            </button>
+          )}
+          {tools.onCompliance && (
+            <button onClick={tools.onCompliance} title="Kepatuhan: pemisahan tugas, jalur persetujuan, dan aturan organisasi" aria-label="Kepatuhan" className="h-7 px-2 rounded-lg flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">
+              <Scale size={14} />
+              <span className="hidden 2xl:inline">Kepatuhan</span>
+            </button>
+          )}
+          {tools.onMonitor && (
+            <button onClick={tools.onMonitor} title="Pantau SLA: waktu nyata tiap langkah dibanding batas waktu SOP" aria-label="Pantau SLA" className="h-7 px-2 rounded-lg flex items-center gap-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">
+              <Activity size={14} />
+              <span className="hidden 2xl:inline">Pantau</span>
             </button>
           )}
           {tools.onOpenDocument && (

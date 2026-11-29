@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseDynamicSopNarrative } from '../lib/ai/dynamicParser';
 import { parseLlmProcessJson } from '../lib/ai/llmOutput';
+import { parseSopNarrativeToProcess } from '../lib/mock/sampleSop';
 
 test('local parser keeps the first word (actor) and turns "Jika ..." into a gateway', () => {
   const result = parseDynamicSopNarrative(
@@ -63,4 +64,22 @@ test('tabular SOP AP PermenPAN-RB is parsed into structured tasks and actors', (
   assert.equal(tasks[2].actor, 'Kepala Dinas');
   assert.equal(tasks[0].slaDuration, '15 menit');
   assert.equal(tasks[1].description, 'Output: Tanda Terima');
+});
+
+test('parseSopNarrativeToProcess throws API error instead of falling back to local parser', async () => {
+  const prevWindow = (globalThis as any).window;
+  const prevFetch = globalThis.fetch;
+  (globalThis as any).window = {};
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ error: 'Model AI timeout.' }), {
+      status: 502,
+      headers: { 'content-type': 'application/json' },
+    })) as typeof fetch;
+
+  try {
+    await assert.rejects(() => parseSopNarrativeToProcess('Karyawan mengajukan cuti.'), /Model AI timeout\./);
+  } finally {
+    (globalThis as any).window = prevWindow;
+    globalThis.fetch = prevFetch;
+  }
 });

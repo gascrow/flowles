@@ -31,6 +31,8 @@ import { acceptedAssumptionLine } from '@/lib/ai/sopSync';
 import { liveStageLabel } from '@/lib/ai/stageLabel';
 import { diffProcess, diffSummary, isEmptyDiff, type ProcessDiff } from '@/lib/bpmn/diff';
 import { ensureEngineReady } from '@/lib/bpmn/engineReady';
+import { MonitorPanel } from '@/components/canvas/MonitorPanel';
+import { CompliancePanel } from '@/components/canvas/CompliancePanel';
 import { EngineRunDialog, type EngineRunState } from '@/components/canvas/EngineRunDialog';
 import { CompareVersionsModal } from '@/components/canvas/CompareVersionsModal';
 import { analyzeProcess } from '@/lib/validation/quality';
@@ -137,8 +139,13 @@ export default function WorkspacePage() {
   const [isSimulationModalOpen, setIsSimulationModalOpen] = useState<boolean>(false);
   const [simHighlight, setSimHighlight] = useState<SimHighlight | null>(null);
   const [isValidationModalOpen, setIsValidationModalOpen] = useState<boolean>(false);
+  const isValidationModalOpenRef = useRef(false);
+  isValidationModalOpenRef.current = isValidationModalOpen;
   const [inspectMarks, setInspectMarks] = useState<InspectMarks | null>(null);
   const [engineRun, setEngineRun] = useState<EngineRunState | null>(null);
+  const [engineXml, setEngineXml] = useState('');
+  const [isMonitorOpen, setIsMonitorOpen] = useState(false);
+  const [isComplianceOpen, setIsComplianceOpen] = useState(false);
   const [isSopDocumentOpen, setIsSopDocumentOpen] = useState<boolean>(false);
   const { orgType } = useOrgType();
   const { reference } = useReferenceSop();
@@ -433,6 +440,7 @@ export default function WorkspacePage() {
         stoppedByUser();
         return;
       }
+      runningActionRef.current = null;
       console.error('Extraction error:', err);
       addLog('galat', `pembuatan diagram gagal: ${err.message || 'format tidak valid'}`, 'error');
       pushAssistantError(`Gagal mengekstrak proses: ${err.message || 'Format tidak valid'}`);
@@ -741,7 +749,7 @@ export default function WorkspacePage() {
    * A change proposed from the document panel ("add this sentence", "remove this assumption"): it goes
    * into the chat as a request with a confirm card, so it gets an undo point and a log like any change.
    */
-  const handleProposeChange = (userText: string, instruction: string, sourceText = '', origin: 'dokumen' | 'simulasi' = 'dokumen') => {
+  const handleProposeChange = (userText: string, instruction: string, sourceText = '', origin: 'dokumen' | 'simulasi' | 'pantau' | 'kepatuhan' = 'dokumen') => {
     if (isProcessing || isThinking) return;
     setIsChatOpen(true);
     setChatNotice(null);
@@ -752,14 +760,14 @@ export default function WorkspacePage() {
       {
         id: `msg_${t + 1}_assistant`,
         sender: 'assistant',
-        content: `Usulan perubahan dari ${origin === 'simulasi' ? 'simulasi' : 'panel Dokumen'}. Periksa, lalu klik "Terapkan ke diagram".`,
+        content: `Usulan perubahan dari ${origin === 'simulasi' ? 'simulasi' : origin === 'pantau' ? 'data pelaksanaan (Pantau SLA)' : origin === 'kepatuhan' ? 'pemeriksaan kepatuhan' : 'panel Dokumen'}. Periksa, lalu klik "Terapkan ke diagram".`,
         timestamp: now(),
         // Covered by the SOP already: the SOP text is not extended with a "Perubahan" line.
         action: { kind: 'refine', instruction, sourceText },
         actionState: 'pending',
       },
     ]);
-    addLog(origin === 'simulasi' ? 'simulasi' : 'telusur', `usulan perubahan dibuat dari ${origin === 'simulasi' ? 'simulasi' : 'panel Dokumen'} (menunggu konfirmasi)`);
+    addLog(origin === 'simulasi' ? 'simulasi' : 'telusur', `usulan perubahan dibuat dari ${origin === 'simulasi' ? 'simulasi' : origin === 'pantau' ? 'Pantau SLA' : origin === 'kepatuhan' ? 'Kepatuhan' : 'panel Dokumen'} (menunggu konfirmasi)`);
   };
 
   /** Accept an element the AI assumed: record it in the SOP so it is traced from now on. */
@@ -1134,11 +1142,29 @@ export default function WorkspacePage() {
     },
     onCheckQuality: () => {
       setIsSimulationModalOpen(false);
+      setIsMonitorOpen(false);
+      setIsComplianceOpen(false);
       openWithSyncedProcess(setIsValidationModalOpen)();
     },
     qualityScore,
     onOpenDocument: activeProcess ? openWithSyncedProcess(setIsSopDocumentOpen) : undefined,
     onTestEngine: bpmnXml ? () => handleTestEngine('run') : undefined,
+    onMonitor: bpmnXml
+      ? () => {
+          setIsValidationModalOpen(false);
+          setIsSimulationModalOpen(false);
+          setIsComplianceOpen(false);
+          setIsMonitorOpen(true);
+        }
+      : undefined,
+    onCompliance: activeProcess
+      ? () => {
+          setIsValidationModalOpen(false);
+          setIsSimulationModalOpen(false);
+          setIsMonitorOpen(false);
+          openWithSyncedProcess(setIsComplianceOpen)();
+        }
+      : undefined,
     // Latest change of this session, or the latest one recorded in the chat history.
     onShowChanges: latestDiff
       ? () => setChangeHighlight({ added: latestDiff.added.map((x) => x.id), changed: latestDiff.changed.map((x) => x.id), flows: latestDiff.flowsAdded })
@@ -1148,7 +1174,14 @@ export default function WorkspacePage() {
 
   // Export .bpmn XML file (syncs from active canvas modeler if modified)
   /** Deploy the current diagram to the process engine and run one test instance to the end. */
-  async function handleTestEngine(mode: 'run' | 'start' = 'run') {
+  /** Point at one element on the canvas for a few seconds (from the engine dialog or the monitor). */
+  function focusElement(elementId: string) {
+    setEngineRun(null);
+    setInspectMarks({ errors: [], warnings: [elementId], focus: elementId });
+    window.setTimeout(() => setInspectMarks((m) => (m && m.focus === elementId && !isValidationModalOpenRef.current ? null : m)), 5000);
+  }
+
+  async function handleTestEngine(mode: 'run' | 'start' | 'paths' = 'run') {
     let xml = bpmnXml;
     const modeler = modelerRef.current;
     if (modeler && bpmnXml && modeler.get('elementRegistry').getAll().length > 1) {
@@ -1159,6 +1192,7 @@ export default function WorkspacePage() {
       }
     }
     if (!xml) return;
+    setEngineXml(xml);
     setEngineRun({ status: 'running', mode });
     addLog('engine', mode === 'start' ? 'men-deploy diagram ke Camunda 7 dan memulai instance untuk Tasklist' : 'men-deploy diagram ke Camunda 7 dan menjalankan instance uji');
     try {
@@ -1167,6 +1201,11 @@ export default function WorkspacePage() {
       if (!res.ok) {
         addLog('engine', json.error || 'uji di engine gagal', 'error');
         setEngineRun({ status: 'error', error: json.error || 'Uji di engine gagal.', unreachable: Boolean(json.unreachable) });
+        return;
+      }
+      if (mode === 'paths') {
+        addLog('engine', `${json.engine}: ${json.totals.completed}/${json.totals.scenarios} skenario selesai, ${json.totals.branchesCovered}/${json.totals.branches} cabang keputusan teruji`, json.totals.completed === json.totals.scenarios ? 'ok' : 'warn');
+        setEngineRun({ status: 'paths', result: json });
         return;
       }
       if (mode === 'start') {
@@ -1466,7 +1505,45 @@ export default function WorkspacePage() {
         />
       )}
 
-      {engineRun && <EngineRunDialog state={engineRun} onClose={() => setEngineRun(null)} onRetry={() => handleTestEngine('run')} onStart={() => handleTestEngine('start')} />}
+      {engineRun && <EngineRunDialog state={engineRun} onClose={() => setEngineRun(null)} onRetry={() => handleTestEngine('run')} onStart={() => handleTestEngine('start')} onPaths={() => handleTestEngine('paths')}
+          xml={engineXml || bpmnXml || undefined}
+          onFocus={focusElement}
+          onAutoComplete={
+            activeProcess
+              ? () => {
+                  // Regenerating applies the executable enrichment: forms from the SOP sentences, notes fields.
+                  const xml = generateBpmnXml(activeProcess, { isSwimlane });
+                  handleQualityFix(activeProcess, 'form isian dilengkapi dari kalimat SOP');
+                  setEngineXml(xml);
+                }
+              : undefined
+          }
+        />}
+
+      {isComplianceOpen && activeProcess && (
+        <CompliancePanel
+          process={activeProcess}
+          onClose={() => setIsComplianceOpen(false)}
+          onMarks={setInspectMarks}
+          onPropose={(userText, instruction) => {
+            setIsComplianceOpen(false);
+            handleProposeChange(userText, instruction, '', 'kepatuhan');
+          }}
+        />
+      )}
+
+      {isMonitorOpen && bpmnXml && (
+        <MonitorPanel
+          xml={bpmnXml}
+          name={fileName}
+          onClose={() => setIsMonitorOpen(false)}
+          onMarks={setInspectMarks}
+          onPropose={(userText, instruction) => {
+            setIsMonitorOpen(false);
+            handleProposeChange(userText, instruction, '', 'pantau');
+          }}
+        />
+      )}
 
       {isValidationModalOpen && activeProcess && (
         <QualityPanel

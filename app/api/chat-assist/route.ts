@@ -14,6 +14,7 @@ import {
 import { PipelineLog } from '@/lib/ai/pipelineLog';
 import { loadReferenceDocs } from '@/lib/server/references';
 import { retrieveSources, sourcesBlock, verifyCitations } from '@/lib/references/retrieve';
+import { protectSopText } from '@/lib/server/sopPrivacy';
 
 export const maxDuration = 120;
 
@@ -34,7 +35,8 @@ export async function POST(req: NextRequest) {
     if (!turns.length || turns[turns.length - 1].sender !== 'user') {
       return NextResponse.json({ error: 'Pesan pengguna kosong.' }, { status: 400 });
     }
-    const sop = typeof body?.sop === 'string' ? body.sop.slice(0, MAX_SOP_CHARS) : '';
+    const sopRaw = typeof body?.sop === 'string' ? body.sop.slice(0, MAX_SOP_CHARS) : '';
+    const sop = sopRaw ? await protectSopText(sopRaw, req.signal) : '';
     const diagramSummary = typeof body?.diagramSummary === 'string' ? body.diagramSummary.slice(0, MAX_SUMMARY_CHARS) : '';
     const orgType = body?.orgType === 'pemerintah' || body?.orgType === 'perusahaan' ? body.orgType : null;
 
@@ -64,7 +66,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         engine: 'Tanpa AI',
         reply:
-          'Model AI belum dikonfigurasi oleh admin, jadi saya belum bisa bercakap-cakap. Tempel atau unggah naskah SOP, lalu saya bisa membuat diagramnya dengan parser lokal.',
+          'Model AI belum dikonfigurasi oleh admin, jadi fitur asisten dan pembuatan diagram belum dapat digunakan. Hubungi admin untuk mengatur model di Admin > Koneksi AI.',
         action: null,
       });
     }

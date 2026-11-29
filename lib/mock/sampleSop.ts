@@ -1,11 +1,10 @@
 import type { PipelineEvent } from '../ai/pipelineLog';
 import { readPipeline } from '../api/ndjson';
 import { SOPProcessExtraction } from '../types/process';
-import { parseDynamicSopNarrative } from '../ai/dynamicParser';
 
 /**
- * Parses arbitrary narrative text 100% dynamically via API or local dynamic parser.
- * NO HARDCODED KEYWORD MAPPINGS!
+ * Generates a BPMN process from SOP narrative via `/api/generate-bpmn` (LLM-backed).
+ * Throws an error if the request fails or the AI model cannot produce a valid process.
  */
 export interface GenerationQualityInfo {
   /** Self-repair loop stats when the LLM was used. */
@@ -29,50 +28,40 @@ export async function parseSopNarrativeToProcess(
   referenceId?: string | null,
   options: { signal?: AbortSignal; referenceIds?: string[]; model?: string; onLog?: (event: PipelineEvent) => void } = {}
 ): Promise<{ processData: SOPProcessExtraction; engine: string; log?: PipelineEvent[] } & GenerationQualityInfo> {
-  try {
-    // Attempt to invoke Next.js API route
-    if (typeof window !== 'undefined') {
-      const res = await fetch('/api/generate-bpmn', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          narrative: text,
-          orgType: orgType || undefined,
-          referenceId: referenceId || undefined,
-          referenceIds: options.referenceIds?.length ? options.referenceIds : undefined,
-          model: options.model || undefined,
-          // Stream the process log so each step shows up while it runs.
-          stream: true,
-        }),
-        signal: options.signal,
-      });
-
-      const { ok, body: json } = await readPipeline(res, options.onLog);
-      if (ok) {
-        if (json.processData) {
-          return {
-            processData: json.processData,
-            engine: json.engine || 'Dynamic AI Engine',
-            selfRepair: json.selfRepair,
-            quality: json.quality,
-            reference: json.reference,
-            log: Array.isArray(json.log) ? json.log : undefined,
-          };
-        }
-      }
-    }
-  } catch (e) {
-    // Stopped by the user: do not fall back to the local parser.
-    if (options.signal?.aborted || (e as Error)?.name === 'AbortError') throw e;
-    console.warn('API route call fallback to client dynamic parser:', e);
+  if (typeof window === 'undefined') {
+    throw new Error('Pembuatan diagram hanya dapat dipanggil dari sisi browser.');
   }
-  if (options.signal?.aborted) throw new DOMException('Dihentikan oleh pengguna.', 'AbortError');
 
-  // Pure dynamic client parser (no hardcoded templates)
-  const processData = parseDynamicSopNarrative(text);
+  const res = await fetch('/api/generate-bpmn', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      narrative: text,
+      orgType: orgType || undefined,
+      referenceId: referenceId || undefined,
+      referenceIds: options.referenceIds?.length ? options.referenceIds : undefined,
+      model: options.model || undefined,
+      // Stream the process log so each step shows up while it runs.
+      stream: true,
+    }),
+    signal: options.signal,
+  });
+
+  const { ok, body: json } = await readPipeline(res, options.onLog);
+  if (options.signal?.aborted) throw new DOMException('Dihentikan oleh pengguna.', 'AbortError');
+  if (!ok) {
+    throw new Error(json?.error || 'Model AI gagal membuat diagram BPMN.');
+  }
+  if (!json?.processData) {
+    throw new Error('Respon server tidak memuat data proses BPMN.');
+  }
   return {
-    processData,
-    engine: 'Parser lokal (tanpa AI)',
+    processData: json.processData,
+    engine: json.engine || 'Dynamic AI Engine',
+    selfRepair: json.selfRepair,
+    quality: json.quality,
+    reference: json.reference,
+    log: Array.isArray(json.log) ? json.log : undefined,
   };
 }
 

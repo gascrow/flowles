@@ -159,7 +159,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
 
         {/* Out of sync: the text changed after the diagram was made */}
         {process && outOfSync && mode !== 'sources' && (
-          <div className="rounded-full border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-3 py-2.5 text-[11px] text-amber-900 dark:text-amber-100 space-y-1.5">
+          <div className="rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-3 py-2.5 text-[11px] text-amber-900 dark:text-amber-100 space-y-1.5">
             <p className="font-semibold flex items-center gap-1.5">
               <AlertTriangle size={13} /> Naskah berubah sejak diagram dibuat
             </p>
@@ -257,7 +257,7 @@ export const DocsPanel: React.FC<DocsPanelProps> = ({
 
               {/* Elements the AI added that are not in the SOP */}
               {assumptions.length > 0 && (
-                <div className="rounded-full border border-neutral-200 dark:border-neutral-800 p-3 space-y-2">
+                <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-3 space-y-2">
                   <div>
                     <p className="text-md font-semibold text-neutral-900 dark:text-white">Asumsi AI ({assumptions.length})</p>
                     <p className="text-[11px] text-neutral-500 dark:text-neutral-400">

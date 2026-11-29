@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Library, Upload, Loader2, Trash2, FileText, Search, Check } from 'lucide-react';
+import { Library, Upload, Loader2, Trash2, FileText, Search, Check, GitCompare } from 'lucide-react';
+import { RegulationImpactModal } from '@/components/references/RegulationImpactModal';
 import { ReferenceRow, createReference, deleteReference, listReferences } from '@/lib/api/references';
 import { useSelectedReferences, MAX_SELECTED_REFERENCES } from '@/lib/references/selection';
 import { formatSize } from '@/lib/chat/attachments';
@@ -20,8 +21,11 @@ const ACCEPTED = ['.pdf', '.docx', '.txt', '.md'];
 export const ReferenceLibraryPanel: React.FC = () => {
   const [rows, setRows] = useState<ReferenceRow[] | null>(null);
   const [error, setError] = useState('');
+  const [indexed, setIndexed] = useState(0);
+  const [knowledgeId, setKnowledgeId] = useState('');
   const [uploading, setUploading] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [compareBase, setCompareBase] = useState<ReferenceRow | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const { selected, toggle } = useSelectedReferences();
   const { isDemo } = useWorkspace();
@@ -29,10 +33,7 @@ export const ReferenceLibraryPanel: React.FC = () => {
 
   const load = () =>
     listReferences()
-      .then((r) => {
-        setRows(r);
-        setError('');
-      })
+      .then(setRows)
       .catch((err) => setError(err instanceof Error ? err.message : 'Gagal memuat pustaka.'));
   useEffect(() => {
     load();
@@ -44,6 +45,8 @@ export const ReferenceLibraryPanel: React.FC = () => {
       return;
     }
     setError('');
+    setIndexed(0);
+    const destination = knowledgeId.trim();
     for (const file of files) {
       const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
       if (!ACCEPTED.includes(ext)) {
@@ -54,12 +57,19 @@ export const ReferenceLibraryPanel: React.FC = () => {
       try {
         const form = new FormData();
         form.append('file', file);
+        if (destination) form.append('knowledgeId', destination);
         const res = await fetch('/api/upload-sop', { method: 'POST', body: form });
         const json = await res.json().catch(() => ({}));
+        if (res.ok && destination && json.indexed === true) {
+          setIndexed((count) => count + 1);
+          continue;
+        }
+        if (destination) throw new Error(json.error || 'Knowledge belum mengonfirmasi pengindeksan.');
         if (!res.ok || typeof json.content !== 'string') throw new Error(json.error || `Gagal membaca ${file.name}.`);
+        const filename = typeof json.filename === 'string' ? json.filename : 'SOP' + ext;
         await createReference({
-          title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || file.name,
-          filename: file.name,
+          title: filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || filename,
+          filename,
           kind: ext.slice(1),
           size: file.size,
           pages: typeof json.pages === 'number' ? json.pages : undefined,
@@ -105,7 +115,7 @@ export const ReferenceLibraryPanel: React.FC = () => {
         <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 max-w-2xl leading-relaxed">
           Unggah dokumen yang relevan: peraturan, SOP lama, struktur organisasi, atau daftar jabatan. Dokumen yang ditandai{' '}
           <b>Dipakai di chat</b> dicari setiap kali AI menjawab atau membuat diagram, dan bagian yang dipakai dikutip sebagai sumber [R1], [R2]
-          yang dicek kebenarannya. Dokumen hanya bisa dilihat oleh akun Anda.
+          yang dicek kebenarannya. Pustaka pribadi hanya bisa dilihat oleh akun Anda.
         </p>
       </div>
 
@@ -146,7 +156,19 @@ export const ReferenceLibraryPanel: React.FC = () => {
         </span>
       </div>
 
-      {error && <p className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+      <label className="block text-xs text-neutral-600 dark:text-neutral-400">
+        ID koleksi Knowledge (opsional)
+        <input
+          value={knowledgeId}
+          onChange={(event) => setKnowledgeId(event.target.value)}
+          disabled={!!uploading}
+          maxLength={100}
+          placeholder="Kosongkan untuk menyimpan di pustaka pribadi"
+          className="mt-1 block w-full max-w-sm h-9 px-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900"
+        />
+      </label>
+      {indexed > 0 && <p role="status" className="text-xs text-neutral-600 dark:text-neutral-400">{indexed} dokumen tersamarkan ditambahkan ke Knowledge.</p>}
+      {error && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
 
       {rows === null ? (
         <p className="text-xs text-neutral-500 py-6 text-center">Memuat pustaka...</p>
@@ -184,6 +206,14 @@ export const ReferenceLibraryPanel: React.FC = () => {
                 >
                   {on && <Check size={12} />} {on ? 'Dipakai di chat' : 'Pakai di chat'}
                 </button>
+                <button
+                  onClick={() => setCompareBase(r)}
+                  title="Bandingkan dengan versi baru peraturan ini dan lihat SOP yang terdampak"
+                  aria-label={`Bandingkan versi ${r.title}`}
+                  className="h-8 px-2.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-[11px] font-semibold inline-flex items-center gap-1 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                >
+                  <GitCompare size={12} /> <span className="hidden sm:inline">Versi baru</span>
+                </button>
                 <button onClick={() => remove(r)} title="Hapus dokumen" aria-label={`Hapus ${r.title}`} className="p-2 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">
                   <Trash2 size={14} />
                 </button>
@@ -192,6 +222,7 @@ export const ReferenceLibraryPanel: React.FC = () => {
           })}
         </div>
       )}
+      {compareBase && rows && <RegulationImpactModal base={compareBase} rows={rows} onClose={() => setCompareBase(null)} onUploaded={load} />}
     </section>
   );
 };

@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { parseDynamicSopNarrative } from '@/lib/ai/dynamicParser';
 import { extractWithSelfRepair } from '@/lib/ai/repair';
 import { prepareProcess } from '@/lib/bpmn/executable';
 import { createFlowlessLlm } from '@/lib/server/llm';
@@ -11,8 +10,10 @@ import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
 import { lintBpmnXml } from '@/lib/bpmn/lint';
 import type { SOPProcessExtraction } from '@/lib/types/process';
 import { loadReferenceDocs } from '@/lib/server/references';
-import { retrieveSources, sourcesBlock } from '@/lib/references/retrieve';
+import { sourcesBlock } from '@/lib/references/retrieve';
+import { hybridRetrieve } from '@/lib/server/hybridRetrieve';
 import { RouteResult, respond } from '@/lib/server/ndjson';
+import { protectSopText, SopPrivacyError } from '@/lib/server/sopPrivacy';
 
 /** Normalize + executable enrichment, quality check and bpmnlint on the swimlane XML, all logged. */
 async function finish(raw: SOPProcessExtraction, narrative: string, log: PipelineLog) {
@@ -46,8 +47,8 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Permintaan tidak valid.' }, { status: 400 });
   }
-  const { narrative } = body;
-  if (!narrative || typeof narrative !== 'string') {
+  const inputNarrative = body?.narrative;
+  if (typeof inputNarrative !== 'string' || !inputNarrative.trim()) {
     return NextResponse.json({ error: 'Naskah narasi SOP tidak boleh kosong.' }, { status: 400 });
   }
   const orgType = body.orgType === 'pemerintah' || body.orgType === 'perusahaan' ? body.orgType : undefined;
@@ -57,12 +58,27 @@ export async function POST(req: NextRequest) {
   const log = new PipelineLog();
 
   const run = async (): Promise<RouteResult> => {
+    let narrative: string;
+    let docs: Awaited<ReturnType<typeof loadReferenceDocs>>;
+    try {
+      narrative = await protectSopText(inputNarrative, req.signal);
+      docs = await loadReferenceDocs(body.referenceIds, auth.token);
+    } catch (error) {
+      if (error instanceof SopPrivacyError) return { status: error.status, body: { error: error.message } };
+      return { status: 500, body: { error: 'Pemeriksaan privasi SOP gagal.' } };
+    }
     const sentences = narrative.split(/[.!?\n]+/).filter((x: string) => x.trim().split(/\s+/).length >= 3).length;
     log.log('input', `naskah SOP ${narrative.trim().split(/\s+/).length} kata, ±${sentences} kalimat${ref ? ` · referensi gaya: ${ref.title}` : ''}`);
-    // The user's reference documents: sections relevant to this SOP guide job titles and deadlines.
-    const docs = await loadReferenceDocs(body.referenceIds, auth.token);
-    const sources = docs.length ? retrieveSources(narrative, docs, 4) : [];
-    if (docs.length) {
+    // Hybrid retrieval: BM25 on reference docs + dense Knowledge collections via RRF.
+    const sources = await hybridRetrieve({
+      query: narrative,
+      docs,
+      knowledgeIds: Array.isArray(body.knowledgeIds) ? body.knowledgeIds : [],
+      token: auth.token,
+      k: 4,
+      signal: req.signal,
+    });
+    if (docs.length || (Array.isArray(body.knowledgeIds) && body.knowledgeIds.length)) {
       log.log(
         'referensi',
         sources.length
@@ -72,52 +88,57 @@ export async function POST(req: NextRequest) {
       );
     }
     const llm = await createFlowlessLlm({ signal: req.signal, onEvent: log.onLlmEvent, preferredModel: body.model });
-    if (llm) {
-      log.log('ekstraksi', `meminta ${llm.modelId} mengekstrak proses (keluaran dibatasi JSON Schema)`);
-      const result = await extractWithSelfRepair(narrative, llm.call, {
-        maxRepairs: 2,
-        orgType,
-        reference,
-        sources: sourcesBlock(sources),
-        onRound: (round) => logRepairRounds(log, [round]),
-        onRepairStart: (round, findings) => log.log('perbaikan', `meminta AI memperbaiki ${findings} temuan (putaran ${round})`),
-      });
-      if (req.signal.aborted) return { status: 499, body: { error: 'Dihentikan oleh pengguna.' } };
-      if (result.process) {
-        const { processData, quality } = await finish(result.process, narrative, log);
-        return {
-          status: 200,
-          body: {
-            success: true,
-            engine: llm.usedModel(),
-            processData,
-            selfRepair: {
-              rounds: result.rounds,
-              issuesBefore: result.issuesBefore,
-              issuesAfter: result.issuesAfter,
-              scoreBefore: result.scoreBefore,
-              scoreAfter: result.scoreAfter,
-            },
-            quality,
-            reference: ref ? { id: ref.id, title: ref.title } : undefined,
-          },
-        };
-      }
-      console.warn('LLM output was not a valid process graph after repair, falling back to local parser.');
-      log.log('ekstraksi', 'AI tidak menghasilkan proses yang valid; memakai parser lokal', 'warn');
-    } else {
-      log.log('ekstraksi', 'model AI belum dikonfigurasi; memakai parser lokal (tanpa AI)', 'warn');
+    if (!llm) {
+      log.log('ekstraksi', 'model AI belum dikonfigurasi oleh admin', 'error');
+      return {
+        status: 503,
+        body: { error: 'Model AI belum dikonfigurasi oleh admin. Hubungkan layanan dan pilih model di Admin > Koneksi AI terlebih dahulu.' },
+      };
     }
 
-    const parsed = parseDynamicSopNarrative(narrative);
-    log.log('ekstraksi', `parser lokal: ${parsed.elements.length} elemen, ${parsed.flows.length} alur`, 'ok');
-    const { processData, quality } = await finish(parsed, narrative, log);
-    return { status: 200, body: { success: true, engine: 'Parser lokal (tanpa AI)', processData, quality } };
+    log.log('ekstraksi', `meminta ${llm.modelId} mengekstrak proses (keluaran dibatasi JSON Schema)`);
+    const result = await extractWithSelfRepair(narrative, llm.call, {
+      maxRepairs: 2,
+      orgType,
+      reference,
+      sources: sourcesBlock(sources),
+      onRound: (round) => logRepairRounds(log, [round]),
+      onRepairStart: (round, findings) => log.log('perbaikan', `meminta AI memperbaiki ${findings} temuan (putaran ${round})`),
+    });
+    if (req.signal.aborted) return { status: 499, body: { error: 'Dihentikan oleh pengguna.' } };
+    if (result.process) {
+      const { processData, quality } = await finish(result.process, narrative, log);
+      return {
+        status: 200,
+        body: {
+          success: true,
+          engine: llm.usedModel(),
+          processData,
+          selfRepair: {
+            rounds: result.rounds,
+            issuesBefore: result.issuesBefore,
+            issuesAfter: result.issuesAfter,
+            scoreBefore: result.scoreBefore,
+            scoreAfter: result.scoreAfter,
+          },
+          quality,
+          reference: ref ? { id: ref.id, title: ref.title } : undefined,
+          sources: sources.map((s) => ({ id: s.id, title: s.title, locator: s.locator, excerpt: s.text.slice(0, 400) })),
+        },
+      };
+    }
+
+    const lastParseError = [...result.rounds].reverse().find((r) => r.parseError)?.parseError;
+    const errorMsg = lastParseError
+      ? `Model AI gagal menghasilkan JSON proses yang valid: ${lastParseError}`
+      : 'Model AI gagal merespons, kehabisan kuota, atau melewati batas waktu (timeout). Periksa status model di Admin > Koneksi AI.';
+    log.log('ekstraksi', errorMsg, 'error');
+    return { status: 502, body: { error: errorMsg } };
   };
 
   try {
     return await respond(log, body.stream === true, run);
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'Terjadi kesalahan saat memproses SOP' }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'Terjadi kesalahan saat memproses SOP.' }, { status: 500 });
   }
 }

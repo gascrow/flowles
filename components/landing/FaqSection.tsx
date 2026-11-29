@@ -9,29 +9,30 @@ export const FaqSection: React.FC = () => {
   const faqs = [
     {
       q: 'Apa itu Flowles dan bagaimana cara kerjanya?',
-      a: 'Flowles adalah platform pintar yang mengubah teks dokumen Standar Operasional Prosedur (SOP) menjadi diagram visual BPMN 2.0 secara otomatis. Mesin AI mengekstrak entitas proses, tugas (task), kondisi percabangan (gateway), dan aktor, kemudian menghasilkan diagram interaktif yang siap diedit dan diekspor.',
+      a: 'Flowles mengubah dokumen SOP berbahasa Indonesia (teks, PDF, Word, atau hasil scan) menjadi diagram BPMN 2.0 yang siap dijalankan. AI menyusun jabatan, langkah, keputusan, dan batas waktu, lalu memeriksa dan memperbaiki hasilnya sendiri. Setiap elemen tertaut ke kalimat SOP asalnya, dan bila SOP tidak lengkap AI bertanya, bukan menebak.',
     },
     {
-      q: 'Apakah diagram BPMN yang dihasilkan memenuhi standar resmi OMG?',
-      a: 'Ya, seluruh diagram yang dihasilkan 100% mematuhi spesifikasi resmi OMG BPMN 2.0 dengan metadata Diagram Interchange (BPMNDiagram, BPMNPlane, BPMNShape, dan BPMNEdge), sehingga valid di berbagai tool enterprise.',
+      q: 'Apa bedanya dengan asisten AI pembuat BPMN lain?',
+      a: 'Membuat draf diagram hanyalah awalnya. Flowles melengkapi form dari kalimat SOP sehingga tanpa pengaturan manual sebelum deploy, menjalankan setiap jalur keputusan di engine Camunda 7, memeriksa kepatuhan pengendalian intern (SPIP), memantau SLA setelah berjalan, dan menemukan langkah yang terdampak saat peraturan direvisi.',
     },
     {
-      q: 'Bagaimana jika SOP saya memiliki banyak percabangan rumit?',
-      a: 'Flowles dilengkapi algoritma heuristik canggih untuk mendeteksi percabangan kondisional (XOR Gateway) dan alur paralel (AND Gateway), menatanya dalam tata letak horizontal otomatis tanpa garis yang tumpang tindih.',
+      q: 'Apakah diagramnya sesuai standar BPMN 2.0?',
+      a: 'Ya. Keluarannya BPMN 2.0 XML (ISO/IEC 19510) dengan atribut Camunda 7, lolos bpmnlint tanpa galat, dan bisa dibuka di Camunda Modeler atau diimpor ke AlurKerja. Dalam uji kami, 23 dari 23 diagram berjalan sampai selesai di Camunda 7.22.',
     },
     {
-      q: 'Apakah data dokumen SOP saya aman dan terjaga kerahasiaannya?',
-      a: 'Keamanan dokumen Anda adalah prioritas utama kami. Dokumen ditransmisikan melalui enkripsi TLS tingkat tinggi dan tidak pernah digunakan untuk melatih model AI publik.',
+      q: 'Apakah data SOP saya aman?',
+      a: 'Sebelum teks dikirim ke AI, nama orang, nama perusahaan, NIK, email, nomor telepon, dan nomor rekening disamarkan di server. Flowles juga bisa berjalan sepenuhnya on-premise dengan model lokal (Ollama), sehingga data SOP tidak keluar dari server instansi.',
     },
     {
-      q: 'Format file apa saja yang didukung untuk ekspor diagram?',
-      a: 'Anda dapat mengekspor diagram dalam format XML standar BPMN 2.0 (.bpmn), gambar vektor SVG resolusi tinggi tanpa pecah, serta laporan dokumen PDF siap cetak.',
+      q: 'Bagaimana Flowles menangani approval berlapis?',
+      a: 'Flowles menghitung lapis persetujuan dan waktu maksimum proses, mengambil batas waktu dari pasal peraturan yang Anda unggah, dan memasangnya sebagai timer pengingat. Pemeriksaan kepatuhan memastikan pengaju tidak menyetujui permintaannya sendiri dan setiap persetujuan bisa menolak.',
     },
     {
-      q: 'Apakah Flowles bisa diintegrasikan dengan Camunda Modeler?',
-      a: 'Sangat bisa. Berkas .bpmn XML yang diunduh dari Flowles dapat langsung dibuka, disimulasikan, dan dieksekusi di Camunda Modeler maupun Camunda 7/8 BPMN engine.',
+      q: 'Format apa saja yang bisa diunduh?',
+      a: 'Diagram dalam BPMN 2.0 XML (.bpmn) yang siap untuk AlurKerja atau Camunda 7, dokumen SOP format PermenPAN-RB atau format umum dalam PDF, serta panduan per jabatan dalam PDF atau Markdown.',
     },
   ];
+
 
   return (
     <section id="faq" className="py-24 sm:py-32 bg-white relative z-10 border-t border-neutral-100">

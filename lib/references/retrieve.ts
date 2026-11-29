@@ -29,13 +29,29 @@ const STOPWORDS = new Set(
 );
 
 const HEADING = /^\s*((?:BAB|Bab)\s+[IVXLC\d]+|Pasal\s+\d+[A-Za-z]?|(?:BAGIAN|Bagian)\s+[\w]+|(?:LAMPIRAN|Lampiran)\s*[\w.]*|\d+(?:\.\d+)*\.?\s+[A-Z][^\n]{2,60})/;
+const TABLE_ROW = /^\s*\|/;
 
 export const CHUNK_CHARS = 900;
 
-/** Split a document into sections of about CHUNK_CHARS, each with its nearest heading as locator. */
-export function chunkDocument(doc: ReferenceDoc): Array<{ docId: string; title: string; locator: string; text: string }> {
+type Chunk = { docId: string; title: string; locator: string; text: string };
+
+/** Flush table rows grouped to at most CHUNK_CHARS per chunk. */
+function flushTable(rows: string[], docId: string, title: string, locator: string, out: Chunk[]): void {
+  let buf: string[] = [];
+  for (const row of rows) {
+    if (buf.length && buf.join('\n').length + row.length + 1 > CHUNK_CHARS) {
+      out.push({ docId, title, locator, text: buf.join('\n') });
+      buf = [];
+    }
+    buf.push(row);
+  }
+  if (buf.length) out.push({ docId, title, locator, text: buf.join('\n') });
+}
+
+/** Split a document into sections of about CHUNK_CHARS, keeping Markdown table rows together. */
+export function chunkDocument(doc: ReferenceDoc): Chunk[] {
   const paragraphs = doc.text.split(/\n\s*\n|\n(?=\s*(?:BAB|Bab|Pasal|BAGIAN|Bagian|LAMPIRAN|Lampiran)\b)/).map((p) => p.trim()).filter(Boolean);
-  const out: Array<{ docId: string; title: string; locator: string; text: string }> = [];
+  const out: Chunk[] = [];
   let heading = '';
   let buf: string[] = [];
   let bufHeading = '';
@@ -49,6 +65,14 @@ export function chunkDocument(doc: ReferenceDoc): Array<{ docId: string; title: 
     if (h) {
       flush();
       heading = h[1].replace(/\s+/g, ' ').trim().slice(0, 60);
+    }
+    // Table blocks: keep rows together, do not slice by CHUNK_CHARS mid-row.
+    const lines = para.split('\n');
+    const tableLines = lines.filter((l) => TABLE_ROW.test(l));
+    if (tableLines.length >= 2 && tableLines.length >= lines.length / 2) {
+      flush();
+      flushTable(tableLines, doc.id, doc.title, heading || `tabel ${out.length + 1}`, out);
+      continue;
     }
     if (!buf.length) bufHeading = heading;
     // Very long paragraphs are cut so one section never floods the prompt.
@@ -73,39 +97,51 @@ function terms(text: string): string[] {
     .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
 }
 
-/** Best sections for the query across the given documents, numbered R1..Rk. */
+/** Root-aware term-frequency map for a chunk. */
+function termFreq(text: string): Map<string, number> {
+  const freq = new Map<string, number>();
+  for (const w of terms(text)) {
+    for (const r of Array.from(roots(w))) freq.set(r, (freq.get(r) ?? 0) + 1);
+  }
+  return freq;
+}
+
+const BM25_K1 = 1.5;
+const BM25_B = 0.75;
+
+/** Best sections for the query across the given documents, numbered R1..Rk (Okapi BM25). */
 export function retrieveSources(query: string, docs: ReferenceDoc[], k = 5): ReferenceSource[] {
   const chunks = docs.flatMap(chunkDocument);
   if (!chunks.length) return [];
   const queryTerms = Array.from(new Set(terms(query)));
   if (!queryTerms.length) return [];
   const queryRoots = queryTerms.map((t) => roots(t));
-  const chunkRoots = chunks.map((c) => {
-    const set = new Set<string>();
-    for (const w of terms(c.text)) roots(w).forEach((r) => set.add(r));
-    return set;
-  });
-  const has = (i: number, q: number) => Array.from(queryRoots[q]).some((r) => chunkRoots[i].has(r));
-  // Rare words weigh more (idf), like BM25 without length normalisation.
-  const idf = queryRoots.map((_, q) => {
-    const df = chunks.filter((_, i) => has(i, q)).length;
+  // Pre-compute per-chunk term-frequency maps and document lengths.
+  const chunkFreqs = chunks.map((c) => termFreq(c.text));
+  const dlArr = chunks.map((c) => terms(c.text).length);
+  const avgdl = dlArr.reduce((a, b) => a + b, 0) / (dlArr.length || 1);
+  // IDF: log(1 + N/df) using root matching.
+  const idf = queryRoots.map((qroots) => {
+    const df = chunkFreqs.filter((freq) => Array.from(qroots).some((r) => freq.has(r))).length;
     return df ? Math.log(1 + chunks.length / df) : 0;
   });
   const minMatched = Math.min(queryTerms.length, Math.max(2, Math.ceil(queryTerms.length * 0.2)));
   const scored = chunks
     .map((c, i) => {
+      const freq = chunkFreqs[i];
+      const dl = dlArr[i];
       let score = 0;
       let matched = 0;
-      queryRoots.forEach((_, q) => {
-        if (has(i, q)) {
-          score += idf[q];
+      queryRoots.forEach((qroots, q) => {
+        const tf = Math.max(0, ...Array.from(qroots).map((r) => freq.get(r) ?? 0));
+        if (tf > 0) {
+          // Okapi BM25 TF saturation + length normalisation.
+          score += idf[q] * (tf * (BM25_K1 + 1)) / (tf + BM25_K1 * (1 - BM25_B + BM25_B * dl / avgdl));
           matched++;
         }
       });
       return { c, score, matched };
     })
-    // Relevant = shares a real part of the question, not one common word like "pegawai":
-    // at least 20% of the query terms and at least 2 of them (or all, for a one-word query).
     .filter((s) => s.score > 0 && s.matched >= minMatched)
     .sort((a, b) => b.score - a.score)
     .slice(0, k);

@@ -9,6 +9,7 @@ import { PipelineLog, logApprovals, logLint, logPreparation, logQuality } from '
 import { generateBpmnXml } from '@/lib/bpmn/xmlGenerator';
 import { lintBpmnXml } from '@/lib/bpmn/lint';
 import { respond } from '@/lib/server/ndjson';
+import { protectSopText } from '@/lib/server/sopPrivacy';
 
 export const maxDuration = 300;
 
@@ -52,7 +53,8 @@ export async function POST(req: NextRequest) {
       const llm = await createFlowlessLlm({ signal: req.signal, onEvent: log.onLlmEvent, preferredModel: model, feature: 'Ubah diagram' });
       if (!llm) return { status: 503, body: { error: 'Model AI belum dikonfigurasi oleh admin.' } };
 
-      const sop = typeof narrative === 'string' && narrative.trim() ? narrative : processData.sopNarrative || '';
+      const sopRaw = typeof narrative === 'string' && narrative.trim() ? narrative : processData.sopNarrative || '';
+      const sop = sopRaw ? await protectSopText(sopRaw, req.signal) : '';
       log.log('perubahan', `meminta ${llm.modelId} memperbarui diagram`);
       const result = question
         ? await refineWithAnswer(process, question, text, llm.call, sop)

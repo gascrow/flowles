@@ -21,6 +21,7 @@ import {
   FileUp,
   FilePlus2,
   Library,
+  Network,
 } from 'lucide-react';
 import { useWorkspace, SidebarView } from './WorkspaceContext';
 import { useUserNav } from './UserNavContext';
@@ -309,6 +310,7 @@ export const UserSidebar: React.FC = () => {
       <nav className="mt-4 space-y-0.5">
         <NavButton view="presets" label="Discover SOP & Preset" icon={Sparkles} />
         <NavButton view="references" label="Pustaka Referensi" icon={Library} />
+        <NavButton view="portfolio" label="Peta SOP" icon={Network} />
       </nav>
 
       {/* 5. New File (split button) */}

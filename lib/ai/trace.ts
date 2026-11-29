@@ -38,26 +38,63 @@ const STOPWORDS = new Set(
 
 const LIST_MARKER = /^\s*(?:\d+[.)]|[a-zA-Z][.)]|[-*•]|\[[ x]\])\s+/;
 
+const NON_STEP_SECTION_HEADING =
+  /^(?:\d+(?:\.\d+)*[.)]\s*|[A-Za-z][.)]\s*|#+\s*)?(?:tujuan|maksud dan tujuan|ruang lingkup|cakupan|definisi|istilah|pengertian|dasar hukum|landasan hukum|referensi|rujukan|ketentuan umum|kualifikasi pelaksana|peralatan(?:\s+dan\s+perlengkapan)?|peringatan|pencatatan(?:\s+dan\s+pendataan)?|pihak terkait|dokumen terkait|identitas sop|lampiran)\b/i;
+
+const STEP_SECTION_HEADING =
+  /^(?:\d+(?:\.\d+)*[.)]\s*|[A-Za-z][.)]\s*|#+\s*)?(?:prosedur|langkah(?:\s+kerja|\s+pelaksanaan)?|alur(?:\s+proses)?|matriks(?:\s+ringkasan)?(?:\s+alur)?|mekanisme|tata cara|uraian(?:\s+kegiatan|\s+prosedur)?|pelaksanaan|tahapan(?:\s+proses)?)\b/i;
+
+function isSectionHeading(trimmed: string): boolean {
+  if (trimmed.includes('|')) return false;
+  if (trimmed.endsWith(':')) return true;
+  if (/[.!?]$/.test(trimmed)) return false;
+  const words = trimmed.replace(LIST_MARKER, '').trim().split(/\s+/).filter(Boolean);
+  return words.length > 0 && words.length <= 10;
+}
+
 /** Split the narrative into sentences with offsets; table rows count as one sentence each. */
 export function splitSentences(text: string): SopSentence[] {
   const out: SopSentence[] = [];
   let offset = 0;
   let firstContentLine = true;
+  let inNonStepSection = false;
   for (const line of text.split('\n')) {
     const lineStart = offset;
     offset += line.length + 1;
-    if (!line.trim()) continue;
+    const trimmedLine = line.trim();
+    if (!trimmedLine) continue;
 
-    const isTitle = firstContentLine && !/[.!?;:|]\s*$/.test(line.trim()) && line.trim().split(/\s+/).length <= 10;
+    const isTitle = firstContentLine && !/[.!?;:|]\s*$/.test(trimmedLine) && trimmedLine.split(/\s+/).length <= 10;
     firstContentLine = false;
 
     if (line.includes('|')) {
+      inNonStepSection = false;
       const cells = line.split('|').map((c) => c.trim()).filter(Boolean);
       const separator = /^[\s|:-]+$/.test(line);
-      const header = /\b(kegiatan|aktivitas|uraian|pelaksana)\b/i.test(line) && !/\d/.test(cells[0] || '');
+      const header = /\b(kegiatan|aktivitas|uraian|pelaksana|tahap|langkah|aktor|pic|output|sla)\b/i.test(line) && !/\d/.test(cells[0] || '');
       if (separator) continue;
-      out.push(makeSentence(out.length, line.trim(), lineStart + line.indexOf(line.trim()), !header));
+      out.push(makeSentence(out.length, trimmedLine, lineStart + line.indexOf(trimmedLine), !header));
       continue;
+    }
+
+    const headingLike = isSectionHeading(trimmedLine);
+    if (headingLike && NON_STEP_SECTION_HEADING.test(trimmedLine)) {
+      inNonStepSection = true;
+      out.push(makeSentence(out.length, trimmedLine, lineStart + line.indexOf(trimmedLine), false));
+      continue;
+    }
+    if (headingLike && STEP_SECTION_HEADING.test(trimmedLine)) {
+      inNonStepSection = false;
+      out.push(makeSentence(out.length, trimmedLine, lineStart + line.indexOf(trimmedLine), false));
+      continue;
+    }
+    if (
+      inNonStepSection &&
+      /^\d+[.)]\s+\S/.test(trimmedLine) &&
+      !NON_STEP_SECTION_HEADING.test(trimmedLine) &&
+      !/\b(?:adalah|merupakan|yaitu|yakni)\b/i.test(trimmedLine)
+    ) {
+      inNonStepSection = false;
     }
 
     const marker = line.match(LIST_MARKER);
@@ -72,7 +109,7 @@ export function splitSentences(text: string): SopSentence[] {
       if (!trimmed) continue;
       const start = lineStart + bodyStart + m.index + raw.indexOf(trimmed);
       const words = trimmed.split(/\s+/).length;
-      const isStep = !isTitle && words >= 3 && !trimmed.endsWith(':');
+      const isStep = !isTitle && !inNonStepSection && words >= 3 && !trimmed.endsWith(':');
       out.push(makeSentence(out.length, trimmed, start, isStep));
     }
   }

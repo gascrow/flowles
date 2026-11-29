@@ -39,6 +39,7 @@ import { useUserNav } from '@/components/dashboard/UserNavContext';
 import { useFileActions, useBuiltinPresets } from '@/components/dashboard/FileActions';
 import { DiscoverSopPanel } from '@/components/discover/DiscoverSopPanel';
 import { ReferenceLibraryPanel } from '@/components/references/ReferenceLibraryPanel';
+import { PortfolioPanel } from '@/components/portfolio/PortfolioPanel';
 import { UserAvatar } from '@/components/dashboard/UserSidebar';
 import { useToast } from '@/components/ui/Toast';
 import { DemoInteractiveTooltip } from '@/components/demo/DemoInteractiveTooltip';
@@ -321,6 +322,7 @@ export function UserDashboardView() {
     trash: 'Sampah',
     presets: 'Discover SOP & Preset',
     references: 'Pustaka Referensi',
+    portfolio: 'Peta SOP',
     styles: 'Gaya Kustom',
     models: 'Model',
   };
@@ -990,6 +992,12 @@ export function UserDashboardView() {
             )}
             {renderFileList()}
           </>
+        )}
+
+        {activeView === 'portfolio' && (
+          <div className="px-4 sm:px-8 py-4 max-w-5xl">
+            <PortfolioPanel />
+          </div>
         )}
 
         {activeView === 'references' && (

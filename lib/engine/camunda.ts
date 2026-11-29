@@ -25,6 +25,8 @@ export interface EngineRunResult {
   deploymentId?: string;
   processDefinitionId?: string;
   processInstanceId?: string;
+  /** Activity ids the instance passed through (from the engine history). */
+  visited?: string[];
   error?: string;
 }
 
@@ -76,28 +78,43 @@ export function createEngineClient(baseUrl: string, timeoutMs = 10000) {
     }
   };
 
-  const run = async (name: string, xml: string): Promise<EngineRunResult> => {
-    const r: EngineRunResult = { name, deployed: false, completed: false, userTasks: 0, externalTasks: 0, timers: 0, steps: 0, trace: [] };
-    try {
-      const form = new FormData();
-      form.append('deployment-name', `flowles-${name}`.slice(0, 120));
-      form.append('deploy-changed-only', 'false');
-      form.append('deployment-source', 'flowles');
-      form.append('data', new Blob([xml], { type: 'text/xml' }), `${name.replace(/[^\w-]+/g, '_').slice(0, 80) || 'flowles'}.bpmn`);
-      const dep = await fetch(`${base}/deployment/create`, { method: 'POST', body: form, signal: AbortSignal.timeout(timeoutMs) });
-      const depJson = await dep.json();
-      if (!dep.ok) throw new Error(depJson?.message ? `Engine menolak diagram: ${String(depJson.message).slice(0, 400)}` : `deploy → ${dep.status}`);
-      const defs = Object.values(depJson.deployedProcessDefinitions || {}) as Array<{ id: string }>;
-      if (!defs.length) throw new Error('Tidak ada proses yang ter-deploy (proses tidak executable).');
-      r.deployed = true;
-      r.deploymentId = depJson.id;
-      r.processDefinitionId = defs[0].id;
+  /** Deploy the diagram; returns the process definition to start. */
+  const deploy = async (name: string, xml: string): Promise<{ deploymentId: string; processDefinitionId: string }> => {
+    const form = new FormData();
+    form.append('deployment-name', `flowles-${name}`.slice(0, 120));
+    form.append('deploy-changed-only', 'false');
+    form.append('deployment-source', 'flowles');
+    form.append('data', new Blob([xml], { type: 'text/xml' }), `${name.replace(/[^\w-]+/g, '_').slice(0, 80) || 'flowles'}.bpmn`);
+    const dep = await fetch(`${base}/deployment/create`, { method: 'POST', body: form, signal: AbortSignal.timeout(timeoutMs) });
+    const depJson = await dep.json();
+    if (!dep.ok) throw new Error(depJson?.message ? `Engine menolak diagram: ${String(depJson.message).slice(0, 400)}` : `deploy → ${dep.status}`);
+    const defs = Object.values(depJson.deployedProcessDefinitions || {}) as Array<{ id: string }>;
+    if (!defs.length) throw new Error('Tidak ada proses yang ter-deploy (proses tidak executable).');
+    return { deploymentId: depJson.id, processDefinitionId: defs[0].id };
+  };
 
+  /**
+   * Run one instance of a deployed definition to the end. `answers` fixes the first answer of each
+   * decision (one scenario of "Uji semua jalur"); a repeated step rotates the answers to leave a loop.
+   */
+  const runInstance = async (
+    r: EngineRunResult,
+    processDefinitionId: string,
+    xml: string,
+    answers?: Record<string, string>,
+    businessKey = 'flowles-uji',
+    /** Fire this boundary timer once its task is waiting (deadline missed), instead of completing the task first. */
+    fireTimer?: { boundaryId: string; taskId: string }
+  ): Promise<EngineRunResult> => {
+    try {
       const options = decisionOptions(xml);
       let round = 0;
-      let variables = decisionVariables(options, round);
+      let variables = answers
+        ? Object.fromEntries(Object.entries(answers).map(([k, v]) => [k, { value: v, type: 'String' as const }]))
+        : decisionVariables(options, round);
       const seen = new Map<string, number>();
-      const inst = await api(`/process-definition/${defs[0].id}/start`, { method: 'POST', body: JSON.stringify({ variables, businessKey: 'flowles-uji' }) });
+      let timerFired = false;
+      const inst = await api(`/process-definition/${processDefinitionId}/start`, { method: 'POST', body: JSON.stringify({ variables, businessKey }) });
       const pid = inst.id;
       r.processInstanceId = pid;
       const topics = Array.from(new Set(Array.from(xml.matchAll(/camunda:topic="([^"]+)"/g)).map((m) => m[1])));
@@ -111,6 +128,16 @@ export function createEngineClient(baseUrl: string, timeoutMs = 10000) {
         if (hist.state !== 'ACTIVE') throw new Error(`Instance berhenti dengan status ${hist.state}.`);
         r.steps++;
         const tasks = await api(`/task?processInstanceId=${pid}`);
+        if (fireTimer && !timerFired && tasks.some((t: any) => t.taskDefinitionKey === fireTimer.taskId)) {
+          const due = await api(`/job?processInstanceId=${pid}&activityId=${encodeURIComponent(fireTimer.boundaryId)}`);
+          if (due.length) {
+            await api(`/job/${due[0].id}/execute`, { method: 'POST' });
+            timerFired = true;
+            r.timers++;
+            r.trace.push({ kind: 'timer', name: fireTimer.boundaryId });
+            continue;
+          }
+        }
         if (tasks.length) {
           for (const t of tasks) {
             // A step seen again means a loop (e.g. revision): answer differently this time.
@@ -148,11 +175,33 @@ export function createEngineClient(baseUrl: string, timeoutMs = 10000) {
         }
         throw new Error('Instance macet: tidak ada task, external task, atau timer yang bisa dijalankan.');
       }
-      if (!r.completed) throw new Error(`Belum selesai setelah ${MAX_STEPS} langkah.`);
+      if (!r.completed) throw new Error(`Belum selesai setelah ${MAX_STEPS} langkah (kemungkinan loop tanpa jalan keluar).`);
     } catch (err) {
       r.error = err instanceof Error ? err.message : String(err);
     }
+    if (r.processInstanceId) {
+      try {
+        const acts = await api(`/history/activity-instance?processInstanceId=${r.processInstanceId}&maxResults=1000`);
+        r.visited = Array.from(new Set((acts as any[]).map((a) => a.activityId as string)));
+      } catch {
+        // the trace stays available without the visited list
+      }
+    }
     return r;
+  };
+
+  const run = async (name: string, xml: string): Promise<EngineRunResult> => {
+    const r: EngineRunResult = { name, deployed: false, completed: false, userTasks: 0, externalTasks: 0, timers: 0, steps: 0, trace: [] };
+    try {
+      const d = await deploy(name, xml);
+      r.deployed = true;
+      r.deploymentId = d.deploymentId;
+      r.processDefinitionId = d.processDefinitionId;
+    } catch (err) {
+      r.error = err instanceof Error ? err.message : String(err);
+      return r;
+    }
+    return runInstance(r, r.processDefinitionId!, xml);
   };
 
   /**
@@ -179,7 +228,7 @@ export function createEngineClient(baseUrl: string, timeoutMs = 10000) {
     }
   };
 
-  return { api, version, run, start };
+  return { api, version, run, start, deploy, runInstance };
 }
 
 const webRoot = (baseUrl: string): string | undefined => {

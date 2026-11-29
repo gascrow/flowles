@@ -1,5 +1,6 @@
 import type { FormFieldDefinition, ProcessElement, ProcessFlow, SOPProcessExtraction } from '../types/process';
 import { normalizeProcess } from './normalize';
+import { inferFormFields } from './formFields';
 
 /**
  * Executable enrichment for a BPMS (Camunda 7 dialect: JUEL expressions and `camunda:*` attributes,
@@ -62,6 +63,24 @@ export function makeExecutable(data: SOPProcessExtraction): SOPProcessExtraction
         };
         decider.formFields = [...fields, field];
       }
+    }
+  }
+
+  // Data fields named in the SOP sentence ("form berisi …", "melampirkan …") become the task form, so the
+  // diagram is deployable without filling in forms by hand. Existing fields are kept.
+  for (const el of elements) {
+    if (el.type !== 'userTask') continue;
+    const inferred = inferFormFields(el.sourceText || el.description);
+    if (!inferred.length) continue;
+    const fields = el.formFields || [];
+    const fresh = inferred.filter((f) => !fields.some((x) => x.id === f.id));
+    if (fresh.length) el.formFields = [...fresh, ...fields];
+  }
+  // A task that collects nothing still gets a notes field, so its form in the tasklist records what was
+  // done (an audit trail for each step) instead of being an empty "Complete" button.
+  for (const el of elements) {
+    if (el.type === 'userTask' && !(el.formFields && el.formFields.length)) {
+      el.formFields = [{ id: 'catatan', label: 'Catatan', type: 'string', required: false }];
     }
   }
 
@@ -142,12 +161,33 @@ const UNITS: Array<[RegExp, (n: number) => string]> = [
   [/^(bulan|month|months)$/, (n) => `P${n}M`],
 ];
 
-/** "2 hari" → "P2D", "30 menit" → "PT30M", "1 hari kerja" → "P1D"; ISO input is returned as is. */
+/**
+ * "2 hari" → "P2D", "30 menit" → "PT30M", "1 hari kerja" → "P1D"; ISO input is returned as is.
+ * Also handles:
+ *   - decimal comma: "0,5 hari" → "PT12H", "1,5 jam" → "PT90M" (fractional unit expanded)
+ *   - range phrases: "1-2 hari" → "P2D" (uses the upper bound)
+ */
 export function toIsoDuration(text?: string): string | null {
   if (!text) return null;
   const t = text.trim();
   if (/^P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+S)?)?$/.test(t)) return t;
-  const m = t.toLowerCase().match(/(\d+)\s*([a-z]+(?:\s+kerja)?)/);
+  const lower = t.toLowerCase();
+  // Range "1-2 hari": use the upper bound.
+  const rangeMatch = lower.match(/(\d+)\s*[-–]\s*(\d+)\s+([a-z]+(?:\s+kerja)?)/);
+  if (rangeMatch) {
+    const n = parseInt(rangeMatch[2], 10);
+    for (const [re, fmt] of UNITS) if (re.test(rangeMatch[3])) return fmt(n);
+  }
+  // Decimal comma "0,5 hari" → treat as fraction of the unit.
+  const decimalMatch = lower.match(/(\d+)[,.](\d+)\s*([a-z]+(?:\s+kerja)?)/);
+  if (decimalMatch) {
+    const n = parseFloat(`${decimalMatch[1]}.${decimalMatch[2]}`);
+    const unit = decimalMatch[3];
+    if (/^(hari|hr|day|days|hari kerja)$/.test(unit)) return `PT${Math.round(n * 24)}H`;
+    if (/^(minggu|pekan|week|weeks)$/.test(unit)) return `P${Math.round(n * 7)}D`;
+    if (/^(jam|hour|hours)$/.test(unit)) return `PT${Math.round(n * 60)}M`;
+  }
+  const m = lower.match(/(\d+)\s*([a-z]+(?:\s+kerja)?)/);
   if (!m) return null;
   const n = parseInt(m[1], 10);
   for (const [re, fmt] of UNITS) if (re.test(m[2])) return fmt(n);

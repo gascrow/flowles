@@ -1,0 +1,15 @@
+BUKU STANDAR OPERASIONAL PROSEDUR
+BAGIAN UMUM DAN KEPEGAWAIAN KABUPATEN CONTOH
+(Dokumen fiktif untuk demo impor buku SOP di Flowles.)
+
+KATA PENGANTAR
+Buku ini memuat prosedur pelayanan administrasi kepegawaian yang berlaku di Bagian Umum.
+
+Nama SOP: Pengajuan Cuti Tahunan Pegawai
+Pegawai mengajukan permohonan cuti tahunan melalui aplikasi kepegawaian dengan mengisi formulir cuti berisi jenis cuti, tanggal mulai, tanggal selesai, dan alasan. Kepala Subbagian Umum memeriksa sisa cuti dan kelengkapan permohonan paling lama 1 (satu) hari kerja. Jika tidak lengkap, permohonan dikembalikan kepada Pegawai untuk diperbaiki. Jika lengkap, Kepala Bagian menyetujui permohonan cuti paling lama 2 (dua) hari kerja. Sekretaris Daerah menandatangani surat izin cuti. Petugas Kepegawaian mencatat cuti dan mengirimkan surat izin kepada Pegawai.
+
+Nama SOP: Penerbitan Surat Keterangan Kepegawaian
+Pegawai mengajukan permohonan surat keterangan dengan melampirkan fotokopi SK terakhir dan kartu pegawai. Petugas Kepegawaian memverifikasi data pegawai paling lama 1 (satu) hari kerja. Jika data tidak sesuai, permohonan dikembalikan kepada Pegawai. Jika sesuai, Petugas Kepegawaian menyusun konsep surat keterangan. Kepala Bagian menandatangani surat keterangan paling lama 1 (satu) hari kerja. Petugas Kepegawaian menyerahkan surat keterangan kepada Pegawai.
+
+Nama SOP: Pengadaan Alat Tulis Kantor
+Pengurus Barang menyusun daftar kebutuhan alat tulis kantor setiap bulan. Kepala Subbagian Umum memeriksa daftar kebutuhan paling lama 1 (satu) hari kerja. Pejabat Pembuat Komitmen menyetujui pengadaan paling lama 2 (dua) hari kerja. Jika tidak disetujui, daftar dikembalikan kepada Pengurus Barang. Jika disetujui, Pejabat Pengadaan melakukan pemesanan kepada penyedia. Pengurus Barang menerima dan mencatat barang dalam buku persediaan.

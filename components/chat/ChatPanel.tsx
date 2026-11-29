@@ -213,7 +213,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
       {/* Header: title + new chat */}
       <div className="h-[64px] px-6 border-b border-neutral-100 dark:border-neutral-800 flex items-center justify-between">
-        <h2 className="text-xl font-bold text-neutral-900 dark:text-white tracking-tight">Flowles AI</h2>
+        <h2 className="text-xl font-bold text-neutral-900 dark:text-white tracking-tight">Flo AI</h2>
 
         <div className="flex items-center gap-2">
         {messages.length > 0 && (

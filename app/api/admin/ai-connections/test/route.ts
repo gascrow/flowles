@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth/session';
 import { getFlowlessBaseUrl } from '@/lib/server/flowlessConfig';
 import { recordUsage, usageFrom } from '@/lib/server/aiUsage';
+import { isLocalModelId } from '@/lib/ai/models';
 
 export const maxDuration = 120;
 
@@ -19,7 +20,13 @@ export async function POST(req: NextRequest) {
     const res = await fetch(`${getFlowlessBaseUrl().replace(/\/$/, '')}/api/chat/completions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, stream: false, messages: [{ role: 'user', content: 'Balas satu kata: siap' }] }),
+      body: JSON.stringify({
+        model,
+        stream: false,
+        messages: [{ role: 'user', content: 'Balas satu kata: siap' }],
+        // Disable think tokens on reasoning-capable local models so the test completes quickly.
+        ...(isLocalModelId(model) ? { options: { think: false } } : {}),
+      }),
       signal: AbortSignal.timeout(90000),
     });
     const text = await res.text();

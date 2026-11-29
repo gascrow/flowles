@@ -69,7 +69,7 @@ export interface AiPreset {
 }
 
 /** Sidebar view: 'all' | 'archive' | 'trash' | 'presets' | 'references' | 'styles' | 'models' | `folder:<id>` */
-export type SidebarView = 'all' | 'archive' | 'trash' | 'presets' | 'references' | 'styles' | 'models' | `folder:${string}`;
+export type SidebarView = 'all' | 'archive' | 'trash' | 'presets' | 'references' | 'portfolio' | 'styles' | 'models' | `folder:${string}`;
 /** Tabs inside "All Files" */
 export type FilesTab = 'all' | 'recents' | 'created' | 'folders' | 'unsorted';
 export type SettingsSection = 'members' | 'api' | 'team' | 'profile' | 'appearance';

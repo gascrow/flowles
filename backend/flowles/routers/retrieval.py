@@ -2755,7 +2755,7 @@ async def query_doc_handler(
     await _validate_collection_access([form_data.collection_name], user)
 
     try:
-        if config['rag.enable_hybrid_search'] and (form_data.hybrid is None or form_data.hybrid):
+        if (config['rag.enable_hybrid_search'] or form_data.hybrid is True) and form_data.hybrid is not False:
             return await query_doc_with_hybrid_search(
                 collection_name=form_data.collection_name,
                 collection_result=None,
@@ -2821,7 +2821,7 @@ async def query_collection_handler(
     await _validate_collection_access(form_data.collection_names, user)
 
     try:
-        if config['rag.enable_hybrid_search'] and (form_data.hybrid is None or form_data.hybrid):
+        if (config['rag.enable_hybrid_search'] or form_data.hybrid is True) and form_data.hybrid is not False:
             return await query_collection_with_hybrid_search(
                 collection_names=form_data.collection_names,
                 queries=[form_data.query],

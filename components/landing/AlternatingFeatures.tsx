@@ -2,290 +2,94 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { 
-  ArrowRight, 
-  CheckCircle2, 
-  ShieldCheck, 
-  Lock, 
-  FileText, 
-  Cpu, 
-  Check 
-} from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
+import { ComplianceScene, FormScene, PortfolioScene, RegulationScene } from './demo/scenes-features';
+import { Highlight } from './Highlight';
+
+/**
+ * Feature rows: what Flowles adds after a draft diagram exists. Each row shows the feature working,
+ * as a scripted demo with a cursor, next to what it does and why it matters.
+ */
+const ROWS = [
+  {
+    id: 'fitur-siap-deploy',
+    kicker: 'Siap deploy',
+    title: 'Tanpa pengaturan manual sebelum deploy',
+    highlight: 'sebelum deploy',
+    text: 'Draf BPMN biasanya masih harus dilengkapi form, penugasan, dan kondisi sebelum bisa dijalankan. Flowles mengambilnya langsung dari kalimat SOP.',
+    points: ['Field form dan tipenya dari kalimat SOP, tanpa AI', 'Penanggung jawab dari lane jabatan', 'Daftar kesiapan deploy dengan perbaikan sekali klik'],
+    Scene: FormScene,
+  },
+  {
+    id: 'fitur-kepatuhan',
+    kicker: 'Patuh pengendalian intern',
+    title: 'Diagram valid belum tentu patuh',
+    highlight: 'patuh',
+    text: 'Flowles memeriksa setiap SOP terhadap prinsip SPIP: pengaju tidak menyetujui permintaannya sendiri, tidak ada jalur tanpa persetujuan, dan setiap persetujuan bisa menolak serta punya batas waktu.',
+    points: ['Temuan ditandai di diagram beserta dasar aturannya', 'Aturan organisasi sendiri diatur admin', 'Perbaikan selalu menunggu konfirmasi Anda'],
+    Scene: ComplianceScene,
+  },
+  {
+    id: 'fitur-peraturan',
+    kicker: 'Peraturan berubah',
+    title: 'Revisi peraturan, semua SOP ikut menyesuaikan',
+    highlight: 'semua SOP',
+    text: 'Unggah versi baru sebuah Perbup atau Permen. Flowles membandingkannya pasal per pasal dan menemukan setiap langkah di semua SOP yang batas waktunya berasal dari pasal yang berubah.',
+    points: ['Perbandingan pasal: dihapus dan ditambah terlihat jelas', 'Batas waktu diperbarui sekali klik, tanpa AI', 'Langkah lain ditandai untuk ditinjau'],
+    Scene: RegulationScene,
+  },
+  {
+    id: 'fitur-peta-sop',
+    kicker: 'Seluruh organisasi',
+    title: 'Ratusan SOP dalam satu peta',
+    highlight: 'satu peta',
+    text: 'Lihat semua SOP sekaligus: batas waktu yang bertentangan antar-SOP, beban tiap jabatan, dan langkah yang berulang. Setiap jabatan mendapat panduan kerja dari SOP resmi.',
+    points: ['Konflik batas waktu antar-SOP', 'Beban dan total batas waktu per jabatan', 'Panduan jabatan siap cetak, dan impor buku SOP sekaligus'],
+    Scene: PortfolioScene,
+  },
+];
 
 export const AlternatingFeatures: React.FC = () => {
   return (
-    <section id="features" className="scroll-mt-24 pt-10 relative z-10 space-y-20 md:space-y-48 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      {/* ROW 1: Dari SOP Menjadi Diagram BPMN 2.0 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-        <div className="lg:col-span-5 space-y-6">
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-neutral-950 leading-tight">
-            Dari SOP Menjadi Diagram BPMN 2.0
-          </h2>
-          <p className="text-base sm:text-lg text-neutral-600 leading-relaxed">
-            Ubah teks dokumen SOP naratif panjang menjadi diagram alur visual berstandar BPMN 2.0 dalam hitungan detik tanpa perlu menggambar manual dari nol.
-          </p>
-          <div>
-            <Link
-              href="/demo"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-neutral-950 text-white text-sm font-semibold hover:bg-neutral-800 transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0"
-            >
-              <span>Coba</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-
-        <div className="lg:col-span-7">
-          <div className="rounded-3xl border border-neutral-200/90 bg-white p-6 shadow-xl backdrop-blur-sm">
-            {/* Top Bar */}
-            <div className="flex items-center  justify-between pb-4 border-b border-neutral-100">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-neutral-200" />
-                <span className="w-3 h-3 rounded-full bg-neutral-200" />
-                <span className="w-3 h-3 rounded-full bg-neutral-200" />
-                <span className="ml-2 text-xs font-mono text-neutral-400">flowles/pipeline/extractor</span>
-              </div>
-              <span className="px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-800 text-xs font-semibold border border-neutral-300">
-                AI Auto-Layout
-              </span>
-            </div>
-
-            {/* Split View Mockup */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
-              <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 text-xs font-mono space-y-2">
-                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">
-                  Narasi SOP Asli
-                </span>
-                <p className="text-neutral-700 leading-relaxed">
-                  &ldquo;Karyawan mengajukan berkas PO ke Manajer. Manajer melakukan review kelayakan anggaran dalam 24 jam...&rdquo;
-                </p>
-                <div className="pt-2 text-neutral-900 font-semibold flex items-center gap-1">
-                  <Cpu className="w-3.5 h-3.5 text-neutral-900" />
-                  <span>Menganalisis Entitas...</span>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-white border border-neutral-200 flex flex-col justify-center items-center relative shadow-sm">
-                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block mb-3">
-                  Luaran Visual BPMN
-                </span>
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full border-2 border-neutral-950 bg-neutral-100 flex items-center justify-center">
-                    <div className="w-2 h-2 rounded-full bg-neutral-950" />
-                  </div>
-                  <div className="w-4 h-0.5 bg-neutral-300" />
-                  <div className="px-2 py-1 rounded-lg border border-neutral-300 bg-neutral-50 text-[10px] font-medium text-neutral-900">
-                    Review PO
-                  </div>
-                  <div className="w-4 h-0.5 bg-neutral-300" />
-                  <div className="w-6 h-6 rotate-45 border-2 border-neutral-950 bg-neutral-50 flex items-center justify-center">
-                    <span className="-rotate-45 text-[9px] font-bold text-neutral-950">×</span>
-                  </div>
-                </div>
-                <span className="mt-3 text-[10px] font-medium text-neutral-900">
-                  ✓ Diagram Interchange Terbentuk
-                </span>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 text-xs font-mono space-y-2">
-                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">
-                  Narasi SOP Asli
-                </span>
-                <p className="text-neutral-700 leading-relaxed">
-                  &ldquo;Karyawan mengajukan berkas PO ke Manajer. Manajer melakukan review kelayakan anggaran dalam 24 jam...&rdquo;
-                </p>
-                <div className="pt-2 text-neutral-900 font-semibold flex items-center gap-1">
-                  <Cpu className="w-3.5 h-3.5 text-neutral-900" />
-                  <span>Menganalisis Entitas...</span>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-white border border-neutral-200 flex flex-col justify-center items-center relative shadow-sm">
-                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block mb-3">
-                  Luaran Visual BPMN
-                </span>
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full border-2 border-neutral-950 bg-neutral-100 flex items-center justify-center">
-                    <div className="w-2 h-2 rounded-full bg-neutral-950" />
-                  </div>
-                  <div className="w-4 h-0.5 bg-neutral-300" />
-                  <div className="px-2 py-1 rounded-lg border border-neutral-300 bg-neutral-50 text-[10px] font-medium text-neutral-900">
-                    Review PO
-                  </div>
-                  <div className="w-4 h-0.5 bg-neutral-300" />
-                  <div className="w-6 h-6 rotate-45 border-2 border-neutral-950 bg-neutral-50 flex items-center justify-center">
-                    <span className="-rotate-45 text-[9px] font-bold text-neutral-950">×</span>
-                  </div>
-                </div>
-                <span className="mt-3 text-[10px] font-medium text-neutral-900">
-                  ✓ Diagram Interchange Terbentuk
-                </span>
-              </div>
-
-            </div>
-          </div>
-        </div>
+    <section id="features" className="relative z-10 mx-auto max-w-7xl scroll-mt-24 space-y-24 px-4 pt-10 sm:px-6 md:space-y-36 lg:px-8">
+      <div className="mx-auto max-w-3xl text-center">
+        <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-neutral-950 sm:text-4xl">Draf diagram baru <Highlight>permulaan</Highlight></h2>
+        <p className="mt-4 text-base leading-relaxed text-neutral-600 sm:text-lg">
+          Membuat BPMN dengan AI kini umum. Flowles memastikan hasilnya siap dijalankan, patuh aturan, dan tetap sesuai saat peraturan dan organisasi berubah.
+        </p>
       </div>
-
-      {/* ROW 2: Validasi Otomatis, Proses Lebih Andal (Reversed Layout) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-        <div className="lg:col-span-7 order-2 lg:order-1">
-          <div className="rounded-3xl border border-neutral-200/90 bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
-              <span className="text-xs font-bold text-neutral-800 uppercase tracking-wider flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-neutral-950" />
-                Mesin Validasi Logika Alur
-              </span>
-              <span className="text-xs font-medium text-neutral-400">Status: 0 Kesalahan Kritis</span>
+      {ROWS.map((row, i) => {
+        const Scene = row.Scene;
+        const flip = i % 2 === 1;
+        return (
+          <div key={row.title} id={row.id} className="grid scroll-mt-28 grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-16">
+            <div className={`space-y-5 lg:col-span-5 ${flip ? 'lg:order-2' : ''}`}>
+              <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">{row.kicker}</p>
+              <h3 className="text-3xl font-extrabold leading-tight tracking-tight text-neutral-950 sm:text-4xl">{row.title.split(row.highlight)[0]}<Highlight>{row.highlight}</Highlight>{row.title.split(row.highlight)[1]}</h3>
+              <p className="text-base leading-relaxed text-neutral-600 sm:text-lg">{row.text}</p>
+              <ul className="space-y-2.5">
+                {row.points.map((p) => (
+                  <li key={p} className="flex items-start gap-2.5 text-sm text-neutral-800 sm:text-base">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-neutral-950 text-white">
+                      <Check className="h-3 w-3" />
+                    </span>
+                    {p}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href="/demo"
+                className="inline-flex items-center gap-2 rounded-full bg-neutral-950 px-6 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:-translate-y-0.5 hover:bg-neutral-800 hover:shadow-lg active:translate-y-0"
+              >
+                Coba <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
-
-            <div className="mt-5 space-y-3">
-              <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-xl bg-neutral-200 text-neutral-900 flex items-center justify-center">
-                    <Check className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="font-bold text-neutral-900 block">Pencegahan Deadlock</span>
-                    <span className="text-neutral-500">Semua percabangan XOR memiliki jalur penyelesaian akhir.</span>
-                  </div>
-                </div>
-                <span className="text-neutral-900 font-semibold text-[11px]">Valid</span>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-xl bg-neutral-200 text-neutral-900 flex items-center justify-center">
-                    <Check className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="font-bold text-neutral-900 block">Kepatuhan Standar OMG BPMN 2.0</span>
-                    <span className="text-neutral-500">Struktur ID elemen dan schema XML terverifikasi secara resmi.</span>
-                  </div>
-                </div>
-                <span className="text-neutral-900 font-semibold text-[11px]">Valid</span>
-              </div>
-            <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-xl bg-neutral-200 text-neutral-900 flex items-center justify-center">
-                    <Check className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="font-bold text-neutral-900 block">Pencegahan Deadlock</span>
-                    <span className="text-neutral-500">Semua percabangan XOR memiliki jalur penyelesaian akhir.</span>
-                  </div>
-                </div>
-                <span className="text-neutral-900 font-semibold text-[11px]">Valid</span>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-xl bg-neutral-200 text-neutral-900 flex items-center justify-center">
-                    <Check className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <span className="font-bold text-neutral-900 block">Kepatuhan Standar OMG BPMN 2.0</span>
-                    <span className="text-neutral-500">Struktur ID elemen dan schema XML terverifikasi secara resmi.</span>
-                  </div>
-                </div>
-                <span className="text-neutral-900 font-semibold text-[11px]">Valid</span>
-              </div>
-
+            <div className={`lg:col-span-7 ${flip ? 'lg:order-1' : ''}`}>
+              <Scene />
             </div>
           </div>
-        </div>
-
-        <div className="lg:col-span-5 space-y-6 order-1 lg:order-2">
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-neutral-950 leading-tight">
-            Validasi Otomatis, Proses Lebih Andal
-          </h2>
-          <p className="text-base sm:text-lg text-neutral-600 leading-relaxed">
-            Deteksi kesalahan logika, percabangan gateway tak berujung, dan ketidaksesuaian alur sebelum diagram diimplementasikan ke sistem operasional.
-          </p>
-          <div>
-            <Link
-              href="/demo"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-neutral-950 text-white text-sm font-semibold hover:bg-neutral-800 transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0"
-            >
-              <span>Coba</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* ROW 3: Privasi SOP Tetap di Tangan Anda */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center pb-20">
-        <div className="lg:col-span-5 space-y-6">
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-neutral-950 leading-tight">
-            Privasi SOP Tetap di Tangan Anda
-          </h2>
-          <p className="text-base sm:text-lg text-neutral-600 leading-relaxed">
-            Seluruh data naskah SOP dan diagram proses dienkripsi dengan standar keamanan tinggi. Kendali penuh atas akses dan kepemilikan dokumen tetap milik Anda.
-          </p>
-          <div>
-            <Link
-              href="/demo"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-neutral-950 text-white text-sm font-semibold hover:bg-neutral-800 transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0"
-            >
-              <span>Coba</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-
-        <div className="lg:col-span-7">
-          <div className="rounded-3xl border border-neutral-200/90 bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
-              <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-neutral-900" />
-                <span className="text-xs font-bold text-neutral-800 uppercase tracking-wider">
-                  Keamanan Dokumen Korporat
-                </span>
-              </div>
-              <span className="px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-700 text-xs font-semibold border border-neutral-200">
-                End-to-End Control
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
-              <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200">
-                <ShieldCheck className="w-6 h-6 text-neutral-900 mb-2" />
-                <span className="text-xs font-bold text-neutral-900 block">Enkripsi Data In-Transit</span>
-                <p className="mt-1 text-xs text-neutral-600 leading-relaxed">
-                  Proses transmisi data dokumen terlindungi TLS standar industri perbankan.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200">
-                <FileText className="w-6 h-6 text-neutral-900 mb-2" />
-                <span className="text-xs font-bold text-neutral-900 block">Hak Milik Penuh</span>
-                <p className="mt-1 text-xs text-neutral-600 leading-relaxed">
-                  Tidak ada pelatihan model AI publik menggunakan dokumen SOP rahasia Anda.
-                </p>
-              </div>
-
-
-            <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200">
-                <ShieldCheck className="w-6 h-6 text-neutral-900 mb-2" />
-                <span className="text-xs font-bold text-neutral-900 block">Enkripsi Data In-Transit</span>
-                <p className="mt-1 text-xs text-neutral-600 leading-relaxed">
-                  Proses transmisi data dokumen terlindungi TLS standar industri perbankan.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200">
-                <FileText className="w-6 h-6 text-neutral-900 mb-2" />
-                <span className="text-xs font-bold text-neutral-900 block">Hak Milik Penuh</span>
-                <p className="mt-1 text-xs text-neutral-600 leading-relaxed">
-                  Tidak ada pelatihan model AI publik menggunakan dokumen SOP rahasia Anda.
-                </p>
-              </div>
-              
-            </div>
-          </div>
-        </div>
-      </div>
+        );
+      })}
     </section>
   );
 };
