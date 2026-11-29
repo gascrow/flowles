@@ -34,7 +34,7 @@ export const CurvedFlowRibbon: React.FC<CurvedFlowRibbonProps> = ({
 
   // Kurva bezier berkesinambungan penuh dari Hero (Y:320) meliuk lembut sepanjang halaman hingga mendekati Footer (Y:4500)
   const ribbonCenterPath = `
-  M 972 921 C 978 1000 756.99 1038.096 690 1067 C 375 1170 184 1437 598 1638 C 852 1768 858 1773 902 1829
+ M 888 985 C 846 990 889 994 693 1031 C 415 1091 396 1270 735 1400 C 1270 1642 381 1594 345 1932
   `;
 
   // CurvedFlow aktif pada layar desktop (lebar >= 1024px).

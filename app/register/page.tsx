@@ -2,10 +2,10 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, ShieldAlert, Sun, Moon } from 'lucide-react';
 import { FlowlesLogo } from '@/components/layout/FlowlesLogo';
+import { AuthShowcase } from '@/components/auth/AuthShowcase';
 import { useTheme } from '@/lib/theme/ThemeContext';
 
 export default function RegisterPage() {
@@ -232,26 +232,7 @@ export default function RegisterPage() {
 
       {/* Right Column: Hero Illustration Card */}
       <div className="hidden lg:flex w-full lg:w-[50%] xl:w-[52%] p-6 sm:p-10 lg:p-8 xl:p-12 items-center justify-center relative">
-        <div
-          className="w-full max-w-[698px] h-[500px] max-h-[70vh] rounded-[30px] overflow-hidden relative shadow-2xl bg-neutral-900 flex flex-col justify-end p-10 xl:p-14"
-          style={{ position: 'relative' }}
-        >
-          <Image
-            src="/image/login-hero.jpg"
-            alt="Flowles collaboration"
-            fill
-            priority
-            sizes="(max-width: 1200px) 50vw, 698px"
-            className="object-cover object-center filter brightness-[0.92] contrast-[1.05]"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-          <div className="relative z-10 text-center max-w-[490px] mx-auto mb-6">
-            <h2 className="text-3xl xl:text-4xl font-medium text-white leading-snug drop-shadow-md">
-              Make Your easier and organized with{' '}
-              <span className="font-bold italic">Flowles</span>
-            </h2>
-          </div>
-        </div>
+        <AuthShowcase />
       </div>
     </div>
   );

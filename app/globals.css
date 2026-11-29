@@ -283,3 +283,18 @@ html.dark .bjs-container {
 }
 .canvas-arrow-cursor .djs-context-pad .entry,
 .canvas-arrow-cursor .djs-popup .entry { cursor: pointer; }
+
+/* Landing demo: product-tour guidance (pointing hand + tip). */
+@keyframes demo-tap { 0%, 100% { transform: translate(0, 0) scale(1); } 45% { transform: translate(-3px, -4px) scale(0.9); } }
+@keyframes demo-tip-in { from { opacity: 0; } to { opacity: 1; } }
+.demo-tap { animation: demo-tap 1.4s ease-in-out infinite; }
+.demo-tip { animation: demo-tip-in 0.35s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .demo-tap, .demo-tip { animation: none; } }
+@keyframes hero-word-in { from { opacity: 0; transform: translateY(60%); } to { opacity: 1; transform: translateY(0); } }
+.hero-word-in { animation: hero-word-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .hero-word-in { animation: none; } }
+@keyframes team-land { 0% { translate: 0 0; } 35% { translate: 0 -14px; } 100% { translate: 0 0; } }
+/* Hero focus cursor: hides the pointer while the lens is shown, and tightens over controls. */
+.focus-cursor, .focus-cursor * { cursor: none !important; }
+.focus-lens-box { width: 44px; height: 44px; transition: width 0.2s ease, height 0.2s ease; }
+.focus-lens[data-hot='1'] .focus-lens-box { width: 30px; height: 30px; }
