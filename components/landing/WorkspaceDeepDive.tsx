@@ -1,105 +1,137 @@
 'use client';
 
 import React from 'react';
-import { Sparkles, CheckCircle2, Workflow } from 'lucide-react';
+import { Check, HardDrive, Power, Download, ShieldCheck } from 'lucide-react';
+
+/**
+ * Siap diadopsi: four cards in a bento grid (on-premise models, personal data masking, ecosystem,
+ * measured results). Numbers come from the benchmark reports in the repository.
+ */
+
+const Card: React.FC<{ title: string; text: string; className?: string; children: React.ReactNode }> = ({ title, text, className = '', children }) => (
+  <div className={`relative flex flex-col overflow-hidden rounded-3xl border border-neutral-200 bg-white ${className}`}>
+    <div className="relative z-10 p-7 sm:p-8">
+      <h3 className="text-xl font-semibold tracking-tight text-neutral-950 sm:text-2xl">{title}</h3>
+      <p className="mt-2 max-w-xl text-sm leading-relaxed text-neutral-500 sm:text-base">{text}</p>
+    </div>
+    <div
+      className="relative flex-1"
+      style={{
+        backgroundImage: 'linear-gradient(to right, rgba(0,0,0,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.045) 1px, transparent 1px)',
+        backgroundSize: '56px 56px',
+      }}
+    >
+      {children}
+    </div>
+  </div>
+);
+
+const Pill: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span className="inline-flex shrink-0 items-center rounded-2xl border border-neutral-200 bg-white px-5 py-3 text-base font-semibold text-neutral-900 shadow-sm sm:text-lg">{children}</span>
+);
 
 export const WorkspaceDeepDive: React.FC = () => {
   return (
-    <section className="py-24 sm:py-32 relative z-10 bg-white overflow-hidden">
-      {/* Background Anime / Manga Style Line Art Profile on Left (Matching Figma slice_3) */}
+    <section id="adopsi" className="relative z-10 scroll-mt-24 bg-white py-24 sm:py-32 ">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <h2 className="mx-auto max-w-4xl text-center text-4xl font-extrabold leading-[1.1] tracking-tight text-neutral-950 sm:text-5xl">
+          Terukur, aman, dan berjalan di server instansi sendiri
+        </h2>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto">
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-neutral-950">
-            Cepat Dimodelkan. Tetap dalam Kendali.
-          </h2>
-          <p className="mt-4 text-base sm:text-lg text-neutral-600">
-            Kombinasi fleksibilitas AI dan kepatuhan penuh terhadap standar BPMN 2.0 resmi OMG.
-          </p>
-        </div>
-
-        {/* Large Workspace Mockup with Interactive Callouts */}
-        <div className="mt-16 relative rounded-3xl border border-neutral-200 bg-neutral-50/70 p-4 sm:p-8 shadow-xl">
-          {/* Top Window Bar */}
-          <div className="flex items-center justify-between pb-4 mb-6 border-b border-neutral-200 bg-white p-3 rounded-2xl shadow-xs">
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-neutral-300" />
-              <span className="w-3 h-3 rounded-full bg-neutral-300" />
-              <span className="w-3 h-3 rounded-full bg-neutral-300" />
-              <span className="ml-3 text-xs font-mono text-neutral-400">
-                Flowles Workspace — Split Mode
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-neutral-700">
-              <span className="px-2.5 py-1 rounded-full bg-neutral-100 border border-neutral-200">
-                Standar OMG BPMN 2.0
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-            {/* Left Mockup View: Canvas */}
-            <div className="lg:col-span-8 rounded-2xl bg-white border border-neutral-200 p-6 shadow-sm min-h-[320px] flex flex-col justify-between relative overflow-hidden">
-              {/* Callout 1 (Top Left Annotation) */}
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-neutral-900 text-white text-xs font-semibold shadow-md w-fit">
-                <Workflow className="w-3.5 h-3.5 text-white" />
-                <span>Full Kontrol Kanvas BPMN</span>
+        <div className="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* 1. On-premise models */}
+          <Card className="min-h-[460px] lg:col-span-7" title="Model AI lokal, diatur dari dashboard" text="Pilih model cloud atau Ollama di server sendiri. Admin mengunduh, memuat, dan memantau model tanpa terminal.">
+            <div className="absolute bottom-0 left-7 right-0 top-6 rounded-tl-2xl border-l border-t border-neutral-200 bg-white p-5 shadow-xl sm:left-10">
+              <div className="flex items-center gap-2 border-b border-neutral-100 pb-3 text-xs text-neutral-500">
+                <span className="font-semibold text-neutral-900">Admin</span> / Koneksi AI
+                <span className="ml-auto rounded-full border border-neutral-200 px-2 py-0.5 text-[10px] font-semibold text-neutral-700">on-premise</span>
               </div>
-
-              {/* Graphic Flow Nodes */}
-              <div className="my-8 flex items-center justify-center gap-3 overflow-x-auto py-4">
-                <div className="w-9 h-9 rounded-full border-2 border-neutral-950 bg-neutral-100 flex items-center justify-center shrink-0">
-                  <div className="w-2.5 h-2.5 rounded-full bg-neutral-950" />
+              <p className="mt-3 flex items-center gap-1.5 text-xs text-neutral-600">
+                <Check className="h-3.5 w-3.5" /> Ollama berjalan di server instansi
+              </p>
+              {[
+                ['qwen2.5:7b', '7.6B · Q4_K_M · 4,7 GB', true],
+                ['qwen2.5:3b', '3.1B · Q4_K_M · 1,9 GB', false],
+              ].map(([name, meta, loaded]) => (
+                <div key={name as string} className="mt-3 flex items-center gap-2 rounded-xl border border-neutral-200 p-3">
+                  <HardDrive className="h-4 w-4 text-neutral-400" />
+                  <span className="font-mono text-xs text-neutral-900">{name}</span>
+                  <span className="text-[10px] text-neutral-500">{meta}</span>
+                  {loaded && <span className="rounded-full bg-neutral-950 px-1.5 py-0.5 text-[10px] text-white">di memori</span>}
+                  <span className="flex-1" />
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 px-2 py-1 text-[10px] font-semibold text-neutral-800">
+                    <Power className="h-3 w-3" /> {loaded ? 'Keluarkan' : 'Muat'}
+                  </span>
                 </div>
-                <div className="w-8 h-0.5 bg-neutral-300 shrink-0" />
-                <div className="px-3 py-2 rounded-xl border border-neutral-300 bg-neutral-50 text-xs font-semibold text-neutral-900 shrink-0 shadow-xs">
-                  Review SOP
+              ))}
+              <div className="mt-3 rounded-xl border border-dashed border-neutral-300 p-3">
+                <div className="flex justify-between text-[10px] text-neutral-500">
+                  <span className="inline-flex items-center gap-1">
+                    <Download className="h-3 w-3" /> mengunduh llama3.1:8b
+                  </span>
+                  <span>62%</span>
                 </div>
-                <div className="w-8 h-0.5 bg-neutral-300 shrink-0" />
-                <div className="w-8 h-8 rotate-45 border-2 border-neutral-950 bg-neutral-50 flex items-center justify-center shrink-0">
-                  <span className="-rotate-45 text-[10px] font-bold text-neutral-950">×</span>
+                <div className="mt-1.5 h-1.5 rounded-full bg-neutral-100">
+                  <div className="h-1.5 w-[62%] rounded-full bg-neutral-950" />
                 </div>
-                <div className="w-8 h-0.5 bg-neutral-300 shrink-0" />
-                <div className="px-3 py-2 rounded-xl border border-neutral-300 bg-neutral-50 text-xs font-semibold text-neutral-900 shrink-0 shadow-xs">
-                  Eksekusi Alur
-                </div>
-                <div className="w-8 h-0.5 bg-neutral-300 shrink-0" />
-                <div className="w-9 h-9 rounded-full border-4 border-neutral-950 bg-neutral-100 flex items-center justify-center shrink-0">
-                  <div className="w-2 h-2 rounded-full bg-neutral-950" />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-neutral-500 border-t border-neutral-100 pt-3">
-                <span>Zoom Level: 100% | Mode: Auto-Layout</span>
-                <span className="text-neutral-900 font-semibold">BPMN 2.0 Compliant</span>
               </div>
             </div>
+          </Card>
 
-            {/* Right Mockup View: AI Panel Callout */}
-            <div className="lg:col-span-4 space-y-4">
-              {/* Callout 2 */}
-              <div className="p-4 rounded-2xl bg-white border border-neutral-200 shadow-sm space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-neutral-900">
-                  <Sparkles className="w-4 h-4 text-neutral-900" />
-                  <span>AI Panel Percakapan</span>
-                </div>
-                <p className="text-xs text-neutral-600 leading-relaxed">
-                  Bimbingan AI kontekstual untuk menyunting naskah atau menambah aturan proses secara interaktif.
-                </p>
+          {/* 2. Personal data masking */}
+          <Card className="min-h-[460px] lg:col-span-5" title="Data pribadi disamarkan sebelum ke AI" text="Nama, NIK, email, dan nomor telepon diganti di server. AI hanya melihat alias; jabatan tetap utuh.">
+            <div className="flex h-full flex-col justify-center gap-4 px-7 pb-8 sm:px-8">
+              <div className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm leading-relaxed text-neutral-800 shadow-lg">
+                <span className="mr-1 rounded bg-neutral-950 px-1.5 py-0.5 text-white">Orang 1</span>
+                <span className="mr-1 text-xs text-neutral-400 line-through">Budi Santoso</span> dari{' '}
+                <span className="mr-1 rounded bg-neutral-950 px-1.5 py-0.5 text-white">Perusahaan 1</span>
+                <span className="text-xs text-neutral-400 line-through">PT Maju Jaya</span> mengirim email ke{' '}
+                <span className="rounded bg-neutral-950 px-1.5 py-0.5 text-white">[EMAIL]</span>. <b>Kepala Bagian Umum</b> menyetujui permohonan.
               </div>
+              <p className="inline-flex items-center gap-1.5 self-start rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700">
+                <ShieldCheck className="h-3.5 w-3.5" /> Model NER lokal · OCR lokal · tanpa layanan luar
+              </p>
+            </div>
+          </Card>
 
-              {/* Callout 3 */}
-              <div className="p-4 rounded-2xl bg-white border border-neutral-200 shadow-sm space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-neutral-900">
-                  <CheckCircle2 className="w-4 h-4 text-neutral-900" />
-                  <span>Validasi Skema & XML Standar</span>
-                </div>
-                <p className="text-xs text-neutral-600 leading-relaxed">
-                  XML BPMN 2.0 kompatibel dengan Camunda, Signavio, dan visualizer industri lainnya.
-                </p>
+          {/* 3. Ecosystem */}
+          <Card className="min-h-[420px] lg:col-span-5" title="Siap untuk ekosistem Anda" text="Keluaran BPMN 2.0 standar untuk AlurKerja dan Camunda 7, dengan model cloud maupun lokal.">
+            <div className="flex h-full flex-col justify-center gap-4 overflow-hidden pb-8">
+              <div className="-ml-6 flex gap-4">
+                <Pill>AlurKerja</Pill>
+                <Pill>Camunda 7</Pill>
+                <Pill>Camunda Modeler</Pill>
+              </div>
+              <div className="ml-6 flex gap-4">
+                <Pill>Ollama</Pill>
+                <Pill>Google Gemini</Pill>
+                <Pill>OpenAI</Pill>
+              </div>
+              <div className="-ml-2 flex gap-4">
+                <Pill>bpmnlint</Pill>
+                <Pill>PermenPAN-RB</Pill>
+                <Pill>Tesseract OCR</Pill>
               </div>
             </div>
-          </div>
+          </Card>
+
+          {/* 4. Measured */}
+          <Card className="min-h-[420px] lg:col-span-7" title="Hasil terukur, bukan klaim" text="Angka dari laporan benchmark di repositori, dibanding pipeline awal kami.">
+            <div className="grid h-full grid-cols-2 content-center gap-3 px-7 pb-8 sm:px-8">
+              {[
+                ['62 → 0', 'galat engine', 'pada SOP uji'],
+                ['98%', 'akurasi elemen', 'model cloud'],
+                ['23 / 23', 'diagram berjalan', 'sampai selesai di Camunda 7.22'],
+                ['57% → 100%', 'cakupan kalimat SOP', 'model lokal 3B'],
+              ].map(([v, l, d]) => (
+                <div key={l} className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+                  <p className="text-3xl font-extrabold tracking-tight text-neutral-950 sm:text-4xl">{v}</p>
+                  <p className="mt-1 text-sm font-semibold text-neutral-900">{l}</p>
+                  <p className="text-xs text-neutral-500">{d}</p>
+                </div>
+              ))}
+            </div>
+          </Card>
         </div>
       </div>
     </section>
