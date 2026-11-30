@@ -279,6 +279,12 @@ Aktifkan Ollama di **Admin → Koneksi AI**, lalu unduh dan pilih modelnya dari 
 | Backend | FastAPI (turunan Open WebUI) di `backend/`: akun, persetujuan admin, file diagram dan riwayat chat, Pustaka Referensi, serta koneksi model cloud dan Ollama lewat satu endpoint `/api/chat/completions` |
 | Server Next.js | API route di `app/api/` memanggil backend dengan token server; key penyedia tidak pernah sampai ke browser |
 
+### Diagram arsitektur sistem
+
+![Diagram arsitektur sistem](docs/architecture.svg)
+
+Alur dokumen: unggahan berjalan sebagai job background → teks diekstrak (pdfjs; halaman scan dibaca OCR RapidOCR dengan fallback Tesseract) → nama, perusahaan, NIP, dan rekening disamarkan oleh NER lokal → `lib/ai` memanggil gateway model di backend (cloud atau Ollama) → hasilnya dinormalisasi, di-lint tanpa AI, dan diperbaiki otomatis → BPMN tampil di kanvas dan bisa diuji di Camunda. OCR dan NER adalah proses lokal yang dipanggil server Next.js, bukan container terpisah. Key penyedia hanya ada di server, tidak pernah sampai ke browser.
+
 ```text
 app/
   tools/              User Tools: chat, kanvas, docs, dokumen SOP
