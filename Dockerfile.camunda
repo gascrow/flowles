@@ -1,21 +1,28 @@
 # syntax=docker/dockerfile:1
 # Camunda 7 Run 7.22 (the engine AlurKerja is built on), from the official release archive: the Docker Hub
 # image is no longer published. Used by "Uji jalankan" (deploy + test run) and the SLA monitor.
-FROM eclipse-temurin:17-jre
+#
+# No apt in either stage: the archive is fetched and unpacked with BusyBox (wget, unzip) in Alpine, so the
+# build does not depend on Ubuntu package mirrors being reachable from the build network.
 
 ARG CAMUNDA_VERSION=7.22.0
-WORKDIR /camunda
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl unzip && rm -rf /var/lib/apt/lists/* && \
-    curl -fsSL -o /tmp/run.zip "https://downloads.camunda.cloud/release/camunda-bpm/run/7.22/camunda-bpm-run-${CAMUNDA_VERSION}.zip" && \
-    unzip -q /tmp/run.zip -d /camunda && rm /tmp/run.zip && \
-    useradd --system --home /camunda camunda && chown -R camunda /camunda
+FROM alpine:3.20 AS fetch
+ARG CAMUNDA_VERSION
+RUN wget -q -O /tmp/run.zip "https://downloads.camunda.cloud/release/camunda-bpm/run/7.22/camunda-bpm-run-${CAMUNDA_VERSION}.zip" && \
+    mkdir -p /camunda && unzip -q /tmp/run.zip -d /camunda && rm /tmp/run.zip
+
+FROM eclipse-temurin:17-jre
+WORKDIR /camunda
+COPY --from=fetch /camunda /camunda
+RUN useradd --system --home /camunda camunda && chown -R camunda /camunda
 
 USER camunda
 EXPOSE 8080
 
+# A TCP check with bash only (no curl needed in the image).
 HEALTHCHECK --interval=20s --timeout=5s --start-period=60s --retries=5 \
-  CMD curl -fs http://127.0.0.1:8080/engine-rest/version || exit 1
+  CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1
 
 # Foreground (no --detached), with the REST API and the Cockpit/Tasklist web apps.
 CMD ["./internal/run.sh", "start", "--webapps", "--rest"]
