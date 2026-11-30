@@ -67,6 +67,26 @@ services:
       - "127.0.0.1:8090:8080"
     restart: unless-stopped
 
+  # HTTPS on a domain: docker compose --profile https up -d (needs FLOWLES_DOMAIN in .env and its DNS
+  # A record pointing to this server). Certificates are kept in the caddy_data volume.
+  caddy:
+    profiles: ["https"]
+    image: caddy:2.10-alpine
+    container_name: flowles-caddy
+    depends_on:
+      - frontend
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      FLOWLES_DOMAIN: ${FLOWLES_DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
   ollama:
     profiles: ["ollama"]
     image: ollama/ollama:${OLLAMA_DOCKER_TAG:-latest}
@@ -79,3 +99,5 @@ volumes:
   backend_data: {}
   frontend_data: {}
   ollama_data: {}
+  caddy_data: {}
+  caddy_config: {}
