@@ -45,6 +45,9 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.12.10,source=/uv,target=/bin/uv \
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
+# pdf-parse loads @napi-rs/canvas at runtime (pdfjs needs its DOMMatrix/Path2D), so the standalone trace misses it.
+# Without it every PDF upload fails with "DOMMatrix is not defined".
+COPY --from=deps --chown=node:node /app/node_modules/@napi-rs ./node_modules/@napi-rs
 COPY --chown=node:node backend/sop_privacy.py ./backend/sop_privacy.py
 COPY --chown=node:node backend/sop_ocr.py ./backend/sop_ocr.py
 
