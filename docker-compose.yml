@@ -43,6 +43,8 @@ services:
       - path: .env
         required: false
     environment:
+      # .env also carries the backend's PORT=8080; the frontend must keep listening on 3000.
+      PORT: "3000"
       FLOWLESS_BASE_URL: http://backend:8080
       FLOWLESS_SOP_NER_MODEL: /app/sop-ner
       CAMUNDA_URL: http://camunda:8080/engine-rest
