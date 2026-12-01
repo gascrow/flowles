@@ -2,11 +2,28 @@
 # FLOWLES_DOMAIN comes from .env (e.g. flowles.my.id); its DNS A record must point to this server.
 {$FLOWLES_DOMAIN} {
 	encode zstd gzip
-	reverse_proxy frontend:3000 {
-		# Long requests (book imports, OCR, AI generation) stream for minutes.
-		transport http {
-			read_timeout 15m
-			write_timeout 15m
+
+	# Camunda Cockpit/Tasklist/Admin (the links "Buka di Cockpit" / "Buka Tasklist" in the editor).
+	# Only the web apps under /camunda are published; the REST API (/engine-rest) stays inside Docker.
+	# Guarded by a password prompt before Camunda's own login. CAMUNDA_PROXY_USER / CAMUNDA_PROXY_HASH
+	# come from .env (see docs/deploy-vps-ubuntu-2604.md); without them the route stays locked.
+	handle /camunda* {
+		basic_auth {
+			{$CAMUNDA_PROXY_USER} {$CAMUNDA_PROXY_HASH}
+		}
+		reverse_proxy camunda:8080 {
+			# The prompt's credentials are for Caddy only; Camunda uses its own session login.
+			header_up -Authorization
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:3000 {
+			# Long requests (book imports, OCR, AI generation) stream for minutes.
+			transport http {
+				read_timeout 15m
+				write_timeout 15m
+			}
 		}
 	}
 }

@@ -207,7 +207,7 @@ export const EngineRunDialog: React.FC<{
                 </p>
               )}
               <p className="text-[11px] text-neutral-500 leading-relaxed">
-                Buka Tasklist (login bawaan Camunda Run: demo / demo), pilih filter semua tugas, klik tugas, Claim, lalu Complete. Ulangi sampai tidak ada tugas
+                Buka Tasklist (login akun Camunda dari admin server; bawaan lokal: demo / demo), pilih filter semua tugas, klik tugas, Claim, lalu Complete. Ulangi sampai tidak ada tugas
                 tersisa.
               </p>
             </div>

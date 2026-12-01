@@ -48,7 +48,8 @@ services:
       FLOWLESS_BASE_URL: http://backend:8080
       FLOWLESS_SOP_NER_MODEL: /app/sop-ner
       CAMUNDA_URL: http://camunda:8080/engine-rest
-      # Cockpit/Tasklist links shown in the editor; reachable from your computer through an SSH tunnel.
+      # Cockpit/Tasklist links shown in the editor. Default works through an SSH tunnel; with the https
+      # profile set CAMUNDA_PUBLIC_URL=https://DOMAIN/engine-rest (Caddy serves /camunda on the domain).
       CAMUNDA_PUBLIC_URL: ${CAMUNDA_PUBLIC_URL:-http://localhost:8090/engine-rest}
     volumes:
       - frontend_data:/app/.data
@@ -65,6 +66,13 @@ services:
     container_name: flowles-camunda
     ports:
       - "127.0.0.1:8090:8080"
+    environment:
+      # Behind Caddy (HTTPS): trust X-Forwarded-Proto/Host so redirects and Camunda's CSRF check use
+      # https://DOMAIN instead of http://camunda:8080.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      # Camunda's own login for Cockpit/Tasklist/Admin. Change the password in .env on a public server.
+      CAMUNDA_BPM_ADMINUSER_ID: ${CAMUNDA_ADMIN_USER:-demo}
+      CAMUNDA_BPM_ADMINUSER_PASSWORD: ${CAMUNDA_ADMIN_PASSWORD:-demo}
     restart: unless-stopped
 
   # HTTPS on a domain: docker compose --profile https up -d (needs FLOWLES_DOMAIN in .env and its DNS
@@ -81,6 +89,10 @@ services:
       - "443:443/udp"
     environment:
       FLOWLES_DOMAIN: ${FLOWLES_DOMAIN:-localhost}
+      # Password prompt in front of https://DOMAIN/camunda. Unset = locked (a hash nobody knows).
+      # In .env put the hash in single quotes: CAMUNDA_PROXY_HASH='$2a$14$...'
+      CAMUNDA_PROXY_USER: ${CAMUNDA_PROXY_USER:-camunda}
+      CAMUNDA_PROXY_HASH: ${CAMUNDA_PROXY_HASH:-$$2a$$12$$7IWMc5BIBoTXvJKV5IZv0eyDxGNXxclys/RIbYfDENljYneyheFIK}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
