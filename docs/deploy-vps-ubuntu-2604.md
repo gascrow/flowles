@@ -222,27 +222,21 @@ Tautan **Buka di Cockpit** dan **Buka Tasklist** di editor dibentuk dari `CAMUND
 
 ### Pilihan A: lewat domain (untuk semua pengguna, butuh profil `https`)
 
-Caddy meneruskan `https://DOMAIN/camunda/...` ke Camunda. Hanya aplikasi web `/camunda` yang dibuka; REST API (`/engine-rest`) tetap di dalam Docker. Ada dua lapis login: prompt password dari Caddy, lalu login Camunda.
+Caddy meneruskan `https://DOMAIN/camunda/...` ke Camunda. Hanya aplikasi web `/camunda` yang dibuka; REST API (`/engine-rest`) tetap di dalam Docker. Akses dijaga oleh login Camunda.
 
-1. Buat hash password untuk prompt Caddy:
-   ```bash
-   docker run --rm caddy:2.10-alpine caddy hash-password --plaintext 'PASSWORD_PROMPT'
-   ```
-2. Tambahkan ke `.env` (hash **wajib** diapit tanda kutip tunggal karena berisi `$`):
+1. Tambahkan ke `.env`:
    ```bash
    CAMUNDA_PUBLIC_URL=https://DOMAIN/engine-rest
-   CAMUNDA_PROXY_USER=camunda
-   CAMUNDA_PROXY_HASH='$2a$14$...hasil langkah 1...'
    CAMUNDA_ADMIN_USER=admin
    CAMUNDA_ADMIN_PASSWORD=PASSWORD_KUAT
    ```
-3. Terapkan:
+2. Terapkan:
    ```bash
    docker compose --profile https up -d
    ```
-4. Uji: `https://DOMAIN/camunda/app/cockpit/` meminta password Caddy, lalu menampilkan login Camunda (`CAMUNDA_ADMIN_USER` / `CAMUNDA_ADMIN_PASSWORD`).
+3. Uji: `https://DOMAIN/camunda/app/cockpit/` menampilkan login Camunda (`CAMUNDA_ADMIN_USER` / `CAMUNDA_ADMIN_PASSWORD`).
 
-Tanpa `CAMUNDA_PROXY_HASH`, rute `/camunda` tetap terkunci (hash bawaan tidak diketahui siapa pun). Tanpa `CAMUNDA_ADMIN_PASSWORD`, login Camunda adalah `demo` / `demo`; jangan biarkan di server publik.
+Halaman ini terbuka ke internet dan akun admin punya akses penuh ke engine. Tanpa `CAMUNDA_ADMIN_PASSWORD`, login Camunda adalah `demo` / `demo`; **jangan** biarkan di server publik.
 
 Database Camunda (H2) ada di dalam container. Setelah container dibuat ulang (`up -d` dengan konfigurasi baru atau `--build`), user Camunda dibuat lagi dari `.env`, dan diagram yang sudah di-deploy ikut hilang.
 
@@ -285,7 +279,7 @@ Nama volume diawali nama folder project (`flowles`). Cek dengan `docker volume l
 | Unggah SOP gagal "pemeriksaan privasi" | Model NER belum ada di `.data/sop-ner` (langkah 5). Setelah mengunggahnya: `docker compose restart frontend`. |
 | "Engine Camunda 7 tidak terjangkau" | `docker compose ps camunda` harus `healthy`; lihat `docker compose logs camunda`. |
 | Tautan Cockpit tidak terbuka / ke `localhost:8090` | `CAMUNDA_PUBLIC_URL` belum diisi domain, atau tunnel SSH belum dibuka (langkah 10). Setelah mengubah `.env`: `docker compose --profile https up -d`. |
-| `https://DOMAIN/camunda` selalu menolak password | `CAMUNDA_PROXY_HASH` belum diisi atau tanpa tanda kutip tunggal di `.env`. Cek `docker compose logs caddy`. |
+| Login Camunda di domain selalu ditolak | `CAMUNDA_ADMIN_PASSWORD` di `.env` baru berlaku setelah container `camunda` dibuat ulang: `docker compose up -d --force-recreate camunda`. |
 | Login Camunda gagal atau "CSRF" | Pastikan container `camunda` dibuat ulang setelah update (`docker compose up -d camunda`) agar `SERVER_FORWARD_HEADERS_STRATEGY` aktif. |
 | Model AI gagal atau kuota habis | Admin → Koneksi AI: tes model, tambahkan model cadangan. |
 | `docker compose` error `env_file` | Compose terlalu lama; perlu v2.24.0 atau lebih baru. |

@@ -89,10 +89,6 @@ services:
       - "443:443/udp"
     environment:
       FLOWLES_DOMAIN: ${FLOWLES_DOMAIN:-localhost}
-      # Password prompt in front of https://DOMAIN/camunda. Unset = locked (a hash nobody knows).
-      # In .env put the hash in single quotes: CAMUNDA_PROXY_HASH='$2a$14$...'
-      CAMUNDA_PROXY_USER: ${CAMUNDA_PROXY_USER:-camunda}
-      CAMUNDA_PROXY_HASH: ${CAMUNDA_PROXY_HASH:-$$2a$$12$$7IWMc5BIBoTXvJKV5IZv0eyDxGNXxclys/RIbYfDENljYneyheFIK}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

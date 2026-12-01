@@ -5,16 +5,9 @@
 
 	# Camunda Cockpit/Tasklist/Admin (the links "Buka di Cockpit" / "Buka Tasklist" in the editor).
 	# Only the web apps under /camunda are published; the REST API (/engine-rest) stays inside Docker.
-	# Guarded by a password prompt before Camunda's own login. CAMUNDA_PROXY_USER / CAMUNDA_PROXY_HASH
-	# come from .env (see docs/deploy-vps-ubuntu-2604.md); without them the route stays locked.
+	# Access is guarded by Camunda's own login (CAMUNDA_ADMIN_USER / CAMUNDA_ADMIN_PASSWORD in .env).
 	handle /camunda* {
-		basic_auth {
-			{$CAMUNDA_PROXY_USER} {$CAMUNDA_PROXY_HASH}
-		}
-		reverse_proxy camunda:8080 {
-			# The prompt's credentials are for Caddy only; Camunda uses its own session login.
-			header_up -Authorization
-		}
+		reverse_proxy camunda:8080
 	}
 
 	handle {
